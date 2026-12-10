@@ -1,7 +1,7 @@
 ﻿{
-    "versionCode":  2,
-    "versionName":  "1.0.1",
+    "versionCode":  3,
+    "versionName":  "1.0.2",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "releaseNotes":  "Bo sung 16.735 bien the tu Openjam (tra cuu bat quy tac), 48 TOEIC Collocations va 22 the Chien thuat \u0026 Tu de nham 900+.",
-    "publishedAt":  "2026-12-11T00:41:15.4917748+07:00"
+    "releaseNotes":  "Bo sung tab Hoc tap voi So do cay lo trinh TOEIC 900 truc quan: tim kiem nhanh va cham nut nao keo thang vao dung bai hoc, chu de tu vung, ngu phap hay ky nang do.",
+    "publishedAt":  "2026-12-11T00:58:09.6218391+07:00"
 }

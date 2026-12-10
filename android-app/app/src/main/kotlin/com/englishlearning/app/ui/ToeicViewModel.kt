@@ -15,8 +15,10 @@ import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.DailySummary
 import com.englishlearning.core.model.ErrorCategory
 import com.englishlearning.core.model.EstimatedToeicScore
+import com.englishlearning.core.model.ExerciseItem
 import com.englishlearning.core.model.FsrsRating
 import com.englishlearning.core.model.GrammarGuide
+import com.englishlearning.core.model.LessonSummary
 import com.englishlearning.core.model.MissionAction
 import com.englishlearning.core.model.MistakeRecord
 import com.englishlearning.core.model.MockTestMode
@@ -83,8 +85,19 @@ data class TappedWordLookupState(
     val savedToFsrs: Boolean = false
 )
 
+data class ActiveMicroLessonState(
+    val lesson: LessonSummary,
+    val exercises: List<ExerciseItem>,
+    val currentIndex: Int = 0,
+    val correctCount: Int = 0,
+    val lastAnswerCorrect: Boolean? = null,
+    val finished: Boolean = false
+)
+
 data class ToeicUiState(
     val selectedTab: Int = 0,
+    val vocabSubTab: Int = 0,
+    val practiceHubTab: Int = 0,
     val words: List<WordItem> = emptyList(),
     val selectedTopic: ToeicTopic = ToeicTopic.ALL,
     val vocabSearchQuery: String = "",
@@ -99,6 +112,9 @@ data class ToeicUiState(
     val attributions: List<LicenseAttribution> = emptyList(),
     val ttsSpeed: Float = 1.0f,
     val activePractice: PracticeSessionState? = null,
+    val activeMicroLesson: ActiveMicroLessonState? = null,
+    val activeGrammarLesson: GrammarGuide? = null,
+    val activeTacticalCategory: String? = null,
     val activeMock: ActiveMockState? = null,
     val mockResult: MockResultSummary? = null,
     val tappedWordLookup: TappedWordLookupState? = null,
@@ -148,6 +164,9 @@ class ToeicViewModel @Inject constructor(
         )
 
     val mistakes: StateFlow<List<MistakeRecord>> = repository.observeMistakes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val lessons: StateFlow<List<LessonSummary>> = repository.observeLessons()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val activeMockSession: StateFlow<Pair<MockTestSessionRecord, List<ToeicQuestion>>?> =
@@ -764,13 +783,202 @@ class ToeicViewModel @Inject constructor(
     fun triggerMission(mission: StudyMission) {
         when (mission.action) {
             MissionAction.DIAGNOSTIC_TEST -> startMockTest(MockTestMode.DIAGNOSTIC_28)
-            MissionAction.VOCAB_FSRS_REVIEW -> selectTab(1)
-            MissionAction.PARAPHRASE_DRILL -> selectTab(1)
+            MissionAction.VOCAB_FSRS_REVIEW -> openTopicVocabulary(ToeicTopic.ALL)
+            MissionAction.PARAPHRASE_DRILL -> openParaphraseStudio()
             MissionAction.PART_PRACTICE -> startPartPractice(mission.targetPart ?: ToeicPart.PART_5, count = 10)
             MissionAction.SPEED_DRILL -> startPartPractice(mission.targetPart ?: ToeicPart.PART_5, count = 10, isSpeedDrill = true)
-            MissionAction.MISTAKE_DRILL -> selectTab(4)
-            MissionAction.MOCK_TEST -> selectTab(5)
+            MissionAction.MISTAKE_DRILL -> openMistakeNotebook()
+            MissionAction.MOCK_TEST -> selectTab(4)
         }
+    }
+
+    // ==========================
+    // LEARNING TREE DEEP-LINKS
+    // ==========================
+    fun selectVocabSubTab(subTab: Int) {
+        _uiState.update { it.copy(vocabSubTab = subTab) }
+    }
+
+    fun selectPracticeHubTab(subTab: Int) {
+        _uiState.update { it.copy(practiceHubTab = subTab) }
+    }
+
+    fun openTopicVocabulary(topic: ToeicTopic) {
+        _uiState.update { state ->
+            val filtered = filterWords(state.words, topic, "")
+            state.copy(
+                selectedTab = 2,
+                vocabSubTab = 0,
+                selectedTopic = topic,
+                vocabSearchQuery = "",
+                selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
+                isCardFlipped = false
+            )
+        }
+        refreshSelectedWordPreviews()
+    }
+
+    fun openParaphraseStudio() {
+        _uiState.update { it.copy(selectedTab = 2, vocabSubTab = 1) }
+    }
+
+    fun openCollocationsStudio() {
+        _uiState.update { it.copy(selectedTab = 2, vocabSubTab = 2) }
+    }
+
+    fun openListeningPart(part: ToeicPart, difficulty: String? = null) {
+        startFilteredPartPractice(
+            part = part,
+            title = if (difficulty != null) "${part.titleVi} · Mức $difficulty" else part.titleVi,
+            difficulty = difficulty,
+            count = 10
+        )
+    }
+
+    fun openReadingPart(part: ToeicPart, title: String? = null, tagFilter: String? = null, difficulty: String? = null) {
+        startFilteredPartPractice(
+            part = part,
+            title = title ?: part.titleVi,
+            difficulty = difficulty,
+            tagFilter = tagFilter,
+            count = 10
+        )
+    }
+
+    fun openMistakeNotebook() {
+        _uiState.update { it.copy(selectedTab = 3, practiceHubTab = 2) }
+    }
+
+    fun openGrammarLesson(guideId: String) {
+        val guide = _uiState.value.grammarGuides.firstOrNull { it.id == guideId } ?: return
+        _uiState.update { it.copy(activeGrammarLesson = guide) }
+    }
+
+    fun closeGrammarLesson() {
+        _uiState.update { it.copy(activeGrammarLesson = null) }
+    }
+
+    fun practiceGrammarGuide(guide: GrammarGuide) {
+        val p5Pool = _uiState.value.allQuestions.filter { it.part == ToeicPart.PART_5 || it.part == ToeicPart.PART_6 }
+        val matching = p5Pool.filter { q ->
+            q.tags.any { t -> guide.tags.any { gt -> t.contains(gt, ignoreCase = true) || gt.contains(t, ignoreCase = true) } } ||
+                guide.tags.any { gt -> q.skillTag.contains(gt, ignoreCase = true) }
+        }
+        val selected = (if (matching.isNotEmpty()) matching else p5Pool).shuffled().take(10)
+        _uiState.update { it.copy(activeGrammarLesson = null) }
+        launchPractice(
+            title = "Luyện ${guide.title}",
+            questions = selected,
+            sessionMode = "practice",
+            isSpeedDrill = false
+        )
+    }
+
+    fun openTacticalSheet(categoryKeyword: String) {
+        _uiState.update { it.copy(activeTacticalCategory = categoryKeyword) }
+    }
+
+    fun closeTacticalSheet() {
+        _uiState.update { it.copy(activeTacticalCategory = null) }
+    }
+
+    fun startFilteredPartPractice(
+        part: ToeicPart,
+        title: String,
+        difficulty: String? = null,
+        tagFilter: String? = null,
+        count: Int = 10
+    ) {
+        val partPool = _uiState.value.allQuestions.filter { it.part == part }
+        val filtered = partPool.filter { q ->
+            (difficulty == null || q.difficulty == difficulty) &&
+                (tagFilter == null || q.tags.any { it.contains(tagFilter, ignoreCase = true) } || q.skillTag.contains(tagFilter, ignoreCase = true))
+        }.ifEmpty { partPool }
+
+        val selected = if (part in setOf(ToeicPart.PART_3, ToeicPart.PART_4, ToeicPart.PART_6, ToeicPart.PART_7)) {
+            val groups = filtered.groupBy { it.groupId }.values.shuffled()
+            val acc = mutableListOf<ToeicQuestion>()
+            for (g in groups) {
+                if (acc.size >= count) break
+                acc += g
+            }
+            acc
+        } else {
+            filtered.shuffled().take(count)
+        }
+        launchPractice(title = title, questions = selected, sessionMode = "practice", isSpeedDrill = false)
+    }
+
+    // ==========================
+    // MICRO-LESSONS RUNNER
+    // ==========================
+    fun openMicroLesson(lesson: LessonSummary) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val exercises = repository.getExercisesForLesson(lesson.id)
+            _uiState.update {
+                it.copy(
+                    activeMicroLesson = ActiveMicroLessonState(
+                        lesson = lesson,
+                        exercises = exercises
+                    )
+                )
+            }
+        }
+    }
+
+    fun answerMicroMultipleChoice(optionIndex: Int) {
+        val active = _uiState.value.activeMicroLesson ?: return
+        if (active.lastAnswerCorrect != null) return
+        val ex = active.exercises.getOrNull(active.currentIndex) ?: return
+        val isCorrect = optionIndex == ex.correctIndex
+        _uiState.update {
+            it.copy(
+                activeMicroLesson = active.copy(
+                    correctCount = active.correctCount + if (isCorrect) 1 else 0,
+                    lastAnswerCorrect = isCorrect
+                )
+            )
+        }
+    }
+
+    fun submitMicroFillBlank(answer: String) {
+        val active = _uiState.value.activeMicroLesson ?: return
+        if (active.lastAnswerCorrect != null) return
+        val ex = active.exercises.getOrNull(active.currentIndex) ?: return
+        val isCorrect = ex.acceptedAnswers.any { it.equals(answer.trim(), ignoreCase = true) }
+        _uiState.update {
+            it.copy(
+                activeMicroLesson = active.copy(
+                    correctCount = active.correctCount + if (isCorrect) 1 else 0,
+                    lastAnswerCorrect = isCorrect
+                )
+            )
+        }
+    }
+
+    fun nextMicroExercise() {
+        val active = _uiState.value.activeMicroLesson ?: return
+        val nextIdx = active.currentIndex + 1
+        if (nextIdx >= active.exercises.size) {
+            val score = if (active.exercises.isEmpty()) 100 else (active.correctCount * 100) / active.exercises.size
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.completeLesson(active.lesson.id, score)
+            }
+            _uiState.update { it.copy(activeMicroLesson = active.copy(finished = true)) }
+        } else {
+            _uiState.update {
+                it.copy(
+                    activeMicroLesson = active.copy(
+                        currentIndex = nextIdx,
+                        lastAnswerCorrect = null
+                    )
+                )
+            }
+        }
+    }
+
+    fun closeMicroLesson() {
+        _uiState.update { it.copy(activeMicroLesson = null) }
     }
 
     fun setShowRoadmapDialog(show: Boolean) {

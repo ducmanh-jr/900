@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Style
@@ -44,14 +43,16 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.englishlearning.app.ui.screens.AppUpdateDialog
 import com.englishlearning.app.ui.screens.CreditsLicensesDialog
 import com.englishlearning.app.ui.screens.DashboardScreen
-import com.englishlearning.app.ui.screens.ListeningScreen
-import com.englishlearning.app.ui.screens.MistakeNotebookScreen
+import com.englishlearning.app.ui.screens.GrammarStudyDialog
+import com.englishlearning.app.ui.screens.LearningTreeScreen
+import com.englishlearning.app.ui.screens.MicroLessonRunnerScreen
 import com.englishlearning.app.ui.screens.MockExamRunnerScreen
 import com.englishlearning.app.ui.screens.MockResultScreen
 import com.englishlearning.app.ui.screens.MockTestScreen
+import com.englishlearning.app.ui.screens.PracticeHubScreen
 import com.englishlearning.app.ui.screens.PracticeRunnerScreen
-import com.englishlearning.app.ui.screens.ReadingScreen
 import com.englishlearning.app.ui.screens.RoadmapDialog
+import com.englishlearning.app.ui.screens.TacticalCardsDialog
 import com.englishlearning.app.ui.screens.TapWordLookupDialog
 import com.englishlearning.app.ui.screens.VocabularyScreen
 import com.englishlearning.app.ui.theme.FluentColors
@@ -63,6 +64,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
     val summary by viewModel.dailySummary.collectAsState()
     val dashboard by viewModel.adaptiveDashboard.collectAsState()
     val mistakes by viewModel.mistakes.collectAsState()
+    val lessons by viewModel.lessons.collectAsState()
     val activeMockSession by viewModel.activeMockSession.collectAsState()
     val completedMocks by viewModel.completedMockSessions.collectAsState()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsState()
@@ -77,7 +79,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         }
     }
 
-    // Full-screen overlays when in active practice or mock exam
+    // Full-screen overlays
     val activePractice = uiState.activePractice
     if (activePractice != null) {
         PracticeRunnerScreen(
@@ -96,6 +98,19 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         return
     }
 
+    val activeMicro = uiState.activeMicroLesson
+    if (activeMicro != null) {
+        MicroLessonRunnerScreen(
+            state = activeMicro,
+            onSpeak = { viewModel.speak(it) },
+            onSelectOption = { viewModel.answerMicroMultipleChoice(it) },
+            onSubmitBlank = { viewModel.submitMicroFillBlank(it) },
+            onNext = { viewModel.nextMicroExercise() },
+            onClose = { viewModel.closeMicroLesson() }
+        )
+        return
+    }
+
     val activeMock = uiState.activeMock
     if (activeMock != null) {
         MockExamRunnerScreen(state = activeMock, viewModel = viewModel)
@@ -110,18 +125,16 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
 
     val tabs = listOf(
         "Home" to Icons.Outlined.Home,
+        "Học tập" to Icons.Outlined.AccountTree,
         "Từ vựng" to Icons.Outlined.Style,
-        "Nghe" to Icons.Outlined.Headphones,
-        "Đọc" to Icons.AutoMirrored.Outlined.MenuBook,
-        "Sổ lỗi" to Icons.Outlined.ErrorOutline,
+        "Luyện tập" to Icons.AutoMirrored.Outlined.MenuBook,
         "Thi thử" to Icons.Outlined.Quiz
     )
     val titles = listOf(
-        "TOEIC 990 · Lộ trình",
-        "Từ vựng & Paraphrase",
-        "Nghe TOEIC (Part 1–4)",
-        "Đọc TOEIC (Part 5–7)",
-        "Sổ lỗi thông minh",
+        "TOEIC 990 · Tổng quan",
+        "Học tập · Sơ đồ cây",
+        "Từ vựng & Collocations",
+        "Luyện Nghe, Đọc & Sổ lỗi",
         "Phòng thi thử"
     )
 
@@ -141,7 +154,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = titles[uiState.selectedTab],
+                            text = titles[uiState.selectedTab.coerceIn(titles.indices)],
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = FluentColors.TextPrimary,
@@ -225,17 +238,36 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     onOpenUpdateDialog = { viewModel.openUpdateDialog() },
                     onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) }
                 )
-                1 -> VocabularyScreen(uiState = uiState, viewModel = viewModel)
-                2 -> ListeningScreen(uiState = uiState, viewModel = viewModel)
-                3 -> ReadingScreen(uiState = uiState, viewModel = viewModel)
-                4 -> MistakeNotebookScreen(mistakes = mistakes, viewModel = viewModel)
-                5 -> MockTestScreen(
+                1 -> LearningTreeScreen(
+                    dashboard = dashboard,
+                    lessons = lessons,
+                    uiState = uiState,
+                    viewModel = viewModel
+                )
+                2 -> VocabularyScreen(uiState = uiState, viewModel = viewModel)
+                3 -> PracticeHubScreen(uiState = uiState, mistakes = mistakes, viewModel = viewModel)
+                4 -> MockTestScreen(
                     activeSession = activeMockSession,
                     completedSessions = completedMocks,
                     viewModel = viewModel
                 )
             }
         }
+    }
+
+    uiState.activeGrammarLesson?.let { guide ->
+        GrammarStudyDialog(
+            guide = guide,
+            onPracticeNow = { viewModel.practiceGrammarGuide(guide) },
+            onDismiss = { viewModel.closeGrammarLesson() }
+        )
+    }
+
+    uiState.activeTacticalCategory?.let {
+        TacticalCardsDialog(
+            cards = uiState.tacticalCards,
+            onDismiss = { viewModel.closeTacticalSheet() }
+        )
     }
 
     if (uiState.showRoadmapDialog) {

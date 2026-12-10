@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.englishlearning.app.ui.ActiveMicroLessonState
 import com.englishlearning.app.ui.ActiveMockState
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.MockResultSummary
@@ -77,7 +78,9 @@ import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.core.database.LicenseAttribution
+import com.englishlearning.core.model.GrammarGuide
 import com.englishlearning.core.model.RoadmapStage
+import com.englishlearning.core.model.TacticalCard
 import com.englishlearning.core.model.ToeicPart
 import com.englishlearning.core.model.ToeicQuestion
 import java.util.Locale
@@ -879,4 +882,211 @@ fun AppUpdateDialog(
             }
         }
     )
+}
+
+@Composable
+fun GrammarStudyDialog(
+    guide: GrammarGuide,
+    onPracticeNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(guide.title, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TagPill(guide.level)
+                    TagPill(guide.parts, textColor = FluentColors.TextSecondary, bgColor = FluentColors.SubtleSurface)
+                }
+                Text(guide.summary, style = MaterialTheme.typography.bodySmall)
+                Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.OneDriveBlueTint) {
+                    Text(
+                        text = "Công thức: ${guide.formula}",
+                        modifier = Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = FluentColors.OneDriveBlueDark
+                    )
+                }
+                Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.SubtleSurface) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(guide.exampleEn, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                        Text(guide.exampleVi, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                    }
+                }
+                Text("Bẫy cần tránh: ${guide.pitfall}", style = MaterialTheme.typography.labelSmall, color = FluentColors.WarningAmber)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onPracticeNow,
+                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+            ) {
+                Text("Luyện ngay câu dạng này")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Đóng") }
+        }
+    )
+}
+
+@Composable
+fun TacticalCardsDialog(
+    cards: List<TacticalCard>,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Chiến thuật & Từ dễ nhầm (900+)") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                cards.forEach { card ->
+                    Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.SubtleSurface) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TagPill(card.category)
+                            Text(card.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                            Text(card.ruleVi, style = MaterialTheme.typography.bodySmall)
+                            Text("VD: ${card.exampleEn}", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlueDark)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Đóng") }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MicroLessonRunnerScreen(
+    state: ActiveMicroLessonState,
+    onSpeak: (String) -> Unit,
+    onSelectOption: (Int) -> Unit,
+    onSubmitBlank: (String) -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit
+) {
+    var blankInput by remember(state.currentIndex) { mutableStateOf("") }
+    Scaffold(
+        containerColor = FluentColors.CanvasBackground,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FluentColors.CanvasBackground),
+                title = { Text(state.lesson.title, style = MaterialTheme.typography.titleMedium, maxLines = 1) },
+                navigationIcon = {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Đóng")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (state.finished) {
+                FluentCard {
+                    Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Hoàn thành bài học!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = FluentColors.SuccessGreen)
+                        Text("Bạn trả lời đúng ${state.correctCount}/${state.exercises.size} câu (+15 XP).")
+                        Button(
+                            onClick = onClose,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                        ) { Text("Quay lại Sơ đồ cây") }
+                    }
+                }
+            } else {
+                val ex = state.exercises.getOrNull(state.currentIndex)
+                if (ex == null) {
+                    Text("Chưa có bài tập cho bài học này.")
+                    Button(onClick = onClose) { Text("Quay lại") }
+                } else {
+                    LinearProgressIndicator(
+                        progress = { (state.currentIndex + 1).toFloat() / state.exercises.size.coerceAtLeast(1) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape),
+                        color = FluentColors.OneDriveBlue,
+                        trackColor = FluentColors.OneDriveBlueIndicator
+                    )
+                    Text("Câu ${state.currentIndex + 1}/${state.exercises.size}", style = MaterialTheme.typography.labelLarge, color = FluentColors.TextSecondary)
+                    FluentCard {
+                        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(ex.question, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                val audio = ex.audioText
+                                if (!audio.isNullOrBlank()) {
+                                    IconButton(onClick = { onSpeak(audio) }) {
+                                        Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue)
+                                    }
+                                }
+                            }
+                            if (ex.options.isNotEmpty()) {
+                                ex.options.forEachIndexed { idx, opt ->
+                                    OutlinedButton(
+                                        onClick = { onSelectOption(idx) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) { Text(opt, modifier = Modifier.padding(vertical = 4.dp)) }
+                                }
+                            } else {
+                                OutlinedTextField(
+                                    value = blankInput,
+                                    onValueChange = { blankInput = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Nhập từ còn thiếu") }
+                                )
+                                Button(
+                                    onClick = { onSubmitBlank(blankInput) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                                ) { Text("Kiểm tra") }
+                            }
+                            state.lastAnswerCorrect?.let { correct ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (correct) FluentColors.SuccessTint else FluentColors.WarningTint,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = if (correct) "Chính xác!" else "Chưa đúng, hãy xem lại nhé!",
+                                        modifier = Modifier.padding(12.dp),
+                                        color = if (correct) FluentColors.SuccessGreen else FluentColors.WarningAmber,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Button(
+                                    onClick = onNext,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                                ) {
+                                    Text(if (state.currentIndex + 1 >= state.exercises.size) "Hoàn thành" else "Câu tiếp theo")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

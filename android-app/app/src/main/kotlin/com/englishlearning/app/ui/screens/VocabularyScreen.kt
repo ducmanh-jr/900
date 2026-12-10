@@ -56,7 +56,7 @@ fun VocabularyScreen(
     uiState: ToeicUiState,
     viewModel: ToeicViewModel
 ) {
-    var subTab by remember { mutableIntStateOf(0) } // 0: FSRS Flashcards, 1: Paraphrasing Studio, 2: Collocations
+    val subTab = uiState.vocabSubTab // 0: FSRS Flashcards, 1: Paraphrasing Studio, 2: Collocations
     val filteredWords = remember(uiState.words, uiState.selectedTopic, uiState.vocabSearchQuery) {
         viewModel.filterWords(uiState.words, uiState.selectedTopic, uiState.vocabSearchQuery)
     }
@@ -73,18 +73,18 @@ fun VocabularyScreen(
             ) {
                 FilterChip(
                     selected = subTab == 0,
-                    onClick = { subTab = 0 },
+                    onClick = { viewModel.selectVocabSubTab(0) },
                     label = { Text("Flashcard FSRS (${filteredWords.size})") }
                 )
                 FilterChip(
                     selected = subTab == 1,
-                    onClick = { subTab = 1 },
+                    onClick = { viewModel.selectVocabSubTab(1) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     label = { Text("Paraphrasing (${uiState.paraphrases.size})") }
                 )
                 FilterChip(
                     selected = subTab == 2,
-                    onClick = { subTab = 2 },
+                    onClick = { viewModel.selectVocabSubTab(2) },
                     label = { Text("Collocations (${uiState.collocations.size})") }
                 )
             }
