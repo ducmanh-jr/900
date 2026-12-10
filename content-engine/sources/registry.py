@@ -180,4 +180,12 @@ SOURCES: dict[str, SourceSpec] = {
         license_id="pexels",
         attribution_text="5 workplace photographs (warehouse, airport, construction, delivery, station) licensed under Pexels License (Tiger Lily, Magic K, Artem Podrez, ready made).",
     ),
+    "openjam": SourceSpec(
+        id="openjam",
+        name="Openjam Multilingual Word Forms (amirj4m)",
+        source_url="https://github.com/amirj4m/openjam",
+        version="0.3.0",
+        license_id="mit",
+        attribution_text="English inflected word_forms and irregular lemma mappings from amirj4m/openjam (MIT License).",
+    ),
 }

@@ -15,6 +15,11 @@ from ingestion.dump_loader import (
     load_visual_flashcards,
 )
 from ingestion.starter_dataset import STARTER_LESSONS, STARTER_WORDS
+from ingestion.toeic_extras import (
+    TOEIC_COLLOCATIONS,
+    TOEIC_TACTICAL_CARDS,
+    load_openjam_word_forms,
+)
 from ingestion.toeic_importer import (
     TOEIC_GRAMMAR_GUIDES,
     TOEIC_PARAPHRASES,
@@ -98,7 +103,19 @@ def main() -> None:
         help="Output directory for seed_content.db and manifest.json.",
     )
     parser.add_argument("--download-images", type=int, default=0, help="Count of offline WebP images to bundle.")
-    parser.add_argument("--version", default="2.0.0-toeic990", help="Content release version.")
+    parser.add_argument(
+        "--openjam-words",
+        type=Path,
+        default=Path("../references/openjam/data/json/words_en.json"),
+        help="Path to Openjam words_en.json for lemma mapping.",
+    )
+    parser.add_argument(
+        "--openjam-forms",
+        type=Path,
+        default=Path("../references/openjam/data/json/word_forms.json"),
+        help="Path to Openjam word_forms.json for irregular/inflected word forms.",
+    )
+    parser.add_argument("--version", default="2.1.0-toeic990", help="Content release version.")
     parser.add_argument("--sync-android", action="store_true", default=True, help="Copy seed_content.db to Android assets.")
     args = parser.parse_args()
 
@@ -126,6 +143,7 @@ def main() -> None:
         print(f"Bundled {bundled} offline WebP images into Android assets.")
 
     toeic_questions = load_toeic_questions(args.toeic_json, part1_assets_dir=args.part1_assets)
+    word_forms = load_openjam_word_forms(args.openjam_words, args.openjam_forms)
 
     manifest = export_sqlite_bundle(
         words=normalized_words,
@@ -135,6 +153,9 @@ def main() -> None:
         toeic_questions=toeic_questions,
         paraphrases=TOEIC_PARAPHRASES,
         grammar_guides=TOEIC_GRAMMAR_GUIDES,
+        word_forms=word_forms,
+        collocations=TOEIC_COLLOCATIONS,
+        tactical_cards=TOEIC_TACTICAL_CARDS,
     )
 
     if args.sync_android:

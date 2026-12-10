@@ -24,6 +24,8 @@ import com.englishlearning.core.model.MockTestSessionRecord
 import com.englishlearning.core.model.ParaphrasePair
 import com.englishlearning.core.model.RoadmapStage
 import com.englishlearning.core.model.StudyMission
+import com.englishlearning.core.model.TacticalCard
+import com.englishlearning.core.model.ToeicCollocation
 import com.englishlearning.core.model.ToeicPart
 import com.englishlearning.core.model.ToeicQuestion
 import com.englishlearning.core.model.ToeicTopic
@@ -92,6 +94,8 @@ data class ToeicUiState(
     val allQuestions: List<ToeicQuestion> = emptyList(),
     val paraphrases: List<ParaphrasePair> = emptyList(),
     val grammarGuides: List<GrammarGuide> = emptyList(),
+    val collocations: List<ToeicCollocation> = emptyList(),
+    val tacticalCards: List<TacticalCard> = emptyList(),
     val attributions: List<LicenseAttribution> = emptyList(),
     val ttsSpeed: Float = 1.0f,
     val activePractice: PracticeSessionState? = null,
@@ -268,6 +272,8 @@ class ToeicViewModel @Inject constructor(
             val questions = repository.getAllToeicQuestions()
             val paraphrases = repository.getParaphrases()
             val grammar = repository.getGrammarGuides()
+            val collocations = repository.getCollocations()
+            val tacticalCards = repository.getTacticalCards()
             val attributions = repository.getAttributions()
             val firstId = words.firstOrNull()?.id
             val previews = if (firstId != null) repository.getFsrsIntervalPreviews(firstId) else emptyMap()
@@ -279,6 +285,8 @@ class ToeicViewModel @Inject constructor(
                     allQuestions = questions,
                     paraphrases = paraphrases,
                     grammarGuides = grammar,
+                    collocations = collocations,
+                    tacticalCards = tacticalCards,
                     attributions = attributions
                 )
             }

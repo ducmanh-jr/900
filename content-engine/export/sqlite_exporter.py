@@ -124,6 +124,30 @@ CREATE TABLE grammar_guides (
     tags TEXT NOT NULL
 );
 
+CREATE TABLE word_forms (
+    form TEXT PRIMARY KEY,
+    lemma TEXT NOT NULL,
+    form_type TEXT NOT NULL
+);
+
+CREATE TABLE collocations (
+    id TEXT PRIMARY KEY,
+    phrase TEXT NOT NULL,
+    vi_meaning TEXT NOT NULL,
+    category TEXT NOT NULL,
+    pattern TEXT NOT NULL,
+    parts TEXT NOT NULL,
+    example_en TEXT NOT NULL
+);
+
+CREATE TABLE tactical_cards (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    rule_vi TEXT NOT NULL,
+    example_en TEXT NOT NULL
+);
+
 CREATE TABLE content_provenance (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     content_type TEXT NOT NULL,
@@ -163,15 +187,21 @@ def export_sqlite_bundle(
     words: list[NormalizedWord],
     lessons: list[dict],
     output_dir: Path,
-    release_version: str = "2.0.0-toeic990",
+    release_version: str = "2.1.0-toeic990",
     toeic_questions: list[dict] | None = None,
     paraphrases: list[dict] | None = None,
     grammar_guides: list[dict] | None = None,
+    word_forms: list[tuple[str, str, str]] | None = None,
+    collocations: list[dict] | None = None,
+    tactical_cards: list[dict] | None = None,
 ) -> dict:
     """Write seed_content.db and manifest.json into `output_dir`."""
     toeic_questions = toeic_questions or []
     paraphrases = paraphrases or []
     grammar_guides = grammar_guides or []
+    word_forms = word_forms or []
+    collocations = collocations or []
+    tactical_cards = tactical_cards or []
 
     output_dir.mkdir(parents=True, exist_ok=True)
     db_path = output_dir / "seed_content.db"
@@ -363,6 +393,44 @@ def export_sqlite_bundle(
                 ),
             )
 
+        if word_forms:
+            conn.executemany(
+                "INSERT OR IGNORE INTO word_forms (form, lemma, form_type) VALUES (?, ?, ?)",
+                word_forms,
+            )
+
+        for col in collocations:
+            conn.execute(
+                """
+                INSERT INTO collocations (id, phrase, vi_meaning, category, pattern, parts, example_en)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    col["id"],
+                    col["phrase"],
+                    col["vi_meaning"],
+                    col["category"],
+                    col["pattern"],
+                    col["parts"],
+                    col["example_en"],
+                ),
+            )
+
+        for card in tactical_cards:
+            conn.execute(
+                """
+                INSERT INTO tactical_cards (id, category, title, rule_vi, example_en)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    card["id"],
+                    card["category"],
+                    card["title"],
+                    card["rule_vi"],
+                    card["example_en"],
+                ),
+            )
+
         conn.commit()
     finally:
         conn.close()
@@ -380,6 +448,9 @@ def export_sqlite_bundle(
             "toeic_questions": len(toeic_questions),
             "paraphrases": len(paraphrases),
             "grammar_guides": len(grammar_guides),
+            "word_forms": len(word_forms),
+            "collocations": len(collocations),
+            "tactical_cards": len(tactical_cards),
             "sources": len(SOURCES),
             "licenses": len(LICENSES),
         },

@@ -16,7 +16,9 @@ import com.englishlearning.core.model.MistakeRecord
 import com.englishlearning.core.model.MockTestMode
 import com.englishlearning.core.model.MockTestSessionRecord
 import com.englishlearning.core.model.ParaphrasePair
+import com.englishlearning.core.model.TacticalCard
 import com.englishlearning.core.model.ToeicAttemptRecord
+import com.englishlearning.core.model.ToeicCollocation
 import com.englishlearning.core.model.ToeicPart
 import com.englishlearning.core.model.ToeicQuestion
 import com.englishlearning.core.model.WeaknessItem
@@ -54,6 +56,10 @@ class LearningRepository @Inject constructor(
     fun getParaphrases(): List<ParaphrasePair> = seedReader.getParaphrases()
 
     fun getGrammarGuides(): List<GrammarGuide> = seedReader.getGrammarGuides()
+
+    fun getCollocations(): List<ToeicCollocation> = seedReader.getCollocations()
+
+    fun getTacticalCards(): List<TacticalCard> = seedReader.getTacticalCards()
 
     fun getExercisesForLesson(lessonId: String) = seedReader.getExercisesForLesson(lessonId)
 

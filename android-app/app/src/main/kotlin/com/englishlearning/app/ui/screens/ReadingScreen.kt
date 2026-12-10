@@ -1,6 +1,7 @@
 package com.englishlearning.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -49,7 +51,7 @@ fun ReadingScreen(
     uiState: ToeicUiState,
     viewModel: ToeicViewModel
 ) {
-    var mode by remember { mutableIntStateOf(0) } // 0: Practice Part 5-7, 1: Grammar Hub
+    var mode by remember { mutableIntStateOf(0) } // 0: Practice Part 5-7, 1: Grammar Hub, 2: Tactical & Confusables
     var selectedPart by remember { mutableStateOf(ToeicPart.PART_5) }
     val readingParts = listOf(ToeicPart.PART_5, ToeicPart.PART_6, ToeicPart.PART_7)
 
@@ -62,7 +64,10 @@ fun ReadingScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 FilterChip(
                     selected = mode == 0,
                     onClick = { mode = 0 },
@@ -73,6 +78,11 @@ fun ReadingScreen(
                     onClick = { mode = 1 },
                     leadingIcon = { Icon(Icons.Outlined.School, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     label = { Text("Grammar Hub (${uiState.grammarGuides.size})") }
+                )
+                FilterChip(
+                    selected = mode == 2,
+                    onClick = { mode = 2 },
+                    label = { Text("Chiến thuật & Từ dễ nhầm (${uiState.tacticalCards.size})") }
                 )
             }
         }
@@ -158,7 +168,7 @@ fun ReadingScreen(
                     }
                 }
             }
-        } else {
+        } else if (mode == 1) {
             items(uiState.grammarGuides, key = { it.id }) { guide ->
                 FluentCard {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,6 +202,24 @@ fun ReadingScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = FluentColors.WarningAmber
                         )
+                    }
+                }
+            }
+        } else {
+            items(uiState.tacticalCards, key = { it.id }) { card ->
+                FluentCard {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TagPill(card.category)
+                        Text(card.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
+                        Text(card.ruleVi, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextPrimary)
+                        Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.SubtleSurface) {
+                            Text(
+                                text = card.exampleEn,
+                                modifier = Modifier.padding(10.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FluentColors.OneDriveBlueDark
+                            )
+                        }
                     }
                 }
             }

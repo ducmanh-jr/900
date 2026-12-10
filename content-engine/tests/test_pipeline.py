@@ -8,6 +8,7 @@ from pathlib import Path
 
 from export.sqlite_exporter import export_sqlite_bundle
 from ingestion.starter_dataset import STARTER_LESSONS, STARTER_WORDS
+from ingestion.toeic_extras import TOEIC_COLLOCATIONS, TOEIC_TACTICAL_CARDS
 from ingestion.toeic_importer import TOEIC_GRAMMAR_GUIDES, TOEIC_PARAPHRASES, load_toeic_questions
 from license_audit.auditor import LicenseAuditError, validate_record_license
 from normalization.arpabet_to_ipa import arpabet_to_ipa
@@ -90,11 +91,17 @@ class ContentEngineTests(unittest.TestCase):
                 toeic_questions=sample_questions,
                 paraphrases=TOEIC_PARAPHRASES,
                 grammar_guides=TOEIC_GRAMMAR_GUIDES,
+                word_forms=[("negotiated", "negotiate", "past")],
+                collocations=TOEIC_COLLOCATIONS,
+                tactical_cards=TOEIC_TACTICAL_CARDS,
             )
             self.assertEqual(manifest["counts"]["words"], len(STARTER_WORDS))
             self.assertEqual(manifest["counts"]["toeic_questions"], 1)
             self.assertEqual(manifest["counts"]["paraphrases"], len(TOEIC_PARAPHRASES))
             self.assertEqual(manifest["counts"]["grammar_guides"], len(TOEIC_GRAMMAR_GUIDES))
+            self.assertEqual(manifest["counts"]["word_forms"], 1)
+            self.assertEqual(manifest["counts"]["collocations"], len(TOEIC_COLLOCATIONS))
+            self.assertEqual(manifest["counts"]["tactical_cards"], len(TOEIC_TACTICAL_CARDS))
 
             db_path = out_dir / "seed_content.db"
             conn = sqlite3.connect(db_path)

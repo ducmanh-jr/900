@@ -6,6 +6,8 @@ import com.englishlearning.core.model.ExerciseItem
 import com.englishlearning.core.model.GrammarGuide
 import com.englishlearning.core.model.LessonSummary
 import com.englishlearning.core.model.ParaphrasePair
+import com.englishlearning.core.model.TacticalCard
+import com.englishlearning.core.model.ToeicCollocation
 import com.englishlearning.core.model.ToeicPart
 import com.englishlearning.core.model.ToeicQuestion
 import com.englishlearning.core.model.WordItem
@@ -119,7 +121,23 @@ class SeedContentReader @Inject constructor(
         }
 
         openReadOnly().use { db ->
-            for (cand in candidates) {
+            // 1. Check Openjam 16,735 inflected & irregular word_forms first
+            try {
+                db.rawQuery("SELECT lemma FROM word_forms WHERE form = ? LIMIT 1", arrayOf(clean)).use { wfCursor ->
+                    if (wfCursor.moveToFirst()) {
+                        val baseLemma = wfCursor.getString(0)
+                        if (baseLemma.isNotBlank()) candidates.add(baseLemma)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+
+            // Reorder so exact & Openjam base lemma are checked before suffix stripping
+            val orderedCandidates = linkedSetOf(clean).apply {
+                candidates.forEach { add(it) }
+            }
+
+            for (cand in orderedCandidates) {
                 val sql = """
                     SELECT w.id, w.lemma, w.pos, w.cefr_level, w.ipa_us, w.ipa_uk, w.topic_tags,
                            COALESCE((SELECT meaning FROM definitions d WHERE d.word_id = w.id AND d.lang = 'vi' LIMIT 1), ''),
@@ -234,6 +252,50 @@ class SeedContentReader @Inject constructor(
                         exampleVi = cursor.getString(7),
                         pitfall = cursor.getString(8),
                         tags = cursor.getString(9).split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    fun getCollocations(): List<ToeicCollocation> {
+        val result = mutableListOf<ToeicCollocation>()
+        openReadOnly().use { db ->
+            db.rawQuery(
+                "SELECT id, phrase, vi_meaning, category, pattern, parts, example_en FROM collocations ORDER BY id ASC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result += ToeicCollocation(
+                        id = cursor.getString(0),
+                        phrase = cursor.getString(1),
+                        viMeaning = cursor.getString(2),
+                        category = cursor.getString(3),
+                        pattern = cursor.getString(4),
+                        parts = cursor.getString(5),
+                        exampleEn = cursor.getString(6)
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    fun getTacticalCards(): List<TacticalCard> {
+        val result = mutableListOf<TacticalCard>()
+        openReadOnly().use { db ->
+            db.rawQuery(
+                "SELECT id, category, title, rule_vi, example_en FROM tactical_cards ORDER BY id ASC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result += TacticalCard(
+                        id = cursor.getString(0),
+                        category = cursor.getString(1),
+                        title = cursor.getString(2),
+                        ruleVi = cursor.getString(3),
+                        exampleEn = cursor.getString(4)
                     )
                 }
             }

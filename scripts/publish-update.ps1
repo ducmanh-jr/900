@@ -66,7 +66,7 @@ $Manifest = [ordered]@{
 } | ConvertTo-Json -Depth 4
 $Manifest | Set-Content -Path (Join-Path $RepoRoot "releases\version.json") -Encoding UTF8
 
-git add android-app/gradle.properties releases/version.json releases/toeic990-latest.apk
+git add -A
 git commit -m "release: v$NewName ($NewCode) - $Notes"
 git push origin main
 

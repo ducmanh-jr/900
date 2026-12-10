@@ -56,7 +56,7 @@ fun VocabularyScreen(
     uiState: ToeicUiState,
     viewModel: ToeicViewModel
 ) {
-    var subTab by remember { mutableIntStateOf(0) } // 0: FSRS Flashcards, 1: Paraphrasing Studio
+    var subTab by remember { mutableIntStateOf(0) } // 0: FSRS Flashcards, 1: Paraphrasing Studio, 2: Collocations
     val filteredWords = remember(uiState.words, uiState.selectedTopic, uiState.vocabSearchQuery) {
         viewModel.filterWords(uiState.words, uiState.selectedTopic, uiState.vocabSearchQuery)
     }
@@ -68,7 +68,7 @@ fun VocabularyScreen(
     ) {
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
@@ -81,6 +81,11 @@ fun VocabularyScreen(
                     onClick = { subTab = 1 },
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     label = { Text("Paraphrasing (${uiState.paraphrases.size})") }
+                )
+                FilterChip(
+                    selected = subTab == 2,
+                    onClick = { subTab = 2 },
+                    label = { Text("Collocations (${uiState.collocations.size})") }
                 )
             }
         }
@@ -279,7 +284,7 @@ fun VocabularyScreen(
                     }
                 }
             }
-        } else {
+        } else if (subTab == 1) {
             // Paraphrasing Studio
             item {
                 FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
@@ -309,6 +314,51 @@ fun VocabularyScreen(
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("• Audio/Text: ${pair.exampleA}", style = MaterialTheme.typography.bodySmall)
                                 Text("• Answer choice: ${pair.exampleB}", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // TOEIC Business Collocations
+            item {
+                FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("48 Cụm từ cố định (TOEIC Collocations)", fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                        Text(
+                            "Các cụm Động từ + Danh từ & Danh từ ghép xuất hiện liên tục trong Part 3, 5 và 7.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+            items(uiState.collocations, key = { it.id }) { col ->
+                FluentCard {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(col.phrase, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark, modifier = Modifier.weight(1f))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TagPill(col.category)
+                                IconButton(onClick = { viewModel.speak(col.phrase) }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        Text("${col.viMeaning} (${col.pattern} · ${col.parts})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                        Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.SubtleSurface) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(col.exampleEn, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { viewModel.speak(col.exampleEn) }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, tint = FluentColors.OneDriveBlue, modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                     }

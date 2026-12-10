@@ -213,6 +213,24 @@ data class GrammarGuide(
     val tags: List<String>
 )
 
+data class ToeicCollocation(
+    val id: String,
+    val phrase: String,
+    val viMeaning: String,
+    val category: String,
+    val pattern: String,
+    val parts: String,
+    val exampleEn: String
+)
+
+data class TacticalCard(
+    val id: String,
+    val category: String,
+    val title: String,
+    val ruleVi: String,
+    val exampleEn: String
+)
+
 data class ToeicAttemptRecord(
     val questionId: String,
     val part: ToeicPart,
