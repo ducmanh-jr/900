@@ -3,6 +3,9 @@ package com.englishlearning.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.englishlearning.app.audio.TtsManager
+import com.englishlearning.app.update.AppUpdateInfo
+import com.englishlearning.app.update.AppUpdateManager
+import com.englishlearning.app.update.UpdateCheckResult
 import com.englishlearning.core.adaptive.MockExamBuilder
 import com.englishlearning.core.adaptive.ToeicScoreEstimator
 import com.englishlearning.core.adaptive.WordMatcher
@@ -97,13 +100,21 @@ data class ToeicUiState(
     val tappedWordLookup: TappedWordLookupState? = null,
     val showRoadmapDialog: Boolean = false,
     val showLicensesDialog: Boolean = false,
+    val availableUpdate: AppUpdateInfo? = null,
+    val showUpdateDialog: Boolean = false,
+    val isCheckingUpdate: Boolean = false,
+    val isDownloadingUpdate: Boolean = false,
+    val updateDownloadProgress: Int = 0,
+    val downloadedApkPath: String? = null,
+    val updateErrorMessage: String? = null,
     val toastMessage: String? = null
 )
 
 @HiltViewModel
 class ToeicViewModel @Inject constructor(
     private val repository: LearningRepository,
-    private val ttsManager: TtsManager
+    private val ttsManager: TtsManager,
+    private val appUpdateManager: AppUpdateManager
 ) : ViewModel() {
 
     val dailySummary: StateFlow<DailySummary> = repository.observeDailySummary()
@@ -153,6 +164,102 @@ class ToeicViewModel @Inject constructor(
 
     init {
         loadSeedContent()
+        checkForAppUpdate(silent = true)
+    }
+
+    val currentAppVersionLabel: String
+        get() = "v${appUpdateManager.currentVersionName} (${appUpdateManager.currentVersionCode})"
+
+    fun checkForAppUpdate(silent: Boolean = false) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCheckingUpdate = true, updateErrorMessage = null) }
+            when (val res = appUpdateManager.checkForUpdate()) {
+                is UpdateCheckResult.Available -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            availableUpdate = res.info,
+                            showUpdateDialog = true
+                        )
+                    }
+                }
+                UpdateCheckResult.UpToDate -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            availableUpdate = null,
+                            toastMessage = if (silent) it.toastMessage else "Bạn đang dùng phiên bản mới nhất ($currentAppVersionLabel)."
+                        )
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            updateErrorMessage = if (silent) null else res.message,
+                            toastMessage = if (silent) it.toastMessage else res.message
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun openUpdateDialog() {
+        _uiState.update { it.copy(showUpdateDialog = true) }
+    }
+
+    fun dismissUpdateDialog() {
+        _uiState.update { it.copy(showUpdateDialog = false) }
+    }
+
+    fun downloadAndPrepareUpdate() {
+        val info = _uiState.value.availableUpdate ?: return
+        if (_uiState.value.isDownloadingUpdate) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isDownloadingUpdate = true,
+                    updateDownloadProgress = 0,
+                    updateErrorMessage = null
+                )
+            }
+            val result = appUpdateManager.downloadApk(info.apkUrl) { pct ->
+                _uiState.update { it.copy(updateDownloadProgress = pct) }
+            }
+            result.fold(
+                onSuccess = { file ->
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingUpdate = false,
+                            updateDownloadProgress = 100,
+                            downloadedApkPath = file.absolutePath
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingUpdate = false,
+                            updateErrorMessage = err.localizedMessage ?: "Lỗi tải file APK"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun canInstallPackages(): Boolean = appUpdateManager.canInstallPackages()
+
+    fun buildInstallIntentOrSettings(): android.content.Intent? {
+        val path = _uiState.value.downloadedApkPath ?: return null
+        val file = java.io.File(path)
+        if (!file.exists()) return null
+        return if (appUpdateManager.canInstallPackages()) {
+            appUpdateManager.createInstallApkIntent(file)
+        } else {
+            appUpdateManager.createUnknownSourcesIntent()
+        }
     }
 
     private fun loadSeedContent() {

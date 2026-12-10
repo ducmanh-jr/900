@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.ActiveMockState
@@ -74,6 +75,7 @@ import com.englishlearning.app.ui.TappablePassageText
 import com.englishlearning.app.ui.TappedWordLookupState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.theme.FluentColors
+import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.core.database.LicenseAttribution
 import com.englishlearning.core.model.RoadmapStage
 import com.englishlearning.core.model.ToeicPart
@@ -786,6 +788,95 @@ fun CreditsLicensesDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Đóng") }
+        }
+    )
+}
+
+@Composable
+fun AppUpdateDialog(
+    currentVersionLabel: String,
+    updateInfo: AppUpdateInfo,
+    isDownloading: Boolean,
+    downloadProgress: Int,
+    downloadedApkPath: String?,
+    errorMessage: String?,
+    canInstallPackages: Boolean,
+    onDownload: () -> Unit,
+    onInstallOrGrantPermission: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val hasDownloaded = !downloadedApkPath.isNullOrBlank()
+    AlertDialog(
+        onDismissRequest = { if (!isDownloading) onDismiss() },
+        title = {
+            Text("Có bản cập nhật mới v${updateInfo.versionName}", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Phiên bản hiện tại: $currentVersionLabel → Mới: v${updateInfo.versionName} (${updateInfo.versionCode})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FluentColors.OneDriveBlueDark
+                )
+                if (updateInfo.releaseNotes.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.SubtleSurface) {
+                        Text(
+                            text = updateInfo.releaseNotes,
+                            modifier = Modifier.padding(10.dp),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                Text(
+                    "Cài đặt cập nhật sẽ ghi đè ứng dụng và giữ nguyên toàn bộ từ vựng FSRS, điểm thi và sổ lỗi của bạn.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = FluentColors.TextSecondary
+                )
+                if (isDownloading) {
+                    LinearProgressIndicator(
+                        progress = { downloadProgress / 100f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape),
+                        color = FluentColors.OneDriveBlue
+                    )
+                    Text("Đang tải gói APK... $downloadProgress%", style = MaterialTheme.typography.labelSmall)
+                }
+                if (hasDownloaded && !canInstallPackages) {
+                    Text(
+                        "Android yêu cầu cấp quyền 'Cài đặt ứng dụng không rõ nguồn gốc' cho TOEIC 990 trước khi cài bản cập nhật.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FluentColors.WarningAmber
+                    )
+                }
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(errorMessage, style = MaterialTheme.typography.labelSmall, color = FluentColors.WarningAmber)
+                }
+            }
+        },
+        confirmButton = {
+            if (hasDownloaded) {
+                Button(
+                    onClick = onInstallOrGrantPermission,
+                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.SuccessGreen)
+                ) {
+                    Text(if (canInstallPackages) "Cài đặt ngay" else "Cấp quyền & Cài đặt")
+                }
+            } else {
+                Button(
+                    onClick = onDownload,
+                    enabled = !isDownloading,
+                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                ) {
+                    Text(if (isDownloading) "Đang tải..." else "Tải & Cập nhật")
+                }
+            }
+        },
+        dismissButton = {
+            if (!isDownloading) {
+                TextButton(onClick = onDismiss) { Text("Để sau") }
+            }
         }
     )
 }

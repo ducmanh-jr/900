@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -41,9 +42,9 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.theme.FluentColors
+import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.DailySummary
-import com.englishlearning.core.model.MockTestMode
 import com.englishlearning.core.model.StudyMission
 
 @Composable
@@ -52,12 +53,17 @@ fun DashboardScreen(
     dailySummary: DailySummary,
     pendingSyncCount: Int,
     totalQuestionsCount: Int,
+    currentVersionLabel: String,
+    availableUpdate: AppUpdateInfo?,
+    isCheckingUpdate: Boolean,
     onLaunchMission: (StudyMission) -> Unit,
     onStartDiagnostic: () -> Unit,
     onStartQuick10: () -> Unit,
     onOpenRoadmap: () -> Unit,
     onOpenLicenses: () -> Unit,
-    onTriggerSync: () -> Unit
+    onTriggerSync: () -> Unit,
+    onOpenUpdateDialog: () -> Unit,
+    onCheckForUpdate: () -> Unit
 ) {
     val score = dashboard.estimatedScore
 
@@ -65,6 +71,39 @@ fun DashboardScreen(
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (availableUpdate != null) {
+            item {
+                FluentCard(
+                    borderColor = FluentColors.SuccessGreen.copy(alpha = 0.45f),
+                    containerColor = FluentColors.SuccessTint,
+                    onClick = onOpenUpdateDialog
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        FluentIconBadge(
+                            icon = Icons.Outlined.SystemUpdate,
+                            tint = FluentColors.SuccessGreen,
+                            bg = FluentColors.SurfaceCard
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Có bản cập nhật mới v${availableUpdate.versionName}",
+                                fontWeight = FontWeight.Bold,
+                                color = FluentColors.SuccessGreen
+                            )
+                            Text(
+                                text = "Chạm để tải & cài đè giữ nguyên toàn bộ dữ liệu học tập.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FluentColors.TextPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
         // 1. TOEIC 900 Target Hero Card
         item {
             FluentCard(
@@ -340,6 +379,37 @@ fun DashboardScreen(
                             "Có $pendingSyncCount sự kiện học tập trong Outbox Sync Queue · Chạm để đồng bộ",
                             style = MaterialTheme.typography.bodySmall,
                             color = FluentColors.OneDriveBlueDark
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            FluentCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Phiên bản $currentVersionLabel", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        Text("Tự động kiểm tra cập nhật từ GitHub", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                    }
+                    OutlinedButton(
+                        onClick = if (availableUpdate != null) onOpenUpdateDialog else onCheckForUpdate,
+                        enabled = !isCheckingUpdate,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            when {
+                                isCheckingUpdate -> "Đang kiểm tra..."
+                                availableUpdate != null -> "Cập nhật v${availableUpdate.versionName}"
+                                else -> "Kiểm tra cập nhật"
+                            },
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }

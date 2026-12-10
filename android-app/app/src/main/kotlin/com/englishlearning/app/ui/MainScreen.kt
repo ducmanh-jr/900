@@ -36,10 +36,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.englishlearning.app.ui.screens.AppUpdateDialog
 import com.englishlearning.app.ui.screens.CreditsLicensesDialog
 import com.englishlearning.app.ui.screens.DashboardScreen
 import com.englishlearning.app.ui.screens.ListeningScreen
@@ -211,12 +213,17 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     dailySummary = summary,
                     pendingSyncCount = pendingSyncCount,
                     totalQuestionsCount = uiState.allQuestions.size,
+                    currentVersionLabel = viewModel.currentAppVersionLabel,
+                    availableUpdate = uiState.availableUpdate,
+                    isCheckingUpdate = uiState.isCheckingUpdate,
                     onLaunchMission = { viewModel.triggerMission(it) },
                     onStartDiagnostic = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) },
                     onStartQuick10 = { viewModel.startQuick10() },
                     onOpenRoadmap = { viewModel.setShowRoadmapDialog(true) },
                     onOpenLicenses = { viewModel.setShowLicensesDialog(true) },
-                    onTriggerSync = { viewModel.triggerSync() }
+                    onTriggerSync = { viewModel.triggerSync() },
+                    onOpenUpdateDialog = { viewModel.openUpdateDialog() },
+                    onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) }
                 )
                 1 -> VocabularyScreen(uiState = uiState, viewModel = viewModel)
                 2 -> ListeningScreen(uiState = uiState, viewModel = viewModel)
@@ -242,6 +249,27 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         CreditsLicensesDialog(
             attributions = uiState.attributions,
             onDismiss = { viewModel.setShowLicensesDialog(false) }
+        )
+    }
+
+    val updateInfo = uiState.availableUpdate
+    if (uiState.showUpdateDialog && updateInfo != null) {
+        val context = LocalContext.current
+        AppUpdateDialog(
+            currentVersionLabel = viewModel.currentAppVersionLabel,
+            updateInfo = updateInfo,
+            isDownloading = uiState.isDownloadingUpdate,
+            downloadProgress = uiState.updateDownloadProgress,
+            downloadedApkPath = uiState.downloadedApkPath,
+            errorMessage = uiState.updateErrorMessage,
+            canInstallPackages = viewModel.canInstallPackages(),
+            onDownload = { viewModel.downloadAndPrepareUpdate() },
+            onInstallOrGrantPermission = {
+                viewModel.buildInstallIntentOrSettings()?.let { intent ->
+                    context.startActivity(intent)
+                }
+            },
+            onDismiss = { viewModel.dismissUpdateDialog() }
         )
     }
 }

@@ -6,6 +6,9 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val appVersionCode = (project.findProperty("APP_VERSION_CODE") as String?)?.toIntOrNull() ?: 1
+val appVersionName = (project.findProperty("APP_VERSION_NAME") as String?) ?: "1.0.0"
+
 android {
     namespace = "com.englishlearning.app"
     compileSdk = 35
@@ -15,8 +18,13 @@ android {
         applicationId = "com.englishlearning.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-mvp"
+        versionCode = appVersionCode
+        versionName = appVersionName
+        buildConfigField(
+            "String",
+            "UPDATE_MANIFEST_URL",
+            "\"https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/version.json\""
+        )
     }
 
     buildTypes {
@@ -34,6 +42,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

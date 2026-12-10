@@ -14,6 +14,17 @@ Hệ thống luyện thi **TOEIC Listening & Reading (Mục tiêu 900/990)** cá
 - `supabase/` — PostgreSQL migrations (`001_init.sql`, `002_toeic_990.sql`) + RLS & sync contract.
 - `docs/` & `MASTER_PLAN.md` — Tài liệu PRD và kiến trúc hệ thống.
 
+## Tải APK & Cập nhật OTA (Tự động thông báo trong app)
+
+- **Link tải APK trực tiếp cho điện thoại:** `https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk`
+- **Manifest phiên bản:** `releases/version.json`
+- **Cập nhật phiên bản mới (giữ nguyên dữ liệu học trên máy):**
+  Mỗi khi chỉnh sửa code và muốn đẩy bản cập nhật mới lên GitHub để điện thoại tự nhận thông báo cập nhật trong app:
+  ```powershell
+  .\scripts\publish-update.ps1 -VersionName "1.0.1" -Notes "Mô tả thay đổi mới"
+  ```
+  Ứng dụng sẽ tự động kiểm tra `releases/version.json`, hiển thị thông báo có bản mới trên Dashboard, tải APK và cài đè giữ nguyên dữ liệu học tập (`user_learning.db`).
+
 ## Kiểm thử & Build
 
 ```bash
