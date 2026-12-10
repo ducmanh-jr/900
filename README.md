@@ -1,6 +1,20 @@
 # TOEIC 990 – Personalized Learning System
 
+[![Download APK](https://img.shields.io/badge/T%E1%BA%A3i_APK_Android-v1.0.1_(28.1_MB)-0078D4?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ducmanh-jr/900/raw/main/releases/toeic990-latest.apk)
+[![Version](https://img.shields.io/badge/Version-v1.0.1_(Build_2)-107C10?style=for-the-badge)](https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/version.json)
+
 Hệ thống luyện thi **TOEIC Listening & Reading (Mục tiêu 900/990)** cá nhân hóa trên Android Native (Kotlin + Jetpack Compose), kết hợp thuật toán lặp lại ngắt quãng **FSRS v5**, **Adaptive Study Planner**, **Sổ lỗi 6 nguyên nhân**, **Shadowing**, **Tap-to-Lookup offline** và **Mock Test 200 câu** chuẩn cấu trúc 7 Part.
+
+---
+
+## Tải về & Cài đặt trên Điện thoại Android
+
+👉 **[Bấm vào đây để tải file cài đặt TOEIC 990 (toeic990-latest.apk · v1.0.1)](https://github.com/ducmanh-jr/900/raw/main/releases/toeic990-latest.apk)**
+
+- Hỗ trợ **Android 8.0+ (API 26+)**, chạy hoàn toàn **offline** sau khi cài đặt.
+- **Tự động cập nhật OTA trong app:** Mỗi lần có phiên bản mới trên GitHub (`releases/version.json`), ứng dụng tự hiện thông báo cập nhật ngay trên màn hình Dashboard, tải về và cài đè **giữ nguyên toàn bộ dữ liệu học tập**.
+
+---
 
 ## Cấu trúc Dự án
 
@@ -8,24 +22,23 @@ Hệ thống luyện thi **TOEIC Listening & Reading (Mục tiêu 900/990)** cá
   - `:core:model` — Domain models TOEIC 7 Part, lộ trình 4 giai đoạn, 8 chủ đề công sở, 6 nguyên nhân sai.
   - `:core:srs` — FSRS v5 Spaced Repetition Scheduler + interval previews.
   - `:core:adaptive` — `ToeicScoreEstimator`, `AdaptiveStudyPlanner`, `MockExamBuilder` (200 câu / Diagnostic 28 câu / Mini Reading 50 câu), `WordMatcher` (Shadowing).
-  - `:core:database` — Read-only `seed_content.db` (FTS5) + Room `UserDatabase` v2 + Outbox `sync_queue`.
-  - `:app` — 6 màn hình trọng tâm: `Dashboard`, `Vocabulary & Paraphrase`, `Listening (Part 1–4)`, `Reading (Part 5–7 & Grammar Hub)`, `Mistake Notebook`, `Mock Test`.
-- `content-engine/` — Python Content Pipeline xuất `seed_content.db` (5.000 từ Anh–Việt, 1.107 câu TOEIC Part 1–7, 25 ảnh Part 1, 24 cặp Paraphrase, 10 Grammar Guides, kiểm toán giấy phép).
+  - `:core:database` — Read-only `seed_content.db` (FTS5 + `word_forms` tra cứu bất quy tắc) + Room `UserDatabase` v2 + Outbox `sync_queue`.
+  - `:app` — 6 màn hình trọng tâm (`Dashboard`, `Vocabulary & Collocations`, `Listening Part 1–4`, `Reading Part 5–7 & Grammar/Chiến thuật`, `Mistake Notebook`, `Mock Test`) + `AppUpdateManager` OTA.
+- `content-engine/` — Python Content Pipeline xuất `seed_content.db` (5.000 từ Anh–Việt, 16.735 `word_forms`, 1.107 câu TOEIC Part 1–7, 25 ảnh Part 1, 24 cặp Paraphrase, 48 Collocations, 10 Grammar Guides, 22 Thẻ chiến thuật & từ dễ nhầm).
 - `supabase/` — PostgreSQL migrations (`001_init.sql`, `002_toeic_990.sql`) + RLS & sync contract.
 - `docs/` & `MASTER_PLAN.md` — Tài liệu PRD và kiến trúc hệ thống.
 
-## Tải APK & Cập nhật OTA (Tự động thông báo trong app)
+## Quy trình phát hành bản cập nhật mới (OTA)
 
-- **Link tải APK trực tiếp cho điện thoại:** `https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk`
-- **Manifest phiên bản:** `releases/version.json`
-- **Cập nhật phiên bản mới (giữ nguyên dữ liệu học trên máy):**
-  Mỗi khi chỉnh sửa code và muốn đẩy bản cập nhật mới lên GitHub để điện thoại tự nhận thông báo cập nhật trong app:
-  ```powershell
-  .\scripts\publish-update.ps1 -VersionName "1.0.1" -Notes "Mô tả thay đổi mới"
-  ```
-  Ứng dụng sẽ tự động kiểm tra `releases/version.json`, hiển thị thông báo có bản mới trên Dashboard, tải APK và cài đè giữ nguyên dữ liệu học tập (`user_learning.db`).
+Mỗi khi chỉnh sửa code và muốn đẩy bản cập nhật mới lên GitHub để điện thoại tự nhận thông báo trong app:
 
-## Kiểm thử & Build
+```powershell
+.\scripts\publish-update.ps1 -VersionName "1.0.2" -Notes "Mô tả thay đổi mới"
+```
+
+Script sẽ tự động tăng `APP_VERSION_CODE`, chạy unit tests, build APK, cập nhật `releases/toeic990-latest.apk` & `releases/version.json`, rồi commit và push lên `origin main`.
+
+## Kiểm thử & Build thủ công
 
 ```bash
 # Python Content Engine tests
