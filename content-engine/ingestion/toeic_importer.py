@@ -7,8 +7,11 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from pathlib import Path
+
+from ingestion.toeic_curriculum import CURATED_EXTRA_TOEIC_QUESTIONS
 
 TOEIC_TOPIC_KEYWORDS: dict[str, tuple[str, ...]] = {
     "office": (
@@ -238,6 +241,30 @@ TOEIC_PARAPHRASES: list[dict] = [
     {"id": "para_22", "term_a": "demonstrate", "term_b": "show how to use / illustrate", "vi_meaning": "minh họa, hướng dẫn cách dùng", "part_focus": "Part 3, 4, 7", "example_a": "The rep will demonstrate the new scanner.", "example_b": "A specialist will show staff how the device works."},
     {"id": "para_23", "term_a": "relocate", "term_b": "move to a new site", "vi_meaning": "chuyển địa điểm", "part_focus": "Part 4, 7", "example_a": "Our flagship store will relocate downtown.", "example_b": "The main branch is moving to the city center."},
     {"id": "para_24", "term_a": "merchandise", "term_b": "goods / products / items for sale", "vi_meaning": "hàng hóa", "part_focus": "Part 1, 4, 7", "example_a": "All seasonal merchandise is 20% off.", "example_b": "Products from this season are discounted."},
+    {"id": "para_25", "term_a": "be proficient in", "term_b": "be skilled at / experienced with", "vi_meaning": "thành thạo", "part_focus": "Part 5, 7", "example_a": "Candidates must be proficient in spreadsheet software.", "example_b": "Applicants need experience using Excel tools."},
+    {"id": "para_26", "term_a": "discontinue", "term_b": "stop producing / phase out", "vi_meaning": "ngừng sản xuất/cung cấp", "part_focus": "Part 4, 7", "example_a": "The vendor will discontinue the XP-200 printer.", "example_b": "The XP-200 model is no longer being manufactured."},
+    {"id": "para_27", "term_a": "allocate", "term_b": "set aside / distribute / assign funds", "vi_meaning": "phân bổ", "part_focus": "Part 5, 7", "example_a": "The board allocated extra budget to IT security.", "example_b": "Additional money was distributed for network upgrades."},
+    {"id": "para_28", "term_a": "accommodate", "term_b": "make room for / meet needs", "vi_meaning": "đáp ứng / chứa được", "part_focus": "Part 3, 7", "example_a": "Hall A can accommodate up to 300 guests.", "example_b": "The main hall has seating space for 300 attendees."},
+    {"id": "para_29", "term_a": "implement", "term_b": "put into practice / carry out", "vi_meaning": "triển khai, áp dụng", "part_focus": "Part 4, 5, 7", "example_a": "We will implement the hybrid schedule next month.", "example_b": "The new work policy takes effect next month."},
+    {"id": "para_30", "term_a": "comply with", "term_b": "follow / adhere to rules", "vi_meaning": "tuân thủ", "part_focus": "Part 5, 7", "example_a": "All contractors must comply with safety codes.", "example_b": "External workers are required to follow safety guidelines."},
+    {"id": "para_31", "term_a": "obtain", "term_b": "get / acquire / secure", "vi_meaning": "đạt được, lấy được", "part_focus": "Part 3, 7", "example_a": "Visitors must obtain a temporary badge at reception.", "example_b": "Guests should get a day pass from the front desk."},
+    {"id": "para_32", "term_a": "defective", "term_b": "faulty / damaged / malfunctioning", "vi_meaning": "bị lỗi, hư hỏng", "part_focus": "Part 3, 7", "example_a": "Return defective units within 30 days.", "example_b": "Damaged appliances may be exchanged within a month."},
+    {"id": "para_33", "term_a": "tentative", "term_b": "provisional / not yet final", "vi_meaning": "dự kiến, tạm thời", "part_focus": "Part 3, 7", "example_a": "The agenda is tentative until speakers confirm.", "example_b": "The schedule may still change before final approval."},
+    {"id": "para_34", "term_a": "unanimous", "term_b": "agreed upon by everyone", "vi_meaning": "nhất trí hoàn toàn", "part_focus": "Part 5, 7", "example_a": "The proposal passed by a unanimous vote.", "example_b": "Every board member voted in favor of the plan."},
+    {"id": "para_35", "term_a": "anticipate", "term_b": "expect / foresee", "vi_meaning": "dự đoán, mong đợi", "part_focus": "Part 4, 7", "example_a": "We anticipate strong demand during the holiday rush.", "example_b": "Sales are expected to rise next month."},
+    {"id": "para_36", "term_a": "compensate for", "term_b": "make up for / offset", "vi_meaning": "bù đắp cho", "part_focus": "Part 5, 7", "example_a": "Free shipping will compensate for the late dispatch.", "example_b": "We waived delivery fees to make up for the delay."},
+    {"id": "para_37", "term_a": "on behalf of", "term_b": "representing", "vi_meaning": "thay mặt cho", "part_focus": "Part 4, 7", "example_a": "I am writing on behalf of the HR Director.", "example_b": "This message is sent representing the personnel team."},
+    {"id": "para_38", "term_a": "in advance", "term_b": "ahead of time / beforehand", "vi_meaning": "trước (thời hạn)", "part_focus": "Part 2, 3, 7", "example_a": "Book tickets at least seven days in advance.", "example_b": "Reserve seats a week ahead of time."},
+    {"id": "para_39", "term_a": "revise", "term_b": "modify / update / edit", "vi_meaning": "chỉnh sửa, cập nhật", "part_focus": "Part 3, 7", "example_a": "Please revise the draft before sending it out.", "example_b": "Update the document prior to distribution."},
+    {"id": "para_40", "term_a": "substantial", "term_b": "significant / considerable", "vi_meaning": "đáng kể, lớn", "part_focus": "Part 5, 7", "example_a": "The plant reported a substantial drop in waste.", "example_b": "Factory waste declined significantly this quarter."},
+    {"id": "para_41", "term_a": "prohibit", "term_b": "forbid / ban / not allow", "vi_meaning": "nghiêm cấm", "part_focus": "Part 4, 7", "example_a": "Photography is strictly prohibited inside the lab.", "example_b": "Visitors are not permitted to take pictures."},
+    {"id": "para_42", "term_a": "feasible", "term_b": "practical / achievable / viable", "vi_meaning": "khả thi", "part_focus": "Part 5, 7", "example_a": "Overnight delivery to remote towns is not feasible.", "example_b": "Next-morning shipping cannot practically reach rural areas."},
+    {"id": "para_43", "term_a": "acknowledge", "term_b": "confirm receipt / recognize", "vi_meaning": "xác nhận đã nhận / ghi nhận", "part_focus": "Part 4, 7", "example_a": "Please acknowledge receipt of this invoice.", "example_b": "Confirm that you received the attached bill."},
+    {"id": "para_44", "term_a": "outweigh", "term_b": "be greater or more important than", "vi_meaning": "lớn hơn, vượt trội hơn", "part_focus": "Part 7", "example_a": "Long-term savings outweigh the initial setup fee.", "example_b": "Future cost reductions are larger than the startup price."},
+    {"id": "para_45", "term_a": "discrepancy", "term_b": "mismatch / inconsistency", "vi_meaning": "sự sai lệch số liệu", "part_focus": "Part 3, 7", "example_a": "Check the ledger for any billing discrepancy.", "example_b": "Look for numbers that do not match on the statement."},
+    {"id": "para_46", "term_a": "renovation", "term_b": "remodeling / construction work", "vi_meaning": "việc tu sửa, cải tạo", "part_focus": "Part 3, 4, 7", "example_a": "Lobby access is restricted during renovation.", "example_b": "The entrance is closed due to remodeling work."},
+    {"id": "para_47", "term_a": "consolidate", "term_b": "combine / merge into one", "vi_meaning": "gộp lại, hợp nhất", "part_focus": "Part 5, 7", "example_a": "Two regional warehouses will consolidate in July.", "example_b": "The two storage facilities are merging next month."},
+    {"id": "para_48", "term_a": "contingent on", "term_b": "dependent on", "vi_meaning": "tùy thuộc vào (điều kiện)", "part_focus": "Part 5, 7", "example_a": "Final approval is contingent on budget review.", "example_b": "Approval depends on passing the financial check."},
 ]
 
 TOEIC_GRAMMAR_GUIDES: list[dict] = [
@@ -361,6 +388,102 @@ TOEIC_GRAMMAR_GUIDES: list[dict] = [
         "pitfall": "Cặp từ cố định: neither...nor, either...or, between...and, from...to.",
         "tags": "parallel,correlative",
     },
+    {
+        "id": "gram_pronouns",
+        "title": "Đại từ, Hạn định từ & Lượng từ (Pronouns & Determiners)",
+        "level": "450–700",
+        "parts": "Part 5, 6",
+        "summary": "Chọn đúng trường đại từ (chủ ngữ / tân ngữ / sở hữu / phản thân) và phân biệt another, other, the other cùng lượng từ đi với danh từ đếm được/không đếm được.",
+        "formula": "Possessive Adj + Noun  |  by + Reflexive Pronoun (-self)  |  another + N ít / other + N nhiều",
+        "example_en": "Ms. Sato finalized the quarterly presentation herself.",
+        "example_vi": "Cô Sato đã tự mình hoàn thiện bài thuyết trình hàng quý.",
+        "pitfall": "Không dùng đại từ nhân xưng (them/us) thay cho tính từ sở hữu (their/our) trước danh từ; phân biệt a number of (+ V nhiều) vs the number of (+ V ít).",
+        "tags": "pronoun,determiner,quantifier",
+    },
+    {
+        "id": "gram_adj_adv",
+        "title": "Vị trí Tính từ & Trạng từ (Adjectives vs Adverbs)",
+        "level": "450–700",
+        "parts": "Part 5, 6",
+        "summary": "Tính từ đứng trước danh từ hoặc sau liên động từ (be, remain, become, seem); trạng từ bổ nghĩa cho động từ, tính từ, trạng từ khác hoặc cả câu.",
+        "formula": "make / find / keep + O + Adj  |  Adv + V3/ed  |  Adv + Adj",
+        "example_en": "The upgraded software made daily invoicing significantly faster.",
+        "example_vi": "Phần mềm nâng cấp giúp việc xuất hóa đơn hằng ngày nhanh hơn đáng kể.",
+        "pitfall": "Sau make/keep/find + Tân ngữ chọn Tính từ (keep the area clean); phân biệt hard (chăm chỉ) với hardly (hầu như không), late với lately (gần đây).",
+        "tags": "adjective,adverb,word-form",
+    },
+    {
+        "id": "gram_connectors",
+        "title": "Trạng từ nối & Liên từ (Connectors & Conjunctive Adverbs)",
+        "level": "550–800",
+        "parts": "Part 5, 6",
+        "summary": "Phân biệt từ nối theo dấu câu: Liên từ (although, because, while) nối 2 mệnh đề; Trạng từ nối (however, therefore, moreover) ngăn cách bằng dấu chấm hoặc chấm phẩy và có dấu phẩy phía sau.",
+        "formula": "Clause A; however, Clause B  |  Although Clause A, Clause B",
+        "example_en": "The shipment arrived late; nevertheless, all items passed inspection.",
+        "example_vi": "Lô hàng đến muộn; tuy nhiên, toàn bộ sản phẩm đều đạt kiểm định.",
+        "pitfall": "Không bao giờ dùng ', however,' để nối 2 mệnh đề hoàn chỉnh mà thiếu dấu chấm phẩy (;) hoặc liên từ 'and'.",
+        "tags": "connectors,conjunction,adverb",
+    },
+    {
+        "id": "gram_gerund_inf",
+        "title": "Danh động từ & Động từ nguyên mẫu (V-ing vs To-V)",
+        "level": "500–750",
+        "parts": "Part 5, 6",
+        "summary": "Nắm nhóm động từ bắt buộc theo sau bởi V-ing (avoid, consider, postpone, suggest, recommend) vs To-V (agree, decide, expect, plan, fail) và cụm có 'to' là giới từ.",
+        "formula": "avoid/postpone/consider + V-ing  |  expect/decide/arrange + to-V  |  look forward to + V-ing",
+        "example_en": "We look forward to collaborating with your engineering division.",
+        "example_vi": "Chúng tôi mong đợi được hợp tác với bộ phận kỹ thuật của quý công ty.",
+        "pitfall": "Trong 'be committed to', 'be dedicated to', 'object to', 'prior to', chữ 'to' là giới từ -> phải đi với V-ing hoặc Danh từ!",
+        "tags": "gerund,infinitive,verb",
+    },
+    {
+        "id": "gram_comparison",
+        "title": "Cấu trúc So sánh & Nhấn mạnh (Comparatives & Superlatives)",
+        "level": "550–800",
+        "parts": "Part 5",
+        "summary": "Nhận biết so sánh hơn (than), so sánh nhất (the ...est/most + in/of), và các trạng từ nhấn mạnh trước so sánh hơn.",
+        "formula": "much / far / even / significantly + Adj-er / more + Adj  |  The more..., the more...",
+        "example_en": "The new turbine operates far more quietly than the previous model.",
+        "example_vi": "Tua-bin mới vận hành êm hơn hẳn so với mẫu trước đây.",
+        "pitfall": "Không dùng 'very' để nhấn mạnh so sánh hơn (*very faster* là sai -> phải dùng much/far/even faster).",
+        "tags": "comparison,adjective,adverb",
+    },
+    {
+        "id": "gram_noun_clause",
+        "title": "Mệnh đề Danh ngữ & Câu hỏi gián tiếp (Noun Clauses)",
+        "level": "650–850",
+        "parts": "Part 5, 6",
+        "summary": "Mệnh đề bắt đầu bằng that, whether, what, whoever đóng vai trò làm Chủ ngữ hoặc Tân ngữ trong câu. Câu hỏi gián tiếp giữ trật tự S + V bình thường.",
+        "formula": "Whether + S + V ... + Singular V  |  Ask + wh-word / whether + S + V",
+        "example_en": "Whether the branch relocates depends on next year's lease renewal.",
+        "example_vi": "Việc chi nhánh có chuyển địa điểm hay không phụ thuộc vào hợp đồng thuê năm tới.",
+        "pitfall": "Phân biệt 'whether' (có hay không, dùng được với 'or not' và làm chủ ngữ) với 'that' (mệnh đề đầy đủ mang nghĩa xác định).",
+        "tags": "noun-clause,clause",
+    },
+    {
+        "id": "gram_reduced_clause",
+        "title": "Lược bỏ trong Mệnh đề Trạng ngữ & Quan hệ (Reduced Clauses)",
+        "level": "750–900",
+        "parts": "Part 5, 6",
+        "summary": "Sau liên từ thời gian/điều kiện (when, while, once, if, although), nếu lược bỏ chủ ngữ trùng với mệnh đề chính thì giữ lại V-ing (chủ động) hoặc V3/ed (bị động).",
+        "formula": "Once + V3/ed, S + V  |  While + V-ing, S + V  |  N + V-ing / V3/ed (rút gọn quan hệ)",
+        "example_en": "Once approved by Finance, the expense claim will be paid within three days.",
+        "example_vi": "Sau khi được Phòng Tài chính phê duyệt, đề nghị hoàn chi phí sẽ được thanh toán trong 3 ngày.",
+        "pitfall": "Kiểm tra nghĩa chủ động/bị động của danh từ chính với phân từ: 'The report (submitted) yesterday' vs 'The team (submitting) the bid'.",
+        "tags": "reduced-clause,participle",
+    },
+    {
+        "id": "gram_logical",
+        "title": "Liên kết Logic, Điều kiện & Nhượng bộ (900+ Mastery)",
+        "level": "750–900+",
+        "parts": "Part 5, 6, 7",
+        "summary": "Chọn đúng từ nối theo nghĩa logic của hai vế: Điều kiện (unless, provided that, as long as, in case), Nhượng bộ (notwithstanding, albeit, regardless of).",
+        "formula": "unless (= if not) + S + V  |  provided that + S + V  |  in case + S + V",
+        "example_en": "Provided that all permits are filed today, construction begins Monday.",
+        "example_vi": "Với điều kiện toàn bộ giấy phép được nộp hôm nay, việc thi công sẽ bắt đầu vào thứ Hai.",
+        "pitfall": "In case + Mệnh đề (phòng trường hợp...) khác hoàn toàn In case of + Cụm danh từ (trong trường hợp xảy ra...).",
+        "tags": "concession,conditional,conjunction",
+    },
 ]
 
 CATEGORY_TRANSLATIONS: dict[str, str] = {
@@ -478,12 +601,35 @@ def _contains_cjk(text: str) -> bool:
     return any("\u4e00" <= ch <= "\u9fff" for ch in text)
 
 
+_TOPIC_PATTERNS: dict[str, list[re.Pattern]] = {
+    topic: [re.compile(rf"\b{re.escape(kw)}\b", re.IGNORECASE) for kw in keywords]
+    for topic, keywords in TOEIC_TOPIC_KEYWORDS.items()
+}
+
+_CJK_REPAIRS: list[tuple[str, str]] = [
+    ("vượt狱", "vượt ngục"),
+    ("thương贩", "thương nhân"),
+    ("công务.  công chức", "nền công vụ"),
+    ("công务", "công vụ"),
+]
+
+
+def _sanitize_cjk_vi(text: str) -> str:
+    cleaned = text
+    for bad, good in _CJK_REPAIRS:
+        cleaned = cleaned.replace(bad, good)
+    if _contains_cjk(cleaned):
+        cleaned = re.sub(r"[\u4e00-\u9fff]+", "", cleaned).strip()
+        cleaned = re.sub(r"\s{2,}", " ", cleaned)
+    return cleaned
+
+
 def _assign_toeic_topics(lemma: str, en_meaning: str, example_en: str, existing_tags: list[str]) -> list[str]:
-    blob = f"{lemma} {en_meaning} {example_en}".lower()
-    tags = list(existing_tags)
-    for topic, keywords in TOEIC_TOPIC_KEYWORDS.items():
+    blob = f"{lemma} {en_meaning} {example_en}"
+    tags = [t for t in existing_tags if not t.startswith("toeic_")]
+    for topic, patterns in _TOPIC_PATTERNS.items():
         tag = f"toeic_{topic}"
-        if tag not in tags and any(kw in blob for kw in keywords):
+        if any(pat.search(blob) for pat in patterns):
             tags.append(tag)
     return tags
 
@@ -512,8 +658,8 @@ def load_existing_seed_words(db_path: Path) -> list[dict]:
     for ex in ex_rows:
         ex_by_word.setdefault(ex["word_id"], []).append(
             {
-                "en": ex["en_text"],
-                "vi": ex["vi_text"],
+                "en": _sanitize_cjk_vi(ex["en_text"] or ""),
+                "vi": _sanitize_cjk_vi(ex["vi_text"] or ""),
                 "source_id": "tdict",
                 "ref": f"tdict:ex:{ex['word_id']}",
             }
@@ -582,16 +728,25 @@ def _build_vi_explanation(
     part: str,
     skill_vi: str,
     correct_choice: str,
+    choices: list[str],
     evidence: str,
     evidence_loc: str,
     tags: list[str],
 ) -> str:
-    """Construct a clean Vietnamese + English explanation without Chinese text."""
+    """Construct a rich, clean Vietnamese + English explanation with distractor reasoning."""
     parts_txt = [f"Đáp án đúng: \"{correct_choice}\"."]
     parts_txt.append(f"Chủ điểm: {skill_vi}.")
     if evidence:
         loc_note = f" ({evidence_loc})" if evidence_loc else ""
         parts_txt.append(f"Bằng chứng trong bài{loc_note}: \"{evidence}\".")
+
+    distractors = [c for c in choices if c != correct_choice]
+    if part in {"5", "6"} and all(" " not in c for c in choices):
+        stems = {c[:4].lower() for c in choices if len(c) >= 4}
+        if len(stems) <= 2 or "word-form" in tags:
+            parts_txt.append(
+                f"Phân tích nhiễu: Các phương án khác ({', '.join(distractors)}) cùng gốc từ/dạng biến thể nhưng sai chức năng ngữ pháp tại vị trí chỗ trống."
+            )
     if "inversion" in tags:
         parts_txt.append("Gợi ý: Cấu trúc đảo ngữ đưa trợ động từ / be lên trước chủ ngữ.")
     elif "subjunctive" in tags:
@@ -602,7 +757,7 @@ def _build_vi_explanation(
         parts_txt.append("Gợi ý: Xem lại đại từ quan hệ hoặc cấu trúc Giới từ + which/whom.")
     else:
         parts_txt.append(PART_TACTIC_HINTS.get(part, ""))
-    return " ".join(p for p in parts_txt if p).strip()
+    return _sanitize_cjk_vi(" ".join(p for p in parts_txt if p).strip())
 
 
 def load_toeic_questions(json_path: Path, part1_assets_dir: Path | None = None) -> list[dict]:
@@ -664,6 +819,7 @@ def load_toeic_questions(json_path: Path, part1_assets_dir: Path | None = None) 
             part=part,
             skill_vi=skill_vi,
             correct_choice=choices[correct_index],
+            choices=choices,
             evidence=evidence,
             evidence_loc=ev_loc_vi,
             tags=raw_tags,
@@ -697,5 +853,10 @@ def load_toeic_questions(json_path: Path, part1_assets_dir: Path | None = None) 
                 "source_id": "toeic-question-ocean",
             }
         )
+
+    for extra in CURATED_EXTRA_TOEIC_QUESTIONS:
+        if extra["id"] not in seen_ids:
+            seen_ids.add(extra["id"])
+            localized.append(extra)
 
     return localized

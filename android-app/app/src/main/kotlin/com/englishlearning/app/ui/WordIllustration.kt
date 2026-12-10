@@ -27,10 +27,12 @@ import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.theme.FluentColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
 import java.net.URL
 
 private object VocabImageCache {
-    val cache = LruCache<String, ImageBitmap>(80)
+    val cache = LruCache<String, ImageBitmap>(120)
 }
 
 @Composable
@@ -48,18 +50,41 @@ fun WordIllustration(
         if (bitmap == null) {
             val loaded = withContext(Dispatchers.IO) {
                 val fileName = imagePath.substringAfterLast('/')
+                // 1. Check bundled APK assets
                 try {
                     context.assets.open("vocab_images/$fileName").use { stream ->
                         BitmapFactory.decodeStream(stream)?.asImageBitmap()
                     }
                 } catch (_: Exception) {
-                    try {
-                        val url = "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
-                        URL(url).openStream().use { stream ->
-                            BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    null
+                } ?: run {
+                    // 2. Check persistent local disk cache
+                    val cacheDir = File(context.cacheDir, "vocab_images_cache").apply { mkdirs() }
+                    val cachedFile = File(cacheDir, fileName)
+                    if (cachedFile.exists() && cachedFile.length() > 0L) {
+                        BitmapFactory.decodeFile(cachedFile.absolutePath)?.asImageBitmap()
+                    } else {
+                        // 3. Download once with strict timeouts & save to disk cache for future offline use
+                        try {
+                            val url = "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
+                            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 8_000
+                                readTimeout = 10_000
+                            }
+                            try {
+                                if (conn.responseCode in 200..299) {
+                                    val bytes = conn.inputStream.use { it.readBytes() }
+                                    if (bytes.isNotEmpty()) {
+                                        cachedFile.writeBytes(bytes)
+                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                    } else null
+                                } else null
+                            } finally {
+                                conn.disconnect()
+                            }
+                        } catch (_: Exception) {
+                            null
                         }
-                    } catch (_: Exception) {
-                        null
                     }
                 }
             }

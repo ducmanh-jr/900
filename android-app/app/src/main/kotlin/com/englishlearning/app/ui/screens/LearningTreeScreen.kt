@@ -112,7 +112,15 @@ fun LearningTreeScreen(
         dashboard.estimatedScore.partPerformances.associateBy { it.part }
     }
 
-    val tree = remember(uiState.words.size, uiState.allQuestions.size, lessons, partAccMap) {
+    val tree = remember(
+        uiState.words.size,
+        uiState.allQuestions.size,
+        uiState.paraphrases.size,
+        uiState.collocations.size,
+        uiState.tacticalCards.size,
+        lessons,
+        partAccMap
+    ) {
         listOf(
             TreeStageBranch(
                 id = "stage_foundation",
@@ -140,9 +148,12 @@ fun LearningTreeScreen(
                         title = "Ngữ pháp Nền tảng (Part 5)",
                         leaves = listOf(
                             TreeLeaf("gram_word_form", "Từ loại & Khung câu (Word Form)", "Danh từ, Động từ, Tính từ, Trạng từ", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_word_form") }),
+                            TreeLeaf("gram_pronouns", "Đại từ, Hạn định từ & Lượng từ", "their vs them, another/other, a number of", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_pronouns") }),
+                            TreeLeaf("gram_adj_adv", "Vị trí Tính từ & Trạng từ", "make/keep + O + Adj, Adv + V3/Adj", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_adj_adv") }),
                             TreeLeaf("gram_sv_agreement", "Hòa hợp Chủ ngữ – Động từ", "Bẫy cụm giới từ of/in/on", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_sv_agreement") }),
                             TreeLeaf("gram_tenses", "Thì động từ & Mốc thời gian", "Hiện tại/Quá khứ/Tương lai hoàn thành", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_tenses") }),
-                            TreeLeaf("gram_passive", "Chủ động & Bị động (Active/Passive)", "Nhận biết qua tân ngữ & nội động từ", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_passive") })
+                            TreeLeaf("gram_passive", "Chủ động & Bị động (Active/Passive)", "Nhận biết qua tân ngữ & nội động từ", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_passive") }),
+                            TreeLeaf("gram_gerund_inf", "Danh động từ & To-V", "avoid + V-ing vs decide + to-V, look forward to + V-ing", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_gerund_inf") })
                         )
                     ),
                     TreeGroup(
@@ -159,15 +170,15 @@ fun LearningTreeScreen(
                 id = "stage_intermediate",
                 stage = RoadmapStage.INTERMEDIATE,
                 title = "Giai đoạn 2 · Intermediate (550–650)",
-                subtitle = "Paraphrasing, 48 Collocations, Hội thoại Part 3–4 & Part 6",
+                subtitle = "${uiState.paraphrases.size} Paraphrases, ${uiState.collocations.size} Collocations, Part 3–4 & Part 6",
                 accentColor = Color(0xFF0F766E),
                 groups = listOf(
                     TreeGroup(
                         id = "i_vocab",
                         title = "Diễn đạt Tương đương & Cụm từ",
                         leaves = listOf(
-                            TreeLeaf("i_para", "24 Cặp Paraphrasing trọng tâm", "purchase = buy, postpone = delay, complimentary = free", "Học ngay", onOpen = { viewModel.openParaphraseStudio() }),
-                            TreeLeaf("i_colloc", "48 Cụm từ cố định (Collocations)", "Cuộc họp, Tài chính, Nhân sự, Vận hành, Du lịch", "Học ngay", onOpen = { viewModel.openCollocationsStudio() })
+                            TreeLeaf("i_para", "${uiState.paraphrases.size} Cặp Paraphrasing trọng tâm", "purchase = buy, postpone = delay, complimentary = free", "Học ngay", onOpen = { viewModel.openParaphraseStudio() }),
+                            TreeLeaf("i_colloc", "${uiState.collocations.size} Cụm từ cố định (Collocations)", "Cuộc họp, Tài chính, Nhân sự, Vận hành, Du lịch", "Học ngay", onOpen = { viewModel.openCollocationsStudio() })
                         )
                     ),
                     TreeGroup(
@@ -177,6 +188,8 @@ fun LearningTreeScreen(
                             TreeLeaf("i_p3", "Part 3 · Hội thoại công sở", "Phân biệt giọng Nam/Nữ + Shadowing từng câu", "${partAccMap[ToeicPart.PART_3]?.accuracyPercent ?: 0}%", completed = (partAccMap[ToeicPart.PART_3]?.accuracyPercent ?: 0) >= 80, onOpen = { viewModel.openListeningPart(ToeicPart.PART_3, "600") }),
                             TreeLeaf("i_p4", "Part 4 · Bài nói ngắn & Thông báo", "Voicemail, thông báo sân bay, hướng dẫn", "${partAccMap[ToeicPart.PART_4]?.accuracyPercent ?: 0}%", completed = (partAccMap[ToeicPart.PART_4]?.accuracyPercent ?: 0) >= 80, onOpen = { viewModel.openListeningPart(ToeicPart.PART_4, "600") }),
                             TreeLeaf("i_prep", "Giới từ vs Liên từ (Part 5–6)", "Despite vs Although, Because vs Because of", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_prep_conj") }),
+                            TreeLeaf("gram_connectors", "Trạng từ nối & Dấu câu", "Clause; however, Clause vs Although Clause", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_connectors") }),
+                            TreeLeaf("gram_comparison", "Cấu trúc So sánh & Nhấn mạnh", "much/far/even + -er, The more..., the more...", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_comparison") }),
                             TreeLeaf("i_p6", "Part 6 · Hoàn thành đoạn văn", "Điền từ vựng & câu liên kết mạch văn", "${partAccMap[ToeicPart.PART_6]?.accuracyPercent ?: 0}%", completed = (partAccMap[ToeicPart.PART_6]?.accuracyPercent ?: 0) >= 80, onOpen = { viewModel.openReadingPart(ToeicPart.PART_6, "Part 6 · Mức 600", difficulty = "600") })
                         )
                     )
@@ -194,10 +207,13 @@ fun LearningTreeScreen(
                         title = "Ngữ pháp Nâng cao (750–900)",
                         leaves = listOf(
                             TreeLeaf("gram_participle", "Phân từ & Rút gọn mệnh đề", "V-ing chủ động vs V3-ed bị động đầu câu", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_participle") }),
+                            TreeLeaf("gram_reduced_clause", "Lược bỏ sau liên từ (Once/While/When)", "Once approved, ... / While waiting, ...", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_reduced_clause") }),
                             TreeLeaf("gram_relative", "Mệnh đề quan hệ & Prep + Which/Whom", "many of which, whose + Noun", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_relative") }),
+                            TreeLeaf("gram_noun_clause", "Mệnh đề Danh ngữ & Câu hỏi gián tiếp", "Whether + S + V, Ask wh-word + S + V", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_noun_clause") }),
                             TreeLeaf("gram_inversion", "Cấu trúc Đảo ngữ (Inversion)", "Not until, Seldom, Had S + V3...", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_inversion") }),
                             TreeLeaf("gram_subjunctive", "Thức giả định (Mandative Subjunctive)", "insist / require / essential that + S + V-bare", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_subjunctive") }),
-                            TreeLeaf("gram_parallel", "Cấu trúc song song & Tương quan", "not only...but also, neither...nor", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_parallel") })
+                            TreeLeaf("gram_parallel", "Cấu trúc song song & Tương quan", "not only...but also, neither...nor", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_parallel") }),
+                            TreeLeaf("gram_logical", "Điều kiện & Nhượng bộ (Unless / Provided that)", "Phân biệt In case vs In case of, Provided that", "Bài học", onOpen = { viewModel.openGrammarLesson("gram_logical") })
                         )
                     ),
                     TreeGroup(
@@ -207,7 +223,7 @@ fun LearningTreeScreen(
                             TreeLeaf("a_p7_single", "Part 7 · Đọc hiểu 1 đoạn (Single)", "Email, thông báo, quảng cáo kèm highlight bằng chứng", "Luyện ngay", onOpen = { viewModel.openReadingPart(ToeicPart.PART_7, "Part 7 · 1 đoạn", tagFilter = "single-passage") }),
                             TreeLeaf("a_p7_double", "Part 7 · Đọc hiểu 2 đoạn (Double)", "Liên kết dữ kiện giữa 2 văn bản", "Luyện ngay", onOpen = { viewModel.openReadingPart(ToeicPart.PART_7, "Part 7 · 2 đoạn", tagFilter = "double-passage") }),
                             TreeLeaf("a_p7_triple", "Part 7 · Đọc hiểu 3 đoạn (Triple)", "Suy luận chéo 3 tài liệu mức 800+", "Luyện ngay", onOpen = { viewModel.openReadingPart(ToeicPart.PART_7, "Part 7 · 3 đoạn", tagFilter = "triple-passage") }),
-                            TreeLeaf("a_confuse", "10 Cặp từ dễ nhầm & Mẹo Part 1–5", "affect/effect, complimentary/complementary, stationery...", "Xem thẻ mẹo", onOpen = { viewModel.openTacticalSheet("ALL") })
+                            TreeLeaf("a_confuse", "${uiState.tacticalCards.size} Thẻ Chiến thuật & Từ dễ nhầm (900+)", "Công thức Part 1–7 & cặp từ bẫy điểm cao", "Xem thẻ mẹo", onOpen = { viewModel.openTacticalSheet("ALL") })
                         )
                     )
                 )
@@ -235,8 +251,8 @@ fun LearningTreeScreen(
             TreeStageBranch(
                 id = "stage_micro",
                 stage = null,
-                title = "Bài học Vi mô (${lessons.count { it.completed }}/${lessons.size} hoàn thành)",
-                subtitle = "Bài học ngắn 5 phút theo từng cụm từ vựng cốt lõi A1–B2",
+                title = "Giáo trình Vi mô TOEIC (${lessons.count { it.completed }}/${lessons.size} hoàn thành)",
+                subtitle = "14 bài học thực chiến 4 giai đoạn theo 8 chủ đề, Paraphrase & Collocation",
                 accentColor = Color(0xFFD83B01),
                 groups = listOf(
                     TreeGroup(

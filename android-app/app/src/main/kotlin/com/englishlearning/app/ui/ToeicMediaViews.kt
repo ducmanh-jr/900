@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -323,6 +324,69 @@ private fun splitMultiDocuments(passage: String): List<Pair<String, String>> {
         }
     }
     return if (docs.size >= 2) docs else listOf("Văn bản" to passage)
+}
+
+@Composable
+fun GraphicTableCard(rawTableText: String) {
+    val lines = remember(rawTableText) {
+        rawTableText.lines().map { it.trim() }.filter { it.isNotBlank() }
+    }
+    val headerLine = lines.firstOrNull().orEmpty()
+    val tableTitle = headerLine
+        .removePrefix("[TABLE:")
+        .removeSuffix("]")
+        .trim()
+        .ifBlank { "Biểu đồ / Lịch trình đính kèm" }
+    val dataRows = remember(lines) {
+        lines.drop(if (headerLine.startsWith("[TABLE:")) 1 else 0)
+            .map { row -> row.split("|").map { it.trim() }.filter { it.isNotEmpty() } }
+            .filter { it.isNotEmpty() }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = FluentColors.SurfaceCard,
+        border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            Surface(
+                color = FluentColors.OneDriveBlueTint,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = tableTitle,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = FluentColors.OneDriveBlueDark
+                )
+            }
+            dataRows.forEachIndexed { rIdx, cols ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (rIdx % 2 == 0) FluentColors.CanvasBackground else FluentColors.SubtleSurface)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    cols.forEachIndexed { cIdx, cell ->
+                        Text(
+                            text = cell,
+                            modifier = Modifier.weight(if (cIdx == 0) 1.2f else 1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (cIdx == 0) FontWeight.SemiBold else FontWeight.Normal,
+                            color = FluentColors.TextPrimary
+                        )
+                    }
+                }
+                if (rIdx < dataRows.lastIndex) {
+                    HorizontalDivider(color = FluentColors.Divider)
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.ActiveMicroLessonState
 import com.englishlearning.app.ui.ActiveMockState
 import com.englishlearning.app.ui.FluentCard
+import com.englishlearning.app.ui.GraphicTableCard
 import com.englishlearning.app.ui.MockResultSummary
 import com.englishlearning.app.ui.Part1AssetImage
 import com.englishlearning.app.ui.PracticeSessionState
@@ -359,12 +360,16 @@ fun PracticeRunnerScreen(
             }
 
             if (q.passage.isNotBlank()) {
-                TappablePassageText(
-                    passage = q.passage,
-                    evidence = q.evidence,
-                    highlightEvidence = isAnswered,
-                    onWordTap = { viewModel.lookupTappedWord(it) }
-                )
+                if (q.passage.trimStart().startsWith("[TABLE:")) {
+                    GraphicTableCard(rawTableText = q.passage)
+                } else {
+                    TappablePassageText(
+                        passage = q.passage,
+                        evidence = q.evidence,
+                        highlightEvidence = isAnswered,
+                        onWordTap = { viewModel.lookupTappedWord(it) }
+                    )
+                }
             }
 
             FluentCard {
@@ -648,16 +653,20 @@ fun MockExamRunnerScreen(
             }
 
             if (q.passage.isNotBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = FluentColors.SubtleSurface,
-                    border = BorderStroke(1.dp, FluentColors.SubtleBorder)
-                ) {
-                    Text(
-                        text = q.passage,
-                        modifier = Modifier.padding(14.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                if (q.passage.trimStart().startsWith("[TABLE:")) {
+                    GraphicTableCard(rawTableText = q.passage)
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = FluentColors.SubtleSurface,
+                        border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                    ) {
+                        Text(
+                            text = q.passage,
+                            modifier = Modifier.padding(14.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
 
@@ -910,12 +919,16 @@ fun MockResultScreen(
                                     }
                                 }
                                 if (q.passage.isNotBlank()) {
-                                    TappablePassageText(
-                                        passage = q.passage,
-                                        evidence = q.evidence,
-                                        highlightEvidence = true,
-                                        onWordTap = onWordTap
-                                    )
+                                    if (q.passage.trimStart().startsWith("[TABLE:")) {
+                                        GraphicTableCard(rawTableText = q.passage)
+                                    } else {
+                                        TappablePassageText(
+                                            passage = q.passage,
+                                            evidence = q.evidence,
+                                            highlightEvidence = true,
+                                            onWordTap = onWordTap
+                                        )
+                                    }
                                 }
                                 val chosenTxt = sel?.let { q.options.getOrNull(it) } ?: "(Chưa trả lời)"
                                 val rightTxt = q.options.getOrNull(q.correctIndex) ?: ""

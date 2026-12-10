@@ -8,8 +8,15 @@ from pathlib import Path
 
 from export.sqlite_exporter import export_sqlite_bundle
 from ingestion.starter_dataset import STARTER_LESSONS, STARTER_WORDS
+from ingestion.toeic_curriculum import CURATED_EXTRA_TOEIC_QUESTIONS, build_toeic_lessons
 from ingestion.toeic_extras import TOEIC_COLLOCATIONS, TOEIC_TACTICAL_CARDS
-from ingestion.toeic_importer import TOEIC_GRAMMAR_GUIDES, TOEIC_PARAPHRASES, load_toeic_questions
+from ingestion.toeic_importer import (
+    TOEIC_GRAMMAR_GUIDES,
+    TOEIC_PARAPHRASES,
+    _assign_toeic_topics,
+    _sanitize_cjk_vi,
+    load_toeic_questions,
+)
 from license_audit.auditor import LicenseAuditError, validate_record_license
 from normalization.arpabet_to_ipa import arpabet_to_ipa
 from normalization.normalizer import normalize_words
@@ -47,8 +54,8 @@ class ContentEngineTests(unittest.TestCase):
             json_path = Path(tmp) / "q.json"
             json_path.write_text(json.dumps(sample), encoding="utf-8")
             items = load_toeic_questions(json_path)
-            self.assertEqual(len(items), 1)
-            q = items[0]
+            self.assertEqual(len(items), 1 + len(CURATED_EXTRA_TOEIC_QUESTIONS))
+            q = next(x for x in items if x["id"] == "P7-TEST-1")
             self.assertEqual(q["skill_tag"], "Đọc hiểu 1 đoạn (Part 7)")
             self.assertEqual(q["literacy_skill"], "Mục đích & Ý định")
             self.assertIn("Floor repairs", q["explanation_vi"])
@@ -116,6 +123,26 @@ class ContentEngineTests(unittest.TestCase):
                 self.assertGreater(prov_count, 0)
             finally:
                 conn.close()
+
+    def test_topic_regex_cjk_sanitizer_and_curriculum_depth(self) -> None:
+        tags = _assign_toeic_topics("friendship", "mutual friendship and syntax", "", [])
+        self.assertNotIn("toeic_logistics", tags)
+        self.assertNotIn("toeic_finance", tags)
+
+        cleaned = _sanitize_cjk_vi("Cảnh sát bắt tên tù nhân vượt狱.")
+        self.assertEqual(cleaned, "Cảnh sát bắt tên tù nhân vượt ngục.")
+        self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in cleaned))
+
+        self.assertEqual(len(TOEIC_GRAMMAR_GUIDES), 18)
+        self.assertEqual(len(TOEIC_PARAPHRASES), 48)
+        self.assertEqual(len(TOEIC_COLLOCATIONS), 72)
+        self.assertEqual(len(TOEIC_TACTICAL_CARDS), 48)
+        self.assertGreaterEqual(len(CURATED_EXTRA_TOEIC_QUESTIONS), 16)
+
+        lessons = build_toeic_lessons(normalize_words(STARTER_WORDS), TOEIC_PARAPHRASES, TOEIC_COLLOCATIONS)
+        self.assertEqual(len(lessons), 14)
+        self.assertTrue(all(len(ls["exercises"]) == 6 for ls in lessons))
+
 
 
 if __name__ == "__main__":

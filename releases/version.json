@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  8,
-    "versionName":  "1.1.0",
+    "versionCode":  9,
+    "versionName":  "1.2.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "56396bec0620538ed4e21862dceed7118cc586219fc0018aba1515d0fef0b003",
-    "releaseNotes":  "Nang cap sau loi FSRS v5, cham diem TOEIC thuc te, full 5000 tu FTS5, Word Family, TTS da giong, Part 2 an chu, Review chi tiet Mock Test va So loi day du ngu canh.",
-    "publishedAt":  "2026-12-11T02:00:21.3631067+07:00"
+    "apkSha256":  "a99a02807ba27e67f868b96b73d91fb59129719e0f411c0db148cd06d3da27c9",
+    "releaseNotes":  "Nang cap giao trinh 4 giai doan (14 bai x 6 cau), 18 chu de ngu phap, 48 cap Paraphrasing, 72 Collocations, 48 The chien thuat, Part 3-4 Graphic Table + du muc 400 cho 7 Part, xoa sach CJK, va Disk Cache anh offline.",
+    "publishedAt":  "2026-12-11T02:08:30.2468731+07:00"
 }

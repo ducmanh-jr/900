@@ -15,6 +15,7 @@ from ingestion.dump_loader import (
     load_visual_flashcards,
 )
 from ingestion.starter_dataset import STARTER_LESSONS, STARTER_WORDS
+from ingestion.toeic_curriculum import build_toeic_lessons
 from ingestion.toeic_extras import (
     TOEIC_COLLOCATIONS,
     TOEIC_TACTICAL_CARDS,
@@ -125,15 +126,16 @@ def main() -> None:
 
     if args.tdict.exists():
         raw_words = load_tdict_sqlite(args.tdict, frequency_map=freq_map, visual_map=visual_map, limit=args.limit)
-        lessons = STARTER_LESSONS + build_cefr_lessons(raw_words)
     elif args.existing_words_db.exists():
         raw_words = load_existing_seed_words(args.existing_words_db)[: args.limit]
-        lessons = STARTER_LESSONS + build_cefr_lessons(raw_words)
     else:
         raw_words = STARTER_WORDS
-        lessons = STARTER_LESSONS
 
     normalized_words = normalize_words(raw_words, cmudict_map=cmudict_map)
+    if args.tdict.exists() or args.existing_words_db.exists():
+        lessons = build_toeic_lessons(normalized_words, TOEIC_PARAPHRASES, TOEIC_COLLOCATIONS)
+    else:
+        lessons = STARTER_LESSONS
     if args.download_images > 0:
         bundled = download_top_images(
             normalized_words,
