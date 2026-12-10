@@ -51,6 +51,7 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
+import com.englishlearning.app.ui.TreeConnectorRow
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.LessonSummary
@@ -441,50 +442,6 @@ fun LearningTreeScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TreeConnectorRow(
-    lineColor: Color,
-    isLast: Boolean,
-    isGroupHeader: Boolean,
-    content: @Composable () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Canvas(
-            modifier = Modifier
-                .width(20.dp)
-                .fillMaxHeight()
-        ) {
-            val midX = size.width * 0.35f
-            val midY = if (isGroupHeader) size.height * 0.55f else size.height * 0.45f
-            val stroke = 2.dp.toPx()
-
-            // Vertical trunk
-            drawLine(
-                color = lineColor,
-                start = Offset(midX, 0f),
-                end = Offset(midX, if (isLast && !isGroupHeader) midY else size.height),
-                strokeWidth = stroke
-            )
-            // Horizontal branch connector
-            drawLine(
-                color = lineColor,
-                start = Offset(midX, midY),
-                end = Offset(size.width, midY),
-                strokeWidth = stroke
-            )
-        }
-        Spacer(Modifier.width(4.dp))
-        Box(modifier = Modifier.weight(1f)) {
-            content()
         }
     }
 }

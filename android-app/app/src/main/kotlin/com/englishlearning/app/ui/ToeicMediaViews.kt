@@ -3,17 +3,24 @@ package com.englishlearning.app.ui
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
@@ -31,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -234,6 +242,48 @@ fun TappablePassageText(
                         .firstOrNull()?.let { onWordTap(it.item) }
                 }
             )
+        }
+    }
+}
+
+@Composable
+fun TreeConnectorRow(
+    lineColor: Color,
+    isLast: Boolean,
+    isGroupHeader: Boolean,
+    content: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Canvas(
+            modifier = Modifier
+                .width(20.dp)
+                .fillMaxHeight()
+        ) {
+            val midX = size.width * 0.35f
+            val midY = if (isGroupHeader) size.height * 0.55f else size.height * 0.45f
+            val stroke = 2.dp.toPx()
+
+            drawLine(
+                color = lineColor,
+                start = Offset(midX, 0f),
+                end = Offset(midX, if (isLast && !isGroupHeader) midY else size.height),
+                strokeWidth = stroke
+            )
+            drawLine(
+                color = lineColor,
+                start = Offset(midX, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = stroke
+            )
+        }
+        Spacer(Modifier.width(4.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            content()
         }
     }
 }

@@ -1,7 +1,7 @@
 ﻿{
-    "versionCode":  3,
-    "versionName":  "1.0.2",
+    "versionCode":  4,
+    "versionName":  "1.0.3",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "releaseNotes":  "Bo sung tab Hoc tap voi So do cay lo trinh TOEIC 900 truc quan: tim kiem nhanh va cham nut nao keo thang vao dung bai hoc, chu de tu vung, ngu phap hay ky nang do.",
-    "publishedAt":  "2026-12-11T00:58:09.6218391+07:00"
+    "releaseNotes":  "Thiet ke So do cay Tu vung khoa hoc (8 Chu de TOEIC + A1-C1 + Tu loai) va bo sung nut chuyen Tu truoc / Tu sau ngay tren the Flashcard.",
+    "publishedAt":  "2026-12-11T01:07:29.5999748+07:00"
 }

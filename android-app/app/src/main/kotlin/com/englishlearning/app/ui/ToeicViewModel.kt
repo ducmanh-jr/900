@@ -100,6 +100,8 @@ data class ToeicUiState(
     val practiceHubTab: Int = 0,
     val words: List<WordItem> = emptyList(),
     val selectedTopic: ToeicTopic = ToeicTopic.ALL,
+    val selectedCefrFilter: String? = null,
+    val selectedPosFilter: String? = null,
     val vocabSearchQuery: String = "",
     val selectedWordId: String? = null,
     val isCardFlipped: Boolean = false,
@@ -347,7 +349,7 @@ class ToeicViewModel @Inject constructor(
     // ==========================
     fun selectTopic(topic: ToeicTopic) {
         _uiState.update { state ->
-            val filtered = filterWords(state.words, topic, state.vocabSearchQuery)
+            val filtered = filterWords(state.words, topic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
             state.copy(
                 selectedTopic = topic,
                 selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
@@ -357,9 +359,30 @@ class ToeicViewModel @Inject constructor(
         refreshSelectedWordPreviews()
     }
 
+    fun openVocabBranch(
+        topic: ToeicTopic = ToeicTopic.ALL,
+        cefr: String? = null,
+        pos: String? = null
+    ) {
+        _uiState.update { state ->
+            val filtered = filterWords(state.words, topic, cefr, pos, "")
+            state.copy(
+                selectedTab = 2,
+                vocabSubTab = 1,
+                selectedTopic = topic,
+                selectedCefrFilter = cefr,
+                selectedPosFilter = pos,
+                vocabSearchQuery = "",
+                selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
+                isCardFlipped = false
+            )
+        }
+        refreshSelectedWordPreviews()
+    }
+
     fun updateVocabSearch(query: String) {
         _uiState.update { state ->
-            val filtered = filterWords(state.words, state.selectedTopic, query)
+            val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, query)
             state.copy(
                 vocabSearchQuery = query,
                 selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
@@ -372,6 +395,24 @@ class ToeicViewModel @Inject constructor(
     fun selectWord(wordId: String) {
         _uiState.update { it.copy(selectedWordId = wordId, isCardFlipped = false) }
         refreshSelectedWordPreviews()
+    }
+
+    fun previousWord() {
+        val state = _uiState.value
+        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
+        if (filtered.isEmpty()) return
+        val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
+        val prevIdx = if (idx - 1 < 0) filtered.lastIndex else idx - 1
+        selectWord(filtered[prevIdx].id)
+    }
+
+    fun nextWord() {
+        val state = _uiState.value
+        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
+        if (filtered.isEmpty()) return
+        val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
+        val nextIdx = (idx + 1) % filtered.size
+        selectWord(filtered[nextIdx].id)
     }
 
     fun flipCard() {
@@ -388,7 +429,7 @@ class ToeicViewModel @Inject constructor(
 
     fun submitFsrsReview(rating: FsrsRating) {
         val state = _uiState.value
-        val filtered = filterWords(state.words, state.selectedTopic, state.vocabSearchQuery)
+        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
         val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
         val word = filtered.getOrNull(idx) ?: return
 
@@ -406,13 +447,26 @@ class ToeicViewModel @Inject constructor(
         }
     }
 
-    fun filterWords(words: List<WordItem>, topic: ToeicTopic, query: String): List<WordItem> {
+    fun filterWords(
+        words: List<WordItem>,
+        topic: ToeicTopic,
+        cefr: String? = null,
+        pos: String? = null,
+        query: String = ""
+    ): List<WordItem> {
         return words.filter { w ->
             val matchesTopic = topic == ToeicTopic.ALL || topic.tag in w.topicTags
+            val matchesCefr = cefr == null || when (cefr) {
+                "A1-A2" -> w.cefrLevel in setOf("A1", "A2")
+                "B1-B2" -> w.cefrLevel in setOf("B1", "B2")
+                "C1-C2" -> w.cefrLevel in setOf("C1", "C2")
+                else -> w.cefrLevel.equals(cefr, ignoreCase = true)
+            }
+            val matchesPos = pos == null || w.pos.contains(pos, ignoreCase = true)
             val matchesQuery = query.isBlank() ||
                 w.lemma.contains(query, ignoreCase = true) ||
                 w.viMeaning.contains(query, ignoreCase = true)
-            matchesTopic && matchesQuery
+            matchesTopic && matchesCefr && matchesPos && matchesQuery
         }
     }
 
@@ -804,26 +858,15 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun openTopicVocabulary(topic: ToeicTopic) {
-        _uiState.update { state ->
-            val filtered = filterWords(state.words, topic, "")
-            state.copy(
-                selectedTab = 2,
-                vocabSubTab = 0,
-                selectedTopic = topic,
-                vocabSearchQuery = "",
-                selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
-                isCardFlipped = false
-            )
-        }
-        refreshSelectedWordPreviews()
+        openVocabBranch(topic = topic, cefr = null, pos = null)
     }
 
     fun openParaphraseStudio() {
-        _uiState.update { it.copy(selectedTab = 2, vocabSubTab = 1) }
+        _uiState.update { it.copy(selectedTab = 2, vocabSubTab = 2) }
     }
 
     fun openCollocationsStudio() {
-        _uiState.update { it.copy(selectedTab = 2, vocabSubTab = 2) }
+        _uiState.update { it.copy(selectedTab = 2, vocabSubTab = 3) }
     }
 
     fun openListeningPart(part: ToeicPart, difficulty: String? = null) {
