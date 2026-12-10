@@ -254,7 +254,12 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     viewModel = viewModel
                 )
                 2 -> VocabularyScreen(uiState = uiState, viewModel = viewModel)
-                3 -> PracticeHubScreen(uiState = uiState, mistakes = mistakes, viewModel = viewModel)
+                3 -> PracticeHubScreen(
+                    dashboard = dashboard,
+                    uiState = uiState,
+                    mistakes = mistakes,
+                    viewModel = viewModel
+                )
                 4 -> MockTestScreen(
                     activeSession = activeMockSession,
                     completedSessions = completedMocks,

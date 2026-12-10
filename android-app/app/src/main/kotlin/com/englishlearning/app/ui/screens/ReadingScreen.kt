@@ -51,7 +51,7 @@ fun ReadingScreen(
     uiState: ToeicUiState,
     viewModel: ToeicViewModel
 ) {
-    var mode by remember { mutableIntStateOf(0) } // 0: Practice Part 5-7, 1: Grammar Hub, 2: Tactical & Confusables
+    val mode = uiState.readingSubMode // 0: Practice Part 5-7, 1: Grammar Hub, 2: Tactical & Confusables
     var selectedPart by remember { mutableStateOf(ToeicPart.PART_5) }
     val readingParts = listOf(ToeicPart.PART_5, ToeicPart.PART_6, ToeicPart.PART_7)
 
@@ -70,18 +70,18 @@ fun ReadingScreen(
             ) {
                 FilterChip(
                     selected = mode == 0,
-                    onClick = { mode = 0 },
+                    onClick = { viewModel.selectReadingSubMode(0) },
                     label = { Text("Luyện Part 5–7") }
                 )
                 FilterChip(
                     selected = mode == 1,
-                    onClick = { mode = 1 },
+                    onClick = { viewModel.selectReadingSubMode(1) },
                     leadingIcon = { Icon(Icons.Outlined.School, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     label = { Text("Grammar Hub (${uiState.grammarGuides.size})") }
                 )
                 FilterChip(
                     selected = mode == 2,
-                    onClick = { mode = 2 },
+                    onClick = { viewModel.selectReadingSubMode(2) },
                     label = { Text("Chiến thuật & Từ dễ nhầm (${uiState.tacticalCards.size})") }
                 )
             }

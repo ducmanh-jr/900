@@ -1,7 +1,7 @@
 ﻿{
-    "versionCode":  5,
-    "versionName":  "1.0.4",
+    "versionCode":  6,
+    "versionName":  "1.0.5",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "releaseNotes":  "Bo sung he thong Kiem tra lai phan vua hoc (Nghia, Viet chinh ta, Phat am STT) cho Tu vung, Paraphrasing, Collocations, Bai luyen Part 1-7 va Micro-Lessons.",
-    "publishedAt":  "2026-12-11T01:11:31.3232827+07:00"
+    "releaseNotes":  "Phat trien phan Luyen tap thanh So do cay truc quan theo Nghe (P1-4), Doc (P5-7 \u0026 Speed Drill), Chuyen de bo tro va 6 Nguyen nhan So loi.",
+    "publishedAt":  "2026-12-11T01:17:37.0083800+07:00"
 }

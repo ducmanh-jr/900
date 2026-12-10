@@ -130,6 +130,8 @@ data class ToeicUiState(
     val selectedTab: Int = 0,
     val vocabSubTab: Int = 0,
     val practiceHubTab: Int = 0,
+    val readingSubMode: Int = 0,
+    val selectedMistakeFilter: ErrorCategory? = null,
     val words: List<WordItem> = emptyList(),
     val selectedTopic: ToeicTopic = ToeicTopic.ALL,
     val selectedCefrFilter: String? = null,
@@ -903,6 +905,26 @@ class ToeicViewModel @Inject constructor(
         _uiState.update { it.copy(practiceHubTab = subTab) }
     }
 
+    fun selectReadingSubMode(mode: Int) {
+        _uiState.update { it.copy(readingSubMode = mode) }
+    }
+
+    fun selectMistakeFilter(category: ErrorCategory?) {
+        _uiState.update { it.copy(selectedMistakeFilter = category) }
+    }
+
+    fun openListeningHub() {
+        _uiState.update { it.copy(selectedTab = 3, practiceHubTab = 1) }
+    }
+
+    fun openReadingHub(subMode: Int = 0) {
+        _uiState.update { it.copy(selectedTab = 3, practiceHubTab = 2, readingSubMode = subMode) }
+    }
+
+    fun openMistakeNotebook(category: ErrorCategory? = null) {
+        _uiState.update { it.copy(selectedTab = 3, practiceHubTab = 3, selectedMistakeFilter = category) }
+    }
+
     fun openTopicVocabulary(topic: ToeicTopic) {
         openVocabBranch(topic = topic, cefr = null, pos = null)
     }
@@ -924,18 +946,15 @@ class ToeicViewModel @Inject constructor(
         )
     }
 
-    fun openReadingPart(part: ToeicPart, title: String? = null, tagFilter: String? = null, difficulty: String? = null) {
+    fun openReadingPart(part: ToeicPart, title: String? = null, tagFilter: String? = null, difficulty: String? = null, isSpeedDrill: Boolean = false) {
         startFilteredPartPractice(
             part = part,
             title = title ?: part.titleVi,
             difficulty = difficulty,
             tagFilter = tagFilter,
-            count = 10
+            count = 10,
+            isSpeedDrill = isSpeedDrill
         )
-    }
-
-    fun openMistakeNotebook() {
-        _uiState.update { it.copy(selectedTab = 3, practiceHubTab = 2) }
     }
 
     fun openGrammarLesson(guideId: String) {
@@ -976,7 +995,8 @@ class ToeicViewModel @Inject constructor(
         title: String,
         difficulty: String? = null,
         tagFilter: String? = null,
-        count: Int = 10
+        count: Int = 10,
+        isSpeedDrill: Boolean = false
     ) {
         val partPool = _uiState.value.allQuestions.filter { it.part == part }
         val filtered = partPool.filter { q ->
@@ -995,7 +1015,7 @@ class ToeicViewModel @Inject constructor(
         } else {
             filtered.shuffled().take(count)
         }
-        launchPractice(title = title, questions = selected, sessionMode = "practice", isSpeedDrill = false)
+        launchPractice(title = title, questions = selected, sessionMode = "practice", isSpeedDrill = isSpeedDrill)
     }
 
     // ==========================

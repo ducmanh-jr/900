@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.ErrorCategory
@@ -45,10 +46,11 @@ import com.englishlearning.core.model.MistakeRecord
 
 @Composable
 fun MistakeNotebookScreen(
+    uiState: ToeicUiState,
     mistakes: List<MistakeRecord>,
     viewModel: ToeicViewModel
 ) {
-    var selectedCategory by remember { mutableStateOf<ErrorCategory?>(null) }
+    val selectedCategory = uiState.selectedMistakeFilter
     var showResolved by remember { mutableStateOf(false) }
 
     val filtered = remember(mistakes, selectedCategory, showResolved) {
@@ -84,14 +86,14 @@ fun MistakeNotebookScreen(
             ) {
                 FilterChip(
                     selected = selectedCategory == null,
-                    onClick = { selectedCategory = null },
+                    onClick = { viewModel.selectMistakeFilter(null) },
                     label = { Text("Tất cả (${mistakes.count { showResolved || !it.resolved }})") }
                 )
                 ErrorCategory.entries.forEach { cat ->
                     val count = mistakes.count { (showResolved || !it.resolved) && it.errorCategory == cat }
                     FilterChip(
                         selected = selectedCategory == cat,
-                        onClick = { selectedCategory = cat },
+                        onClick = { viewModel.selectMistakeFilter(cat) },
                         label = { Text("${cat.labelVi} ($count)") }
                     )
                 }
