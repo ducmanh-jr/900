@@ -1,0 +1,332 @@
+package com.englishlearning.core.database
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import com.englishlearning.core.model.ExerciseItem
+import com.englishlearning.core.model.GrammarGuide
+import com.englishlearning.core.model.LessonSummary
+import com.englishlearning.core.model.ParaphrasePair
+import com.englishlearning.core.model.ToeicPart
+import com.englishlearning.core.model.ToeicQuestion
+import com.englishlearning.core.model.WordItem
+import dagger.hilt.android.qualifiers.ApplicationContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class LicenseAttribution(
+    val sourceName: String,
+    val licenseIdentifier: String,
+    val attributionText: String,
+    val sourceUrl: String
+)
+
+/**
+ * Opens seed_content.db in read-only mode (refreshes from assets if asset size changes).
+ */
+@Singleton
+class SeedContentReader @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
+    private val dbFile: File by lazy {
+        val target = File(context.filesDir, "seed_content.db")
+        val assetBytes = context.assets.open("seed_content.db").use { it.readBytes() }
+        if (!target.exists() || target.length().toInt() != assetBytes.size) {
+            target.writeBytes(assetBytes)
+        }
+        target
+    }
+
+    private fun openReadOnly(): SQLiteDatabase =
+        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+
+    private fun parseTags(raw: String?): List<String> =
+        (raw ?: "")
+            .removePrefix("[")
+            .removeSuffix("]")
+            .split(",")
+            .map { it.trim().removeSurrounding("\"") }
+            .filter { it.isNotEmpty() }
+
+    private fun parseJsonStringList(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            List(arr.length()) { idx -> arr.optString(idx) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun getAllWords(limit: Int = 2000): List<WordItem> {
+        val result = mutableListOf<WordItem>()
+        openReadOnly().use { db ->
+            val sql = """
+                SELECT w.id, w.lemma, w.pos, w.cefr_level, w.ipa_us, w.ipa_uk, w.topic_tags,
+                       COALESCE((SELECT meaning FROM definitions d WHERE d.word_id = w.id AND d.lang = 'vi' LIMIT 1), ''),
+                       COALESCE((SELECT meaning FROM definitions d WHERE d.word_id = w.id AND d.lang = 'en' LIMIT 1), ''),
+                       COALESCE((SELECT en_text FROM examples e WHERE e.word_id = w.id LIMIT 1), ''),
+                       COALESCE((SELECT vi_text FROM examples e WHERE e.word_id = w.id LIMIT 1), ''),
+                       w.image_path
+                FROM words w
+                ORDER BY w.frequency_rank ASC
+                LIMIT ?
+            """.trimIndent()
+            db.rawQuery(sql, arrayOf(limit.toString())).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result += WordItem(
+                        id = cursor.getString(0),
+                        lemma = cursor.getString(1),
+                        pos = cursor.getString(2),
+                        cefrLevel = cursor.getString(3),
+                        ipaUs = cursor.getString(4),
+                        ipaUk = cursor.getString(5),
+                        topicTags = parseTags(cursor.getString(6)),
+                        viMeaning = cursor.getString(7),
+                        enMeaning = cursor.getString(8),
+                        exampleEn = cursor.getString(9),
+                        exampleVi = cursor.getString(10),
+                        imagePath = cursor.getString(11) ?: ""
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    /**
+     * Looks up a tapped word (handling common inflections like -s/-es/-ed/-ing/-ly) offline.
+     */
+    fun lookupWordBySurface(rawSurface: String): WordItem? {
+        val clean = rawSurface.lowercase().replace(Regex("[^a-z'-]"), "").trim('\'', '-')
+        if (clean.length < 2) return null
+        val candidates = linkedSetOf(clean).apply {
+            if (clean.endsWith("ies") && clean.length > 4) add(clean.dropLast(3) + "y")
+            if (clean.endsWith("es") && clean.length > 3) add(clean.dropLast(2))
+            if (clean.endsWith("s") && clean.length > 3) add(clean.dropLast(1))
+            if (clean.endsWith("ied") && clean.length > 4) add(clean.dropLast(3) + "y")
+            if (clean.endsWith("ed") && clean.length > 3) {
+                add(clean.dropLast(2))
+                add(clean.dropLast(1))
+            }
+            if (clean.endsWith("ing") && clean.length > 4) {
+                add(clean.dropLast(3))
+                add(clean.dropLast(3) + "e")
+            }
+            if (clean.endsWith("ly") && clean.length > 4) add(clean.dropLast(2))
+        }
+
+        openReadOnly().use { db ->
+            for (cand in candidates) {
+                val sql = """
+                    SELECT w.id, w.lemma, w.pos, w.cefr_level, w.ipa_us, w.ipa_uk, w.topic_tags,
+                           COALESCE((SELECT meaning FROM definitions d WHERE d.word_id = w.id AND d.lang = 'vi' LIMIT 1), ''),
+                           COALESCE((SELECT meaning FROM definitions d WHERE d.word_id = w.id AND d.lang = 'en' LIMIT 1), ''),
+                           COALESCE((SELECT en_text FROM examples e WHERE e.word_id = w.id LIMIT 1), ''),
+                           COALESCE((SELECT vi_text FROM examples e WHERE e.word_id = w.id LIMIT 1), ''),
+                           w.image_path
+                    FROM words w
+                    WHERE LOWER(w.lemma) = ?
+                    ORDER BY w.frequency_rank ASC
+                    LIMIT 1
+                """.trimIndent()
+                db.rawQuery(sql, arrayOf(cand)).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        return WordItem(
+                            id = cursor.getString(0),
+                            lemma = cursor.getString(1),
+                            pos = cursor.getString(2),
+                            cefrLevel = cursor.getString(3),
+                            ipaUs = cursor.getString(4),
+                            ipaUk = cursor.getString(5),
+                            topicTags = parseTags(cursor.getString(6)),
+                            viMeaning = cursor.getString(7),
+                            enMeaning = cursor.getString(8),
+                            exampleEn = cursor.getString(9),
+                            exampleVi = cursor.getString(10),
+                            imagePath = cursor.getString(11) ?: ""
+                        )
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    fun getAllToeicQuestions(): List<ToeicQuestion> {
+        val result = mutableListOf<ToeicQuestion>()
+        openReadOnly().use { db ->
+            val sql = """
+                SELECT id, part, difficulty, group_id, skill_tag, literacy_skill, prompt, passage,
+                       audio_text, image_asset, options_json, correct_index, evidence,
+                       evidence_location, explanation_vi, tactic_hint, tags_json
+                FROM toeic_questions
+                ORDER BY part ASC, group_id ASC, id ASC
+            """.trimIndent()
+            db.rawQuery(sql, null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result += ToeicQuestion(
+                        id = cursor.getString(0),
+                        part = ToeicPart.fromCode(cursor.getString(1)),
+                        difficulty = cursor.getString(2),
+                        groupId = cursor.getString(3),
+                        skillTag = cursor.getString(4),
+                        literacySkill = cursor.getString(5),
+                        prompt = cursor.getString(6),
+                        passage = cursor.getString(7),
+                        audioText = cursor.getString(8),
+                        imageAsset = cursor.getString(9),
+                        options = parseJsonStringList(cursor.getString(10)),
+                        correctIndex = cursor.getInt(11),
+                        evidence = cursor.getString(12),
+                        evidenceLocation = cursor.getString(13),
+                        explanationVi = cursor.getString(14),
+                        tacticHint = cursor.getString(15),
+                        tags = parseJsonStringList(cursor.getString(16))
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    fun getParaphrases(): List<ParaphrasePair> {
+        val result = mutableListOf<ParaphrasePair>()
+        openReadOnly().use { db ->
+            db.rawQuery(
+                "SELECT id, term_a, term_b, vi_meaning, part_focus, example_a, example_b FROM paraphrases ORDER BY id ASC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result += ParaphrasePair(
+                        id = cursor.getString(0),
+                        termA = cursor.getString(1),
+                        termB = cursor.getString(2),
+                        viMeaning = cursor.getString(3),
+                        partFocus = cursor.getString(4),
+                        exampleA = cursor.getString(5),
+                        exampleB = cursor.getString(6)
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    fun getGrammarGuides(): List<GrammarGuide> {
+        val result = mutableListOf<GrammarGuide>()
+        openReadOnly().use { db ->
+            db.rawQuery(
+                "SELECT id, title, level, parts, summary, formula, example_en, example_vi, pitfall, tags FROM grammar_guides",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result += GrammarGuide(
+                        id = cursor.getString(0),
+                        title = cursor.getString(1),
+                        level = cursor.getString(2),
+                        parts = cursor.getString(3),
+                        summary = cursor.getString(4),
+                        formula = cursor.getString(5),
+                        exampleEn = cursor.getString(6),
+                        exampleVi = cursor.getString(7),
+                        pitfall = cursor.getString(8),
+                        tags = cursor.getString(9).split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    fun getLessons(): List<LessonSummary> {
+        val result = mutableListOf<LessonSummary>()
+        openReadOnly().use { db ->
+            db.rawQuery(
+                "SELECT id, topic_id, title, level, estimated_minutes FROM lessons ORDER BY order_index ASC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result += LessonSummary(
+                        id = cursor.getString(0),
+                        topicId = cursor.getString(1),
+                        title = cursor.getString(2),
+                        level = cursor.getString(3),
+                        estimatedMinutes = cursor.getInt(4)
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    fun getExercisesForLesson(lessonId: String): List<ExerciseItem> {
+        val result = mutableListOf<ExerciseItem>()
+        openReadOnly().use { db ->
+            db.rawQuery(
+                "SELECT id, lesson_id, type, prompt_json, answer_json FROM exercises WHERE lesson_id = ?",
+                arrayOf(lessonId)
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val promptJson = JSONObject(cursor.getString(3))
+                    val answerJson = JSONObject(cursor.getString(4))
+
+                    val question = promptJson.optString("question")
+                        .ifBlank { promptJson.optString("sentence") }
+                    val audioText = promptJson.optString("audio_text").takeIf { it.isNotBlank() }
+
+                    val options = mutableListOf<String>()
+                    answerJson.optJSONArray("options")?.let { arr ->
+                        for (i in 0 until arr.length()) {
+                            options += arr.optString(i)
+                        }
+                    }
+
+                    val accepted = mutableListOf<String>()
+                    answerJson.optJSONArray("accepted")?.let { arr ->
+                        for (i in 0 until arr.length()) {
+                            accepted += arr.optString(i)
+                        }
+                    }
+
+                    result += ExerciseItem(
+                        id = cursor.getString(0),
+                        lessonId = cursor.getString(1),
+                        type = cursor.getString(2),
+                        question = question,
+                        audioText = audioText,
+                        options = options,
+                        correctIndex = answerJson.optInt("correct_index", 0),
+                        acceptedAnswers = accepted
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    fun getOpenDataAttributions(): List<LicenseAttribution> {
+        val list = mutableListOf<LicenseAttribution>()
+        openReadOnly().use { db ->
+            val sql = """
+                SELECT s.name, l.identifier, s.attribution_text, l.source_url
+                FROM content_sources s
+                JOIN licenses l ON s.license_id = l.id
+                ORDER BY s.name ASC
+            """.trimIndent()
+            db.rawQuery(sql, null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    list += LicenseAttribution(
+                        sourceName = cursor.getString(0),
+                        licenseIdentifier = cursor.getString(1),
+                        attributionText = cursor.getString(2),
+                        sourceUrl = cursor.getString(3)
+                    )
+                }
+            }
+        }
+        return list
+    }
+}

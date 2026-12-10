@@ -1,0 +1,149 @@
+"""CLI entrypoint for the TOEIC 990 Content Engine."""
+
+import argparse
+import json
+import shutil
+import urllib.request
+from pathlib import Path
+
+from export.sqlite_exporter import export_sqlite_bundle
+from ingestion.dump_loader import (
+    build_cefr_lessons,
+    load_cmudict,
+    load_frequency_list,
+    load_tdict_sqlite,
+    load_visual_flashcards,
+)
+from ingestion.starter_dataset import STARTER_LESSONS, STARTER_WORDS
+from ingestion.toeic_importer import (
+    TOEIC_GRAMMAR_GUIDES,
+    TOEIC_PARAPHRASES,
+    load_existing_seed_words,
+    load_toeic_questions,
+)
+from normalization.normalizer import normalize_words
+
+
+def download_top_images(words: list, dest_dir: Path, count: int = 40) -> int:
+    """Download top `count` contextual WebP images into `dest_dir` for offline Android bundling."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    downloaded = 0
+    for w in words:
+        if downloaded >= count:
+            break
+        if not w.image_path:
+            continue
+        filename = Path(w.image_path).name
+        target = dest_dir / filename
+        if not target.exists():
+            url = f"https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/{w.image_path}"
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                target.write_bytes(urllib.request.urlopen(req, timeout=15).read())
+            except Exception:
+                continue
+        downloaded += 1
+    return downloaded
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build seed_content.db for the TOEIC 990 Android App.")
+    parser.add_argument(
+        "--tdict",
+        type=Path,
+        default=Path("raw/TDict/data/dictionary_en_vi.sqlite"),
+        help="Path to cloned TDict English-Vietnamese SQLite database.",
+    )
+    parser.add_argument(
+        "--existing-words-db",
+        type=Path,
+        default=Path("raw/existing_seed_words.db"),
+        help="Fallback pre-built seed SQLite containing 5,000 English-Vietnamese words.",
+    )
+    parser.add_argument(
+        "--toeic-json",
+        type=Path,
+        default=Path("raw/toeic_question_ocean.json"),
+        help="Path to extracted MIT-licensed TOEIC question bank JSON.",
+    )
+    parser.add_argument(
+        "--part1-assets",
+        type=Path,
+        default=Path("../android-app/app/src/main/assets/part1"),
+        help="Directory containing Part 1 offline JPG assets.",
+    )
+    parser.add_argument(
+        "--visual",
+        type=Path,
+        default=Path("raw/vocabulary-flashcard-dataset/data/data.json"),
+        help="Path to Oxford 3000 visual flashcard JSON.",
+    )
+    parser.add_argument(
+        "--cmudict",
+        type=Path,
+        default=Path("raw/cmudict/cmudict.dict"),
+        help="Path to cloned CMUdict file to enrich missing US IPA.",
+    )
+    parser.add_argument(
+        "--freq",
+        type=Path,
+        default=Path("raw/google-10000-english/google-10000-english-usa-no-swears.txt"),
+        help="Path to Google 10,000 English frequency list.",
+    )
+    parser.add_argument("--limit", type=int, default=5000, help="Maximum words to export.")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data"),
+        help="Output directory for seed_content.db and manifest.json.",
+    )
+    parser.add_argument("--download-images", type=int, default=0, help="Count of offline WebP images to bundle.")
+    parser.add_argument("--version", default="2.0.0-toeic990", help="Content release version.")
+    parser.add_argument("--sync-android", action="store_true", default=True, help="Copy seed_content.db to Android assets.")
+    args = parser.parse_args()
+
+    cmudict_map = load_cmudict(args.cmudict)
+    freq_map = load_frequency_list(args.freq)
+    visual_map = load_visual_flashcards(args.visual)
+
+    if args.tdict.exists():
+        raw_words = load_tdict_sqlite(args.tdict, frequency_map=freq_map, visual_map=visual_map, limit=args.limit)
+        lessons = STARTER_LESSONS + build_cefr_lessons(raw_words)
+    elif args.existing_words_db.exists():
+        raw_words = load_existing_seed_words(args.existing_words_db)[: args.limit]
+        lessons = STARTER_LESSONS + build_cefr_lessons(raw_words)
+    else:
+        raw_words = STARTER_WORDS
+        lessons = STARTER_LESSONS
+
+    normalized_words = normalize_words(raw_words, cmudict_map=cmudict_map)
+    if args.download_images > 0:
+        bundled = download_top_images(
+            normalized_words,
+            Path("../android-app/app/src/main/assets/vocab_images"),
+            count=args.download_images,
+        )
+        print(f"Bundled {bundled} offline WebP images into Android assets.")
+
+    toeic_questions = load_toeic_questions(args.toeic_json, part1_assets_dir=args.part1_assets)
+
+    manifest = export_sqlite_bundle(
+        words=normalized_words,
+        lessons=lessons,
+        output_dir=args.output,
+        release_version=args.version,
+        toeic_questions=toeic_questions,
+        paraphrases=TOEIC_PARAPHRASES,
+        grammar_guides=TOEIC_GRAMMAR_GUIDES,
+    )
+
+    if args.sync_android:
+        android_asset = Path("../android-app/app/src/main/assets/seed_content.db")
+        android_asset.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(args.output / "seed_content.db", android_asset)
+
+    print(json.dumps(manifest, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

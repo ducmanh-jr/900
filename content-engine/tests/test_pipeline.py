@@ -1,0 +1,115 @@
+"""Tests for ARPABET-to-IPA conversion, license auditing, TOEIC localization, and SQLite export."""
+
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from export.sqlite_exporter import export_sqlite_bundle
+from ingestion.starter_dataset import STARTER_LESSONS, STARTER_WORDS
+from ingestion.toeic_importer import TOEIC_GRAMMAR_GUIDES, TOEIC_PARAPHRASES, load_toeic_questions
+from license_audit.auditor import LicenseAuditError, validate_record_license
+from normalization.arpabet_to_ipa import arpabet_to_ipa
+from normalization.normalizer import normalize_words
+
+
+class ContentEngineTests(unittest.TestCase):
+    def test_arpabet_to_ipa_converts_stress_and_schwa(self) -> None:
+        ipa = arpabet_to_ipa("N IH0 G OW1 SH IY0 EY2 T")
+        self.assertEqual(ipa, "/nɪɡˈoʊʃiˌeɪt/")
+
+    def test_license_audit_blocks_unknown_or_noncommercial(self) -> None:
+        with self.assertRaises(LicenseAuditError):
+            validate_record_license("unknown_source")
+        with self.assertRaises(LicenseAuditError):
+            validate_record_license("kaikki", license_id="cc-by-nc-4.0")
+
+    def test_toeic_question_importer_localizes_and_validates_evidence(self) -> None:
+        sample = [
+            {
+                "id": "P7-TEST-1",
+                "part": "7",
+                "difficulty": "800",
+                "category": "單篇閱讀",
+                "prompt": "Why is the lobby closed?",
+                "choices": ["Floor repairs", "Staff holiday", "Private event", "Power outage"],
+                "answer": 0,
+                "passage": "The main lobby is closed this week for floor repairs.",
+                "evidence": "closed this week for floor repairs",
+                "evidenceLocation": "第 1 句",
+                "literacySkill": "目的意圖",
+                "tags": ["part7"],
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            json_path = Path(tmp) / "q.json"
+            json_path.write_text(json.dumps(sample), encoding="utf-8")
+            items = load_toeic_questions(json_path)
+            self.assertEqual(len(items), 1)
+            q = items[0]
+            self.assertEqual(q["skill_tag"], "Đọc hiểu 1 đoạn (Part 7)")
+            self.assertEqual(q["literacy_skill"], "Mục đích & Ý định")
+            self.assertIn("Floor repairs", q["explanation_vi"])
+            self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in q["explanation_vi"]))
+
+    def test_full_pipeline_exports_valid_sqlite_fts5_and_toeic_tables(self) -> None:
+        words = normalize_words(STARTER_WORDS)
+        negotiate = next(w for w in words if w.lemma == "negotiate")
+        self.assertEqual(negotiate.ipa_us, "/nɪɡˈoʊʃiˌeɪt/")
+
+        sample_questions = [
+            {
+                "id": "P5-TEST-1",
+                "part": "5",
+                "difficulty": "600",
+                "group_id": "P5-TEST-1",
+                "skill_tag": "Đảo ngữ (Inversion)",
+                "literacy_skill": "",
+                "prompt": "Had the report _____ earlier, the meeting would have ended on time.",
+                "passage": "",
+                "audio_text": "",
+                "image_asset": "",
+                "options": ["been submitted", "submitted", "submitting", "submit"],
+                "correct_index": 0,
+                "evidence": "",
+                "evidence_location": "",
+                "explanation_vi": "Đáp án đúng: been submitted.",
+                "tactic_hint": "Part 5",
+                "tags": ["inversion"],
+                "source_id": "toeic-question-ocean",
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            manifest = export_sqlite_bundle(
+                words,
+                STARTER_LESSONS,
+                out_dir,
+                toeic_questions=sample_questions,
+                paraphrases=TOEIC_PARAPHRASES,
+                grammar_guides=TOEIC_GRAMMAR_GUIDES,
+            )
+            self.assertEqual(manifest["counts"]["words"], len(STARTER_WORDS))
+            self.assertEqual(manifest["counts"]["toeic_questions"], 1)
+            self.assertEqual(manifest["counts"]["paraphrases"], len(TOEIC_PARAPHRASES))
+            self.assertEqual(manifest["counts"]["grammar_guides"], len(TOEIC_GRAMMAR_GUIDES))
+
+            db_path = out_dir / "seed_content.db"
+            conn = sqlite3.connect(db_path)
+            try:
+                fts_hits = conn.execute(
+                    "SELECT word_id, lemma FROM words_fts WHERE words_fts MATCH 'negotiate'"
+                ).fetchall()
+                self.assertEqual(len(fts_hits), 1)
+                q_count = conn.execute("SELECT COUNT(*) FROM toeic_questions").fetchone()[0]
+                self.assertEqual(q_count, 1)
+                prov_count = conn.execute("SELECT COUNT(*) FROM content_provenance").fetchone()[0]
+                self.assertGreater(prov_count, 0)
+            finally:
+                conn.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

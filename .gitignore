@@ -1,0 +1,24 @@
+# Android / Gradle
+android-app/.gradle/
+android-app/.kotlin/
+android-app/.idea/
+android-app/**/build/
+android-app/build/
+android-app/local.properties
+*.apk
+*.aab
+*.iml
+
+# Python
+**/__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Cloned third-party reference repos & raw intermediate dumps
+references/
+content-engine/raw/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

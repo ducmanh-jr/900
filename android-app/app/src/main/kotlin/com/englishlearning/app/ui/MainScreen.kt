@@ -1,0 +1,247 @@
+package com.englishlearning.app.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.englishlearning.app.ui.screens.CreditsLicensesDialog
+import com.englishlearning.app.ui.screens.DashboardScreen
+import com.englishlearning.app.ui.screens.ListeningScreen
+import com.englishlearning.app.ui.screens.MistakeNotebookScreen
+import com.englishlearning.app.ui.screens.MockExamRunnerScreen
+import com.englishlearning.app.ui.screens.MockResultScreen
+import com.englishlearning.app.ui.screens.MockTestScreen
+import com.englishlearning.app.ui.screens.PracticeRunnerScreen
+import com.englishlearning.app.ui.screens.ReadingScreen
+import com.englishlearning.app.ui.screens.RoadmapDialog
+import com.englishlearning.app.ui.screens.TapWordLookupDialog
+import com.englishlearning.app.ui.screens.VocabularyScreen
+import com.englishlearning.app.ui.theme.FluentColors
+import com.englishlearning.core.model.MockTestMode
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
+    val summary by viewModel.dailySummary.collectAsState()
+    val dashboard by viewModel.adaptiveDashboard.collectAsState()
+    val mistakes by viewModel.mistakes.collectAsState()
+    val activeMockSession by viewModel.activeMockSession.collectAsState()
+    val completedMocks by viewModel.completedMockSessions.collectAsState()
+    val pendingSyncCount by viewModel.pendingSyncCount.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(uiState.toastMessage) {
+        val msg = uiState.toastMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearToast()
+        }
+    }
+
+    // Full-screen overlays when in active practice or mock exam
+    val activePractice = uiState.activePractice
+    if (activePractice != null) {
+        PracticeRunnerScreen(
+            state = activePractice,
+            ttsSpeed = uiState.ttsSpeed,
+            viewModel = viewModel
+        )
+        uiState.tappedWordLookup?.let { lookup ->
+            TapWordLookupDialog(
+                lookup = lookup,
+                onSpeak = { viewModel.speak(it) },
+                onSaveToFsrs = { viewModel.saveTappedWordToFsrs() },
+                onDismiss = { viewModel.dismissWordLookup() }
+            )
+        }
+        return
+    }
+
+    val activeMock = uiState.activeMock
+    if (activeMock != null) {
+        MockExamRunnerScreen(state = activeMock, viewModel = viewModel)
+        return
+    }
+
+    val mockResult = uiState.mockResult
+    if (mockResult != null) {
+        MockResultScreen(result = mockResult, onClose = { viewModel.closeMockResult() })
+        return
+    }
+
+    val tabs = listOf(
+        "Home" to Icons.Outlined.Home,
+        "Từ vựng" to Icons.Outlined.Style,
+        "Nghe" to Icons.Outlined.Headphones,
+        "Đọc" to Icons.AutoMirrored.Outlined.MenuBook,
+        "Sổ lỗi" to Icons.Outlined.ErrorOutline,
+        "Thi thử" to Icons.Outlined.Quiz
+    )
+    val titles = listOf(
+        "TOEIC 990 · Lộ trình",
+        "Từ vựng & Paraphrase",
+        "Nghe TOEIC (Part 1–4)",
+        "Đọc TOEIC (Part 5–7)",
+        "Sổ lỗi thông minh",
+        "Phòng thi thử"
+    )
+
+    Scaffold(
+        containerColor = FluentColors.CanvasBackground,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = FluentColors.CanvasBackground,
+                    titleContentColor = FluentColors.TextPrimary
+                ),
+                title = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = titles[uiState.selectedTab],
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = FluentColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = FluentColors.OneDriveBlueTint,
+                            border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                        ) {
+                            Text(
+                                text = "${summary.todayXp} XP",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = FluentColors.OneDriveBlueDark,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            androidx.compose.foundation.layout.Column {
+                HorizontalDivider(thickness = 1.dp, color = FluentColors.Divider)
+                NavigationBar(
+                    containerColor = FluentColors.SurfaceCard,
+                    tonalElevation = 0.dp
+                ) {
+                    tabs.forEachIndexed { idx, (label, icon) ->
+                        NavigationBarItem(
+                            selected = uiState.selectedTab == idx,
+                            onClick = { viewModel.selectTab(idx) },
+                            icon = { Icon(icon, contentDescription = label) },
+                            label = {
+                                Text(
+                                    label,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (uiState.selectedTab == idx) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = FluentColors.OneDriveBlue,
+                                selectedTextColor = FluentColors.OneDriveBlue,
+                                unselectedIconColor = FluentColors.TextSecondary,
+                                unselectedTextColor = FluentColors.TextSecondary,
+                                indicatorColor = FluentColors.OneDriveBlueIndicator
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+        ) {
+            when (uiState.selectedTab) {
+                0 -> DashboardScreen(
+                    dashboard = dashboard,
+                    dailySummary = summary,
+                    pendingSyncCount = pendingSyncCount,
+                    totalQuestionsCount = uiState.allQuestions.size,
+                    onLaunchMission = { viewModel.triggerMission(it) },
+                    onStartDiagnostic = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) },
+                    onStartQuick10 = { viewModel.startQuick10() },
+                    onOpenRoadmap = { viewModel.setShowRoadmapDialog(true) },
+                    onOpenLicenses = { viewModel.setShowLicensesDialog(true) },
+                    onTriggerSync = { viewModel.triggerSync() }
+                )
+                1 -> VocabularyScreen(uiState = uiState, viewModel = viewModel)
+                2 -> ListeningScreen(uiState = uiState, viewModel = viewModel)
+                3 -> ReadingScreen(uiState = uiState, viewModel = viewModel)
+                4 -> MistakeNotebookScreen(mistakes = mistakes, viewModel = viewModel)
+                5 -> MockTestScreen(
+                    activeSession = activeMockSession,
+                    completedSessions = completedMocks,
+                    viewModel = viewModel
+                )
+            }
+        }
+    }
+
+    if (uiState.showRoadmapDialog) {
+        RoadmapDialog(
+            currentStage = dashboard.estimatedScore.stage,
+            onDismiss = { viewModel.setShowRoadmapDialog(false) }
+        )
+    }
+
+    if (uiState.showLicensesDialog) {
+        CreditsLicensesDialog(
+            attributions = uiState.attributions,
+            onDismiss = { viewModel.setShowLicensesDialog(false) }
+        )
+    }
+}

@@ -1,0 +1,675 @@
+package com.englishlearning.app.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.englishlearning.app.audio.TtsManager
+import com.englishlearning.core.adaptive.MockExamBuilder
+import com.englishlearning.core.adaptive.ToeicScoreEstimator
+import com.englishlearning.core.adaptive.WordMatcher
+import com.englishlearning.core.database.LearningRepository
+import com.englishlearning.core.database.LicenseAttribution
+import com.englishlearning.core.model.AdaptiveDashboard
+import com.englishlearning.core.model.DailySummary
+import com.englishlearning.core.model.ErrorCategory
+import com.englishlearning.core.model.EstimatedToeicScore
+import com.englishlearning.core.model.FsrsRating
+import com.englishlearning.core.model.GrammarGuide
+import com.englishlearning.core.model.MissionAction
+import com.englishlearning.core.model.MistakeRecord
+import com.englishlearning.core.model.MockTestMode
+import com.englishlearning.core.model.MockTestSessionRecord
+import com.englishlearning.core.model.ParaphrasePair
+import com.englishlearning.core.model.RoadmapStage
+import com.englishlearning.core.model.StudyMission
+import com.englishlearning.core.model.ToeicPart
+import com.englishlearning.core.model.ToeicQuestion
+import com.englishlearning.core.model.ToeicTopic
+import com.englishlearning.core.model.WordItem
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+import javax.inject.Inject
+
+data class PracticeSessionState(
+    val sessionId: String,
+    val title: String,
+    val sessionMode: String,
+    val questions: List<ToeicQuestion>,
+    val currentIndex: Int = 0,
+    val selectedOption: Int? = null,
+    val correctCount: Int = 0,
+    val questionStartedAtMs: Long = System.currentTimeMillis(),
+    val lastElapsedSec: Int = 0,
+    val isSpeedDrill: Boolean = false,
+    val shadowingResult: WordMatcher.MatchResult? = null,
+    val shadowingSpokenText: String = "",
+    val finished: Boolean = false
+)
+
+data class ActiveMockState(
+    val sessionId: String,
+    val mode: MockTestMode,
+    val questions: List<ToeicQuestion>,
+    val answers: Map<String, Int>,
+    val currentIndex: Int,
+    val timeRemainingSec: Int
+)
+
+data class MockResultSummary(
+    val mode: MockTestMode,
+    val questions: List<ToeicQuestion>,
+    val answers: Map<String, Int>,
+    val estimatedScore: EstimatedToeicScore,
+    val correctCount: Int
+)
+
+data class TappedWordLookupState(
+    val query: String,
+    val word: WordItem?,
+    val savedToFsrs: Boolean = false
+)
+
+data class ToeicUiState(
+    val selectedTab: Int = 0,
+    val words: List<WordItem> = emptyList(),
+    val selectedTopic: ToeicTopic = ToeicTopic.ALL,
+    val vocabSearchQuery: String = "",
+    val selectedWordId: String? = null,
+    val isCardFlipped: Boolean = false,
+    val fsrsPreviews: Map<FsrsRating, String> = emptyMap(),
+    val allQuestions: List<ToeicQuestion> = emptyList(),
+    val paraphrases: List<ParaphrasePair> = emptyList(),
+    val grammarGuides: List<GrammarGuide> = emptyList(),
+    val attributions: List<LicenseAttribution> = emptyList(),
+    val ttsSpeed: Float = 1.0f,
+    val activePractice: PracticeSessionState? = null,
+    val activeMock: ActiveMockState? = null,
+    val mockResult: MockResultSummary? = null,
+    val tappedWordLookup: TappedWordLookupState? = null,
+    val showRoadmapDialog: Boolean = false,
+    val showLicensesDialog: Boolean = false,
+    val toastMessage: String? = null
+)
+
+@HiltViewModel
+class ToeicViewModel @Inject constructor(
+    private val repository: LearningRepository,
+    private val ttsManager: TtsManager
+) : ViewModel() {
+
+    val dailySummary: StateFlow<DailySummary> = repository.observeDailySummary()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DailySummary(0, 10, 0, 0))
+
+    val adaptiveDashboard: StateFlow<AdaptiveDashboard> = repository.observeAdaptiveDashboard()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            AdaptiveDashboard(
+                estimatedScore = EstimatedToeicScore(
+                    listeningScore = 200,
+                    readingScore = 200,
+                    totalScore = 400,
+                    targetScore = 900,
+                    stage = RoadmapStage.FOUNDATION,
+                    partPerformances = emptyList()
+                ),
+                diagnosticCompleted = false,
+                dueVocabCount = 0,
+                unresolvedMistakesCount = 0,
+                topErrorCategory = null,
+                errorBreakdown = emptyMap(),
+                missions = emptyList(),
+                recommendationHeadline = "Đang tải dữ liệu lộ trình TOEIC 900..."
+            )
+        )
+
+    val mistakes: StateFlow<List<MistakeRecord>> = repository.observeMistakes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeMockSession: StateFlow<Pair<MockTestSessionRecord, List<ToeicQuestion>>?> =
+        repository.observeActiveMockSession()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val completedMockSessions: StateFlow<List<MockTestSessionRecord>> =
+        repository.observeCompletedMockSessions()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val pendingSyncCount: StateFlow<Int> = repository.observePendingSyncCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    private val _uiState = MutableStateFlow(ToeicUiState())
+    val uiState: StateFlow<ToeicUiState> = _uiState.asStateFlow()
+
+    private var mockTimerJob: Job? = null
+
+    init {
+        loadSeedContent()
+    }
+
+    private fun loadSeedContent() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val words = repository.getSeedWords()
+            val questions = repository.getAllToeicQuestions()
+            val paraphrases = repository.getParaphrases()
+            val grammar = repository.getGrammarGuides()
+            val attributions = repository.getAttributions()
+            val firstId = words.firstOrNull()?.id
+            val previews = if (firstId != null) repository.getFsrsIntervalPreviews(firstId) else emptyMap()
+            _uiState.update {
+                it.copy(
+                    words = words,
+                    selectedWordId = firstId,
+                    fsrsPreviews = previews,
+                    allQuestions = questions,
+                    paraphrases = paraphrases,
+                    grammarGuides = grammar,
+                    attributions = attributions
+                )
+            }
+        }
+    }
+
+    fun selectTab(index: Int) {
+        ttsManager.stop()
+        _uiState.update { it.copy(selectedTab = index) }
+    }
+
+    fun clearToast() {
+        _uiState.update { it.copy(toastMessage = null) }
+    }
+
+    // ==========================
+    // AUDIO & TTS
+    // ==========================
+    fun setTtsSpeed(speed: Float) {
+        _uiState.update { it.copy(ttsSpeed = speed) }
+    }
+
+    fun speak(text: String) {
+        ttsManager.speak(text, speed = _uiState.value.ttsSpeed)
+    }
+
+    fun speakDialogue(audioText: String) {
+        ttsManager.speakDialogue(audioText, speed = _uiState.value.ttsSpeed)
+    }
+
+    fun stopAudio() {
+        ttsManager.stop()
+    }
+
+    fun parseDialogueLines(audioText: String): List<String> = ttsManager.parseDialogueLines(audioText)
+
+    // ==========================
+    // VOCABULARY & FSRS
+    // ==========================
+    fun selectTopic(topic: ToeicTopic) {
+        _uiState.update { state ->
+            val filtered = filterWords(state.words, topic, state.vocabSearchQuery)
+            state.copy(
+                selectedTopic = topic,
+                selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
+                isCardFlipped = false
+            )
+        }
+        refreshSelectedWordPreviews()
+    }
+
+    fun updateVocabSearch(query: String) {
+        _uiState.update { state ->
+            val filtered = filterWords(state.words, state.selectedTopic, query)
+            state.copy(
+                vocabSearchQuery = query,
+                selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
+                isCardFlipped = false
+            )
+        }
+        refreshSelectedWordPreviews()
+    }
+
+    fun selectWord(wordId: String) {
+        _uiState.update { it.copy(selectedWordId = wordId, isCardFlipped = false) }
+        refreshSelectedWordPreviews()
+    }
+
+    fun flipCard() {
+        _uiState.update { it.copy(isCardFlipped = !it.isCardFlipped) }
+    }
+
+    private fun refreshSelectedWordPreviews() {
+        val wordId = _uiState.value.selectedWordId ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val previews = repository.getFsrsIntervalPreviews(wordId)
+            _uiState.update { it.copy(fsrsPreviews = previews) }
+        }
+    }
+
+    fun submitFsrsReview(rating: FsrsRating) {
+        val state = _uiState.value
+        val filtered = filterWords(state.words, state.selectedTopic, state.vocabSearchQuery)
+        val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
+        val word = filtered.getOrNull(idx) ?: return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.recordWordReview(word.id, rating)
+            val nextWord = filtered.getOrNull((idx + 1) % filtered.size.coerceAtLeast(1))
+            val nextPreviews = if (nextWord != null) repository.getFsrsIntervalPreviews(nextWord.id) else emptyMap()
+            _uiState.update {
+                it.copy(
+                    selectedWordId = nextWord?.id,
+                    isCardFlipped = false,
+                    fsrsPreviews = nextPreviews
+                )
+            }
+        }
+    }
+
+    fun filterWords(words: List<WordItem>, topic: ToeicTopic, query: String): List<WordItem> {
+        return words.filter { w ->
+            val matchesTopic = topic == ToeicTopic.ALL || topic.tag in w.topicTags
+            val matchesQuery = query.isBlank() ||
+                w.lemma.contains(query, ignoreCase = true) ||
+                w.viMeaning.contains(query, ignoreCase = true)
+            matchesTopic && matchesQuery
+        }
+    }
+
+    // ==========================
+    // TAP-TO-LOOKUP IN PASSAGES
+    // ==========================
+    fun lookupTappedWord(surface: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val word = repository.lookupWordBySurface(surface)
+            _uiState.update {
+                it.copy(tappedWordLookup = TappedWordLookupState(query = surface, word = word))
+            }
+        }
+    }
+
+    fun dismissWordLookup() {
+        _uiState.update { it.copy(tappedWordLookup = null) }
+    }
+
+    fun saveTappedWordToFsrs() {
+        val word = _uiState.value.tappedWordLookup?.word ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.saveWordToFsrsQueue(word.id)
+            _uiState.update {
+                it.copy(
+                    tappedWordLookup = it.tappedWordLookup?.copy(savedToFsrs = true),
+                    toastMessage = "Đã lưu '${word.lemma}' vào hàng đợi FSRS!"
+                )
+            }
+        }
+    }
+
+    // ==========================
+    // PRACTICE RUNNER (PART 1-7)
+    // ==========================
+    fun startPartPractice(part: ToeicPart, count: Int = 10, isSpeedDrill: Boolean = false) {
+        val pool = _uiState.value.allQuestions.filter { it.part == part }
+        val selected = if (part in setOf(ToeicPart.PART_3, ToeicPart.PART_4, ToeicPart.PART_6, ToeicPart.PART_7)) {
+            // Keep grouped items together
+            val groups = pool.groupBy { it.groupId }.values.shuffled()
+            val acc = mutableListOf<ToeicQuestion>()
+            for (g in groups) {
+                if (acc.size >= count) break
+                acc += g
+            }
+            acc
+        } else {
+            pool.shuffled().take(count)
+        }
+        launchPractice(
+            title = if (isSpeedDrill) "Speed Drill · ${part.titleVi}" else part.titleVi,
+            questions = selected,
+            sessionMode = "practice",
+            isSpeedDrill = isSpeedDrill
+        )
+    }
+
+    fun startSingleQuestionPractice(question: ToeicQuestion) {
+        val group = if (question.groupId.isNotBlank()) {
+            _uiState.value.allQuestions.filter { it.groupId == question.groupId }
+        } else {
+            listOf(question)
+        }
+        val list = if (group.isEmpty()) listOf(question) else group
+        launchPractice(
+            title = question.part.titleVi,
+            questions = list,
+            sessionMode = "practice",
+            isSpeedDrill = false
+        )
+    }
+
+    fun startQuick10() {
+        val all = _uiState.value.allQuestions
+        val mixed = (
+            all.filter { it.part == ToeicPart.PART_2 }.shuffled().take(3) +
+                all.filter { it.part == ToeicPart.PART_5 }.shuffled().take(4) +
+                all.filter { it.part == ToeicPart.PART_7 }.shuffled().take(3)
+            )
+        launchPractice("Luyện nhanh 10 câu (Mixed)", mixed, "practice", false)
+    }
+
+    fun startSimilarMistakeDrill(question: ToeicQuestion) {
+        val similar = repository.buildSimilarQuestions(question, count = 6)
+        val combined = (listOf(question) + similar).distinctBy { it.id }
+        launchPractice(
+            title = "Luyện câu tương tự · ${question.skillTag}",
+            questions = combined,
+            sessionMode = "mistake_review",
+            isSpeedDrill = false
+        )
+    }
+
+    private fun launchPractice(
+        title: String,
+        questions: List<ToeicQuestion>,
+        sessionMode: String,
+        isSpeedDrill: Boolean
+    ) {
+        if (questions.isEmpty()) {
+            _uiState.update { it.copy(toastMessage = "Chưa có câu hỏi phù hợp trong ngân hàng đề.") }
+            return
+        }
+        ttsManager.stop()
+        _uiState.update {
+            it.copy(
+                activePractice = PracticeSessionState(
+                    sessionId = UUID.randomUUID().toString(),
+                    title = title,
+                    sessionMode = sessionMode,
+                    questions = questions,
+                    questionStartedAtMs = System.currentTimeMillis(),
+                    isSpeedDrill = isSpeedDrill
+                )
+            )
+        }
+    }
+
+    fun selectPracticeOption(optionIndex: Int) {
+        val active = _uiState.value.activePractice ?: return
+        if (active.selectedOption != null) return
+        val q = active.questions.getOrNull(active.currentIndex) ?: return
+        val now = System.currentTimeMillis()
+        val elapsedMs = (now - active.questionStartedAtMs).coerceAtLeast(500L)
+        val isCorrect = optionIndex == q.correctIndex
+
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.recordToeicAttempt(
+                question = q,
+                selectedAnswer = optionIndex,
+                timeSpentMs = elapsedMs,
+                sessionId = active.sessionId,
+                sessionMode = active.sessionMode
+            )
+        }
+
+        _uiState.update {
+            it.copy(
+                activePractice = active.copy(
+                    selectedOption = optionIndex,
+                    correctCount = active.correctCount + if (isCorrect) 1 else 0,
+                    lastElapsedSec = (elapsedMs / 1000L).toInt()
+                )
+            )
+        }
+    }
+
+    fun evaluateShadowing(expected: String, spoken: String) {
+        val active = _uiState.value.activePractice ?: return
+        val result = WordMatcher.match(expected, spoken)
+        _uiState.update {
+            it.copy(
+                activePractice = active.copy(
+                    shadowingResult = result,
+                    shadowingSpokenText = spoken
+                )
+            )
+        }
+        if (result.passed) {
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.recordListeningPractice("shadow-${active.currentIndex}")
+            }
+        }
+    }
+
+    fun nextPracticeQuestion() {
+        val active = _uiState.value.activePractice ?: return
+        ttsManager.stop()
+        val nextIdx = active.currentIndex + 1
+        if (nextIdx >= active.questions.size) {
+            _uiState.update { it.copy(activePractice = active.copy(finished = true)) }
+        } else {
+            _uiState.update {
+                it.copy(
+                    activePractice = active.copy(
+                        currentIndex = nextIdx,
+                        selectedOption = null,
+                        questionStartedAtMs = System.currentTimeMillis(),
+                        lastElapsedSec = 0,
+                        shadowingResult = null,
+                        shadowingSpokenText = ""
+                    )
+                )
+            }
+        }
+    }
+
+    fun closePractice() {
+        ttsManager.stop()
+        _uiState.update { it.copy(activePractice = null) }
+    }
+
+    // ==========================
+    // MISTAKE NOTEBOOK
+    // ==========================
+    fun updateMistakeCategory(questionId: String, category: ErrorCategory) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.updateMistakeCategory(questionId, category)
+        }
+    }
+
+    fun resolveMistake(questionId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.resolveMistake(questionId)
+        }
+    }
+
+    // ==========================
+    // DIAGNOSTIC & MOCK TEST ENGINE
+    // ==========================
+    fun startMockTest(mode: MockTestMode) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val (session, questions) = repository.createMockSession(mode)
+            _uiState.update {
+                it.copy(
+                    mockResult = null,
+                    activeMock = ActiveMockState(
+                        sessionId = session.id,
+                        mode = mode,
+                        questions = questions,
+                        answers = session.answers,
+                        currentIndex = session.currentIndex,
+                        timeRemainingSec = session.timeRemainingSec
+                    )
+                )
+            }
+            startMockTimer()
+        }
+    }
+
+    fun resumeActiveMock() {
+        val pair = activeMockSession.value ?: return
+        val (session, questions) = pair
+        _uiState.update {
+            it.copy(
+                mockResult = null,
+                activeMock = ActiveMockState(
+                    sessionId = session.id,
+                    mode = session.mode,
+                    questions = questions,
+                    answers = session.answers,
+                    currentIndex = session.currentIndex.coerceIn(0, (questions.size - 1).coerceAtLeast(0)),
+                    timeRemainingSec = session.timeRemainingSec
+                )
+            )
+        }
+        startMockTimer()
+    }
+
+    fun discardActiveMock() {
+        val sessionId = activeMockSession.value?.first?.id ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.abandonMockSession(sessionId)
+        }
+    }
+
+    private fun startMockTimer() {
+        mockTimerJob?.cancel()
+        mockTimerJob = viewModelScope.launch {
+            while (true) {
+                delay(1000L)
+                val mock = _uiState.value.activeMock ?: break
+                val nextSec = (mock.timeRemainingSec - 1).coerceAtLeast(0)
+                _uiState.update { it.copy(activeMock = mock.copy(timeRemainingSec = nextSec)) }
+                if (nextSec % 10 == 0) {
+                    launch(Dispatchers.IO) {
+                        repository.saveMockSessionProgress(
+                            mock.sessionId,
+                            mock.answers,
+                            mock.currentIndex,
+                            nextSec
+                        )
+                    }
+                }
+                if (nextSec == 0) {
+                    submitMockExam()
+                    break
+                }
+            }
+        }
+    }
+
+    fun selectMockAnswer(questionId: String, optionIndex: Int) {
+        val mock = _uiState.value.activeMock ?: return
+        val updatedAnswers = mock.answers.toMutableMap().apply { put(questionId, optionIndex) }
+        _uiState.update { it.copy(activeMock = mock.copy(answers = updatedAnswers)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.saveMockSessionProgress(
+                mock.sessionId,
+                updatedAnswers,
+                mock.currentIndex,
+                mock.timeRemainingSec
+            )
+        }
+    }
+
+    fun jumpToMockIndex(index: Int) {
+        val mock = _uiState.value.activeMock ?: return
+        val safeIdx = index.coerceIn(0, (mock.questions.size - 1).coerceAtLeast(0))
+        ttsManager.stop()
+        _uiState.update { it.copy(activeMock = mock.copy(currentIndex = safeIdx)) }
+    }
+
+    fun pauseAndExitMock() {
+        val mock = _uiState.value.activeMock ?: return
+        mockTimerJob?.cancel()
+        ttsManager.stop()
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.saveMockSessionProgress(
+                mock.sessionId,
+                mock.answers,
+                mock.currentIndex,
+                mock.timeRemainingSec
+            )
+        }
+        _uiState.update { it.copy(activeMock = null) }
+    }
+
+    fun submitMockExam() {
+        val mock = _uiState.value.activeMock ?: return
+        mockTimerJob?.cancel()
+        ttsManager.stop()
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.completeMockSession(
+                sessionId = mock.sessionId,
+                questions = mock.questions,
+                answers = mock.answers,
+                timeRemainingSec = mock.timeRemainingSec
+            )
+            val correctCount = mock.questions.count { q -> mock.answers[q.id] == q.correctIndex }
+            val sessionAttempts = mock.questions.mapNotNull { q ->
+                val sel = mock.answers[q.id] ?: return@mapNotNull null
+                com.englishlearning.core.model.ToeicAttemptRecord(
+                    questionId = q.id,
+                    part = q.part,
+                    difficulty = q.difficulty,
+                    skillTag = q.skillTag,
+                    selectedAnswer = sel,
+                    isCorrect = sel == q.correctIndex,
+                    timeSpentMs = q.part.targetSecondsPerQuestion * 1000L,
+                    errorCategory = null,
+                    attemptedAtMs = System.currentTimeMillis()
+                )
+            }
+            val score = ToeicScoreEstimator.estimate(sessionAttempts)
+            _uiState.update {
+                it.copy(
+                    activeMock = null,
+                    mockResult = MockResultSummary(
+                        mode = mock.mode,
+                        questions = mock.questions,
+                        answers = mock.answers,
+                        estimatedScore = score,
+                        correctCount = correctCount
+                    )
+                )
+            }
+        }
+    }
+
+    fun closeMockResult() {
+        _uiState.update { it.copy(mockResult = null) }
+    }
+
+    // ==========================
+    // MISSIONS & DIALOGS
+    // ==========================
+    fun triggerMission(mission: StudyMission) {
+        when (mission.action) {
+            MissionAction.DIAGNOSTIC_TEST -> startMockTest(MockTestMode.DIAGNOSTIC_28)
+            MissionAction.VOCAB_FSRS_REVIEW -> selectTab(1)
+            MissionAction.PARAPHRASE_DRILL -> selectTab(1)
+            MissionAction.PART_PRACTICE -> startPartPractice(mission.targetPart ?: ToeicPart.PART_5, count = 10)
+            MissionAction.SPEED_DRILL -> startPartPractice(mission.targetPart ?: ToeicPart.PART_5, count = 10, isSpeedDrill = true)
+            MissionAction.MISTAKE_DRILL -> selectTab(4)
+            MissionAction.MOCK_TEST -> selectTab(5)
+        }
+    }
+
+    fun setShowRoadmapDialog(show: Boolean) {
+        _uiState.update { it.copy(showRoadmapDialog = show) }
+    }
+
+    fun setShowLicensesDialog(show: Boolean) {
+        _uiState.update { it.copy(showLicensesDialog = show) }
+    }
+
+    fun triggerSync() {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.syncPendingEvents()
+            _uiState.update { it.copy(toastMessage = "Đã đồng bộ hàng đợi Outbox!") }
+        }
+    }
+}
