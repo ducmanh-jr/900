@@ -1,7 +1,7 @@
 # TOEIC 990 – Personalized Learning System
 
-[![Download APK](https://img.shields.io/badge/T%E1%BA%A3i_APK_Android-v1.0.6_(28.3_MB)-0078D4?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ducmanh-jr/900/raw/main/releases/toeic990-latest.apk)
-[![Version](https://img.shields.io/badge/Version-v1.0.6_(Build_7)-107C10?style=for-the-badge)](https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/version.json)
+[![Download APK](https://img.shields.io/badge/T%E1%BA%A3i_APK_Android-v1.1.0_(28.3_MB)-0078D4?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ducmanh-jr/900/raw/main/releases/toeic990-latest.apk)
+[![Version](https://img.shields.io/badge/Version-v1.1.0_(Build_8)-107C10?style=for-the-badge)](https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/version.json)
 
 Hệ thống luyện thi **TOEIC Listening & Reading (Mục tiêu 900/990)** cá nhân hóa trên Android Native (Kotlin + Jetpack Compose), kết hợp thuật toán lặp lại ngắt quãng **FSRS v5**, **Adaptive Study Planner**, **Sổ lỗi 6 nguyên nhân**, **Shadowing**, **Tap-to-Lookup offline** và **Mock Test 200 câu** chuẩn cấu trúc 7 Part.
 
@@ -9,7 +9,7 @@ Hệ thống luyện thi **TOEIC Listening & Reading (Mục tiêu 900/990)** cá
 
 ## Tải về & Cài đặt trên Điện thoại Android
 
-👉 **[Bấm vào đây để tải file cài đặt TOEIC 990 (toeic990-latest.apk · v1.0.6)](https://github.com/ducmanh-jr/900/raw/main/releases/toeic990-latest.apk)**
+👉 **[Bấm vào đây để tải file cài đặt TOEIC 990 (toeic990-latest.apk · v1.1.0)](https://github.com/ducmanh-jr/900/raw/main/releases/toeic990-latest.apk)**
 
 - Hỗ trợ **Android 8.0+ (API 26+)**, chạy hoàn toàn **offline** sau khi cài đặt.
 - **Tự động cập nhật OTA trong app:** Mỗi lần có phiên bản mới trên GitHub (`releases/version.json`), ứng dụng tự hiện thông báo cập nhật ngay trên màn hình Dashboard, tải về và cài đè **giữ nguyên toàn bộ dữ liệu học tập**.

@@ -56,11 +56,13 @@ New-Item -ItemType Directory -Force -Path (Join-Path $RepoRoot "releases") | Out
 $BuiltApk = Join-Path $RepoRoot "android-app\app\build\outputs\apk\debug\app-debug.apk"
 $TargetApk = Join-Path $RepoRoot "releases\toeic990-latest.apk"
 Copy-Item -Path $BuiltApk -Destination $TargetApk -Force
+$ApkSha256 = (Get-FileHash -Path $TargetApk -Algorithm SHA256).Hash.ToLowerInvariant()
 
 $Manifest = [ordered]@{
     versionCode = $NewCode
     versionName = $NewName
     apkUrl = "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk"
+    apkSha256 = $ApkSha256
     releaseNotes = $Notes
     publishedAt = (Get-Date).ToString("o")
 } | ConvertTo-Json -Depth 4

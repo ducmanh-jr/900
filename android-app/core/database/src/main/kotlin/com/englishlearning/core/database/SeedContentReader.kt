@@ -62,7 +62,7 @@ class SeedContentReader @Inject constructor(
         }
     }
 
-    fun getAllWords(limit: Int = 2000): List<WordItem> {
+    fun getAllWords(limit: Int = 5000): List<WordItem> {
         val result = mutableListOf<WordItem>()
         openReadOnly().use { db ->
             val sql = """
@@ -104,7 +104,7 @@ class SeedContentReader @Inject constructor(
     fun lookupWordBySurface(rawSurface: String): WordItem? {
         val clean = rawSurface.lowercase().replace(Regex("[^a-z'-]"), "").trim('\'', '-')
         if (clean.length < 2) return null
-        val candidates = linkedSetOf(clean).apply {
+        val suffixCandidates = linkedSetOf<String>().apply {
             if (clean.endsWith("ies") && clean.length > 4) add(clean.dropLast(3) + "y")
             if (clean.endsWith("es") && clean.length > 3) add(clean.dropLast(2))
             if (clean.endsWith("s") && clean.length > 3) add(clean.dropLast(1))
@@ -121,21 +121,18 @@ class SeedContentReader @Inject constructor(
         }
 
         openReadOnly().use { db ->
-            // 1. Check Openjam 16,735 inflected & irregular word_forms first
+            // 1. Check Openjam 16,735 inflected & irregular word_forms first (before heuristic stripping)
+            val orderedCandidates = linkedSetOf(clean)
             try {
-                db.rawQuery("SELECT lemma FROM word_forms WHERE form = ? LIMIT 1", arrayOf(clean)).use { wfCursor ->
-                    if (wfCursor.moveToFirst()) {
+                db.rawQuery("SELECT lemma FROM word_forms WHERE form = ?", arrayOf(clean)).use { wfCursor ->
+                    while (wfCursor.moveToNext()) {
                         val baseLemma = wfCursor.getString(0)
-                        if (baseLemma.isNotBlank()) candidates.add(baseLemma)
+                        if (baseLemma.isNotBlank()) orderedCandidates.add(baseLemma.lowercase())
                     }
                 }
             } catch (_: Exception) {
             }
-
-            // Reorder so exact & Openjam base lemma are checked before suffix stripping
-            val orderedCandidates = linkedSetOf(clean).apply {
-                candidates.forEach { add(it) }
-            }
+            orderedCandidates.addAll(suffixCandidates)
 
             for (cand in orderedCandidates) {
                 val sql = """
@@ -367,6 +364,49 @@ class SeedContentReader @Inject constructor(
             }
         }
         return result
+    }
+
+    fun getWordFamily(lemma: String): List<Pair<String, String>> {
+        val clean = lemma.trim().lowercase()
+        if (clean.isBlank()) return emptyList()
+        val forms = mutableListOf<Pair<String, String>>()
+        try {
+            openReadOnly().use { db ->
+                db.rawQuery(
+                    "SELECT DISTINCT form, form_type FROM word_forms WHERE LOWER(lemma) = ? ORDER BY form_type ASC, form ASC LIMIT 12",
+                    arrayOf(clean)
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val f = cursor.getString(0).orEmpty()
+                        val t = cursor.getString(1).orEmpty()
+                        if (f.isNotBlank() && !f.equals(clean, ignoreCase = true)) {
+                            forms += f to t
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return forms
+    }
+
+    fun searchWordIdsFts(rawQuery: String): Set<String> {
+        val token = rawQuery.trim().lowercase().replace(Regex("[^a-z0-9_ ]"), " ").trim()
+        if (token.length < 2) return emptySet()
+        val matchExpr = token.split(Regex("\\s+")).filter { it.isNotBlank() }.joinToString(" ") { "$it*" }
+        if (matchExpr.isBlank()) return emptySet()
+        val ids = mutableSetOf<String>()
+        try {
+            openReadOnly().use { db ->
+                db.rawQuery("SELECT word_id FROM words_fts WHERE words_fts MATCH ? LIMIT 500", arrayOf(matchExpr)).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        ids += cursor.getString(0)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return ids
     }
 
     fun getOpenDataAttributions(): List<LicenseAttribution> {

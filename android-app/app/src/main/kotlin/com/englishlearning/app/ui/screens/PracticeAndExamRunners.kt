@@ -3,6 +3,7 @@ package com.englishlearning.app.ui.screens
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,10 +60,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,7 +104,26 @@ fun PracticeRunnerScreen(
     viewModel: ToeicViewModel
 ) {
     val q = state.questions.getOrNull(state.currentIndex)
+    val ttsState by viewModel.ttsPlaybackState.collectAsState()
     var shadowingInput by remember(state.currentIndex) { mutableStateOf("") }
+    var selectedShadowIdx by remember(state.currentIndex) { mutableIntStateOf(0) }
+    var drillElapsedSec by remember(state.currentIndex) { mutableIntStateOf(0) }
+
+    BackHandler { viewModel.closePractice() }
+
+    LaunchedEffect(state.currentIndex, state.selectedOption, state.isSpeedDrill) {
+        if (state.isSpeedDrill && state.selectedOption == null && !state.finished) {
+            drillElapsedSec = 0
+            while (true) {
+                delay(1000L)
+                drillElapsedSec++
+            }
+        }
+    }
+
+    val dialogueLines = remember(q?.id, q?.audioText) {
+        if (q != null && q.audioText.isNotBlank()) viewModel.parseDialogueLines(q.audioText) else emptyList()
+    }
 
     val sttLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -111,8 +135,8 @@ fun PracticeRunnerScreen(
                 .orEmpty()
             if (spoken.isNotBlank() && q != null) {
                 shadowingInput = spoken
-                val targetLine = viewModel.parseDialogueLines(q.audioText)
-                    .firstOrNull()
+                val chosenLine = dialogueLines.getOrNull(selectedShadowIdx) ?: dialogueLines.firstOrNull()
+                val targetLine = chosenLine
                     ?.replace(Regex("^[MW][12]?:\\s*", RegexOption.IGNORE_CASE), "")
                     ?: q.options.getOrNull(q.correctIndex).orEmpty()
                 viewModel.evaluateShadowing(targetLine, spoken)
@@ -256,7 +280,35 @@ fun PracticeRunnerScreen(
                     TagPill("Mức ${q.difficulty}", textColor = FluentColors.TextSecondary, bgColor = FluentColors.SubtleSurface)
                 }
                 if (state.isSpeedDrill) {
-                    TagPill("Mục tiêu ≤${q.part.targetSecondsPerQuestion}s", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
+                    val targetSec = q.part.targetSecondsPerQuestion
+                    val overLimit = drillElapsedSec > targetSec
+                    TagPill(
+                        text = if (isAnswered) "${state.lastElapsedSec}s / ${targetSec}s" else "${drillElapsedSec}s / ${targetSec}s",
+                        textColor = if (overLimit) FluentColors.WarningAmber else FluentColors.OneDriveBlueDark,
+                        bgColor = if (overLimit) FluentColors.WarningTint else FluentColors.OneDriveBlueTint
+                    )
+                }
+            }
+
+            if (q.groupId.isNotBlank() && q.part in setOf(ToeicPart.PART_3, ToeicPart.PART_4, ToeicPart.PART_6, ToeicPart.PART_7)) {
+                val groupSiblings = remember(state.questions, q.groupId) {
+                    state.questions.filter { it.groupId == q.groupId }
+                }
+                if (groupSiblings.size > 1) {
+                    val posInGroup = groupSiblings.indexOfFirst { it.id == q.id }.coerceAtLeast(0) + 1
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = FluentColors.OneDriveBlueTint,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Cụm ${q.part.titleEn}: Câu $posInGroup/${groupSiblings.size} (${q.groupId})",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = FluentColors.OneDriveBlueDark
+                        )
+                    }
                 }
             }
 
@@ -272,15 +324,22 @@ fun PracticeRunnerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Audio Listening (${ttsSpeed}x)", fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
+                            Column {
+                                Text("Audio Listening (${ttsSpeed}x)", fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
+                                if (ttsState.isPlaying) {
+                                    Text(
+                                        text = if (ttsState.totalLines > 1 && ttsState.activeLineIndex >= 0) {
+                                            "Đang phát lượt ${ttsState.activeLineIndex + 1}/${ttsState.totalLines}..."
+                                        } else {
+                                            "Đang phát audio..."
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = FluentColors.OneDriveBlue
+                                    )
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                IconButton(onClick = {
-                                    if (q.part == ToeicPart.PART_3 || q.part == ToeicPart.PART_4) {
-                                        viewModel.speakDialogue(q.audioText)
-                                    } else {
-                                        viewModel.speak(q.audioText)
-                                    }
-                                }) {
+                                IconButton(onClick = { viewModel.speakQuestionAudio(q) }) {
                                     Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue)
                                 }
                                 IconButton(onClick = { viewModel.stopAudio() }) {
@@ -346,7 +405,11 @@ fun PracticeRunnerScreen(
                             ) {
                                 TagPill(letter)
                                 Text(
-                                    text = if (q.part == ToeicPart.PART_1 && !isAnswered) "Lựa chọn $letter (Nghe audio)" else opt,
+                                    text = if ((q.part == ToeicPart.PART_1 || q.part == ToeicPart.PART_2) && !isAnswered) {
+                                        "Lựa chọn $letter (Nghe audio)"
+                                    } else {
+                                        opt
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -383,24 +446,28 @@ fun PracticeRunnerScreen(
 
                 // Transcript & Shadowing section for Listening
                 if (q.audioText.isNotBlank()) {
-                    val lines = viewModel.parseDialogueLines(q.audioText)
-                    val firstLineClean = lines.firstOrNull()
+                    val lines = dialogueLines
+                    val activeShadowRaw = lines.getOrNull(selectedShadowIdx) ?: lines.firstOrNull()
+                    val firstLineClean = activeShadowRaw
                         ?.replace(Regex("^[MW][12]?:\\s*", RegexOption.IGNORE_CASE), "")
                         ?: q.options.getOrNull(q.correctIndex).orEmpty()
 
                     FluentCard {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Transcript (Chạm từng câu để nghe lại)", fontWeight = FontWeight.SemiBold)
-                            lines.forEach { line ->
+                            Text("Transcript (Chạm để nghe · Chọn câu để Shadowing)", fontWeight = FontWeight.SemiBold)
+                            lines.forEachIndexed { lineIdx, line ->
+                                val isChosen = selectedShadowIdx == lineIdx
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
+                                            selectedShadowIdx = lineIdx
                                             val clean = line.replace(Regex("^[MW][12]?:\\s*", RegexOption.IGNORE_CASE), "")
                                             viewModel.speak(clean)
                                         },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = FluentColors.SubtleSurface
+                                    color = if (isChosen) FluentColors.OneDriveBlueTint else FluentColors.SubtleSurface,
+                                    border = if (isChosen) BorderStroke(1.dp, FluentColors.OneDriveBlue) else null
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(10.dp),
@@ -409,6 +476,9 @@ fun PracticeRunnerScreen(
                                     ) {
                                         Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp), tint = FluentColors.OneDriveBlue)
                                         Text(line, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                        if (isChosen) {
+                                            TagPill("Shadowing")
+                                        }
                                     }
                                 }
                             }
@@ -498,6 +568,8 @@ fun MockExamRunnerScreen(
     val secs = state.timeRemainingSec % 60
     val timeLabel = String.format(Locale.US, "%02d:%02d", mins, secs)
 
+    BackHandler { viewModel.pauseAndExitMock() }
+
     Scaffold(
         containerColor = FluentColors.CanvasBackground,
         topBar = {
@@ -545,21 +617,31 @@ fun MockExamRunnerScreen(
             }
 
             if (q.audioText.isNotBlank()) {
-                FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+                val groupKey = q.groupId.ifBlank { q.id }
+                val alreadyPlayed = groupKey in state.playedAudioGroupIds
+                FluentCard(containerColor = if (alreadyPlayed) FluentColors.SubtleSurface else FluentColors.OneDriveBlueTint) {
                     Row(
                         modifier = Modifier.padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Audio Part ${q.part.code} (Thi thử ẩn transcript)", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                        IconButton(onClick = {
-                            if (q.part == ToeicPart.PART_3 || q.part == ToeicPart.PART_4) {
-                                viewModel.speakDialogue(q.audioText)
-                            } else {
-                                viewModel.speak(q.audioText)
-                            }
-                        }) {
-                            Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (alreadyPlayed) {
+                                    "Audio Part ${q.part.code} · Đã phát (Chuẩn 1 lần thi thật)"
+                                } else {
+                                    "Audio Part ${q.part.code} (Thi thử phát 1 lần · ẩn transcript)"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        IconButton(onClick = { viewModel.playMockAudio(q) }) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.VolumeUp,
+                                contentDescription = "Nghe",
+                                tint = if (alreadyPlayed) FluentColors.TextSecondary else FluentColors.OneDriveBlue
+                            )
                         }
                     }
                 }
@@ -601,7 +683,7 @@ fun MockExamRunnerScreen(
                             ) {
                                 TagPill(letter)
                                 Text(
-                                    text = if (q.part == ToeicPart.PART_1) "Lựa chọn $letter" else opt,
+                                    text = if (q.part == ToeicPart.PART_1 || q.part == ToeicPart.PART_2) "Lựa chọn $letter (Nghe audio)" else opt,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
@@ -669,9 +751,33 @@ fun MockExamRunnerScreen(
 @Composable
 fun MockResultScreen(
     result: MockResultSummary,
+    onSpeakQuestion: (ToeicQuestion) -> Unit = {},
+    onWordTap: (String) -> Unit = {},
     onClose: () -> Unit
 ) {
     val score = result.estimatedScore
+    var reviewFilter by remember { mutableIntStateOf(1) } // 0: Tất cả, 1: Câu sai, 2: Bỏ trống
+    var expandedQuestionId by remember { mutableStateOf<String?>(null) }
+
+    BackHandler { onClose() }
+
+    val wrongQuestions = remember(result) {
+        result.questions.filter { q ->
+            val sel = result.answers[q.id]
+            sel != null && sel != q.correctIndex
+        }
+    }
+    val blankQuestions = remember(result) {
+        result.questions.filter { q -> !result.answers.containsKey(q.id) }
+    }
+    val reviewedList = remember(result, reviewFilter) {
+        when (reviewFilter) {
+            1 -> wrongQuestions
+            2 -> blankQuestions
+            else -> result.questions
+        }
+    }
+
     Scaffold(
         containerColor = FluentColors.CanvasBackground,
         topBar = {
@@ -699,8 +805,10 @@ fun MockResultScreen(
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Điểm ước tính bài thi", style = MaterialTheme.typography.labelLarge, color = FluentColors.TextSecondary)
                         Text("${score.totalScore} / 990", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
-                        Text("Listening ${score.listeningScore}/495 · Reading ${score.readingScore}/495", fontWeight = FontWeight.SemiBold)
-                        Text("Đúng ${result.correctCount}/${result.questions.size} câu · Xếp loại: ${score.stage.labelVi}", style = MaterialTheme.typography.bodySmall)
+                        val lText = if (score.listeningScore > 0) "${score.listeningScore}/495" else "-- (Chưa thi)"
+                        val rText = if (score.readingScore > 0) "${score.readingScore}/495" else "-- (Chưa thi)"
+                        Text("Listening $lText · Reading $rText", fontWeight = FontWeight.SemiBold)
+                        Text("Đúng ${result.correctCount}/${result.questions.size} · Sai ${wrongQuestions.size} · Bỏ trống ${blankQuestions.size} · ${score.stage.labelVi}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -720,6 +828,110 @@ fun MockResultScreen(
                     }
                 }
             }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Xem lại chi tiết từng câu hỏi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = reviewFilter == 1,
+                            onClick = { reviewFilter = 1 },
+                            label = { Text("Câu sai (${wrongQuestions.size})") }
+                        )
+                        FilterChip(
+                            selected = reviewFilter == 2,
+                            onClick = { reviewFilter = 2 },
+                            label = { Text("Bỏ trống (${blankQuestions.size})") }
+                        )
+                        FilterChip(
+                            selected = reviewFilter == 0,
+                            onClick = { reviewFilter = 0 },
+                            label = { Text("Tất cả (${result.questions.size})") }
+                        )
+                    }
+                }
+            }
+
+            itemsIndexed(reviewedList, key = { _, q -> q.id }) { idx, q ->
+                val sel = result.answers[q.id]
+                val isCorrect = sel == q.correctIndex
+                val isOpen = expandedQuestionId == q.id
+                FluentCard(onClick = { expandedQuestionId = if (isOpen) null else q.id }) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TagPill("Part ${q.part.code}")
+                                TagPill(
+                                    text = when {
+                                        sel == null -> "Bỏ trống"
+                                        isCorrect -> "Đúng"
+                                        else -> "Sai"
+                                    },
+                                    textColor = when {
+                                        isCorrect -> FluentColors.SuccessGreen
+                                        else -> FluentColors.WarningAmber
+                                    },
+                                    bgColor = when {
+                                        isCorrect -> FluentColors.SuccessTint
+                                        else -> FluentColors.WarningTint
+                                    }
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = FluentColors.TextSecondary
+                            )
+                        }
+                        Text("${idx + 1}. ${q.prompt}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+
+                        AnimatedVisibility(visible = isOpen) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (q.imageAsset.isNotBlank()) {
+                                    Part1AssetImage(imageAsset = q.imageAsset)
+                                }
+                                if (q.audioText.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Transcript: ${q.audioText}", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary, modifier = Modifier.weight(1f))
+                                        IconButton(onClick = { onSpeakQuestion(q) }) {
+                                            Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue)
+                                        }
+                                    }
+                                }
+                                if (q.passage.isNotBlank()) {
+                                    TappablePassageText(
+                                        passage = q.passage,
+                                        evidence = q.evidence,
+                                        highlightEvidence = true,
+                                        onWordTap = onWordTap
+                                    )
+                                }
+                                val chosenTxt = sel?.let { q.options.getOrNull(it) } ?: "(Chưa trả lời)"
+                                val rightTxt = q.options.getOrNull(q.correctIndex) ?: ""
+                                Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.SubtleSurface, modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Bạn chọn: $chosenTxt", style = MaterialTheme.typography.bodySmall, color = if (isCorrect) FluentColors.SuccessGreen else FluentColors.WarningAmber)
+                                        Text("Đáp án đúng: $rightTxt", style = MaterialTheme.typography.bodySmall, color = FluentColors.SuccessGreen, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                Text(q.explanationVi, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 Button(
                     onClick = onClose,
@@ -1001,17 +1213,30 @@ fun GrammarStudyDialog(
 @Composable
 fun TacticalCardsDialog(
     cards: List<TacticalCard>,
+    categoryFilter: String? = null,
     onDismiss: () -> Unit
 ) {
+    val shownCards = remember(cards, categoryFilter) {
+        if (categoryFilter.isNullOrBlank()) cards
+        else cards.filter { c ->
+            c.category.contains(categoryFilter, ignoreCase = true) ||
+                c.title.contains(categoryFilter, ignoreCase = true)
+        }.ifEmpty { cards }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chiến thuật & Từ dễ nhầm (900+)") },
+        title = {
+            Text(
+                if (categoryFilter.isNullOrBlank()) "Chiến thuật & Từ dễ nhầm (900+)"
+                else "Chiến thuật · $categoryFilter"
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                cards.forEach { card ->
+                shownCards.forEach { card ->
                     Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.SubtleSurface) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             TagPill(card.category)
@@ -1042,6 +1267,7 @@ fun MicroLessonRunnerScreen(
     onClose: () -> Unit
 ) {
     var blankInput by remember(state.currentIndex) { mutableStateOf("") }
+    BackHandler { onClose() }
     Scaffold(
         containerColor = FluentColors.CanvasBackground,
         topBar = {
@@ -1145,12 +1371,36 @@ fun MicroLessonRunnerScreen(
                                 }
                             }
                             if (ex.options.isNotEmpty()) {
+                                val answered = state.lastAnswerCorrect != null
                                 ex.options.forEachIndexed { idx, opt ->
-                                    OutlinedButton(
-                                        onClick = { onSelectOption(idx) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) { Text(opt, modifier = Modifier.padding(vertical = 4.dp)) }
+                                    val isRight = idx == ex.correctIndex
+                                    val isPicked = idx == state.selectedOptionIndex
+                                    val borderCol = when {
+                                        !answered -> FluentColors.SubtleBorder
+                                        isRight -> FluentColors.SuccessGreen
+                                        isPicked -> FluentColors.WarningAmber
+                                        else -> FluentColors.SubtleBorder
+                                    }
+                                    val bgCol = when {
+                                        !answered -> FluentColors.SurfaceCard
+                                        isRight -> FluentColors.SuccessTint
+                                        isPicked -> FluentColors.WarningTint
+                                        else -> FluentColors.SurfaceCard
+                                    }
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(enabled = !answered) { onSelectOption(idx) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = bgCol,
+                                        border = BorderStroke(1.dp, borderCol)
+                                    ) {
+                                        Text(
+                                            text = opt,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                            color = FluentColors.TextPrimary
+                                        )
+                                    }
                                 }
                             } else {
                                 OutlinedTextField(
@@ -1201,6 +1451,7 @@ fun SectionCheckRunnerScreen(
     viewModel: ToeicViewModel
 ) {
     val item = state.items.getOrNull(state.currentIndex)
+    BackHandler { viewModel.closeSectionCheck() }
 
     val sttLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()

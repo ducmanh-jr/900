@@ -3,14 +3,15 @@ package com.englishlearning.core.adaptive
 import com.englishlearning.core.model.MockTestMode
 import com.englishlearning.core.model.ToeicPart
 import com.englishlearning.core.model.ToeicQuestion
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
- * Stratified TOEIC Exam Builder (ported cleanly from MIT-licensed mock-exam-builder logic).
- * Builds:
+ * Stratified TOEIC Exam Builder.
  * - Full 200-question TOEIC Mock Test (P1:6, P2:25, P3:39, P4:30, P5:30, P6:16, P7:54)
- *   keeping grouped Part 3/4/6/7 passages intact via exact subset selection.
- * - 28-question Diagnostic Test (4 questions per Part across 400/600/800).
+ *   keeping grouped Part 3/4/6/7 passages intact, balancing difficulty strata, and avoiding recent items.
+ * - 28-question Diagnostic Test preserving group integrity for Part 3/4/6/7:
+ *   P1:4, P2:4, P3:3 (1 group), P4:3 (1 group), P5:6, P6:4 (1 group), P7:4 (1 group or 2x2) = 28.
  * - 50-question Mini Reading Test (P5:16, P6:12, P7:22).
  */
 object MockExamBuilder {
@@ -21,6 +22,15 @@ object MockExamBuilder {
     ) {
         val size: Int get() = questions.size
         val part: ToeicPart get() = questions.first().part
+        val primarySkill: String get() = questions.first().skillTag
+        val avgDiffScore: Double
+            get() = questions.map {
+                when (it.difficulty.trim()) {
+                    "800" -> 800.0
+                    "600" -> 600.0
+                    else -> 400.0
+                }
+            }.average()
     }
 
     private val fullBlueprint: Map<ToeicPart, Int> = mapOf(
@@ -39,37 +49,25 @@ object MockExamBuilder {
         ToeicPart.PART_7 to 22
     )
 
+    private val diagnosticBlueprint: Map<ToeicPart, Int> = mapOf(
+        ToeicPart.PART_1 to 4,
+        ToeicPart.PART_2 to 4,
+        ToeicPart.PART_3 to 3,
+        ToeicPart.PART_4 to 3,
+        ToeicPart.PART_5 to 6,
+        ToeicPart.PART_6 to 4,
+        ToeicPart.PART_7 to 4
+    )
+
     fun buildExam(
         bank: List<ToeicQuestion>,
         mode: MockTestMode,
         recentQuestionIds: Set<String> = emptySet(),
         random: Random = Random.Default
     ): List<ToeicQuestion> = when (mode) {
-        MockTestMode.DIAGNOSTIC_28 -> buildDiagnostic(bank, random)
+        MockTestMode.DIAGNOSTIC_28 -> buildFromBlueprint(bank, diagnosticBlueprint, recentQuestionIds, random)
         MockTestMode.MINI_READING_50 -> buildFromBlueprint(bank, miniReadingBlueprint, recentQuestionIds, random)
         MockTestMode.FULL_MOCK_200 -> buildFromBlueprint(bank, fullBlueprint, recentQuestionIds, random)
-    }
-
-    private fun buildDiagnostic(
-        bank: List<ToeicQuestion>,
-        random: Random
-    ): List<ToeicQuestion> {
-        val result = mutableListOf<ToeicQuestion>()
-        for (part in ToeicPart.entries) {
-            val partQuestions = bank.filter { it.part == part }
-            val picked = mutableListOf<ToeicQuestion>()
-            // Aim for balanced 400 / 600 / 800 sampling (4 items per Part)
-            for (diff in listOf("400", "600", "800", "600")) {
-                val candidate = partQuestions
-                    .filter { it.difficulty == diff && it.id !in picked.map { p -> p.id } }
-                    .shuffled(random)
-                    .firstOrNull()
-                    ?: partQuestions.filter { it.id !in picked.map { p -> p.id } }.shuffled(random).firstOrNull()
-                if (candidate != null) picked += candidate
-            }
-            result += picked
-        }
-        return result
     }
 
     private fun buildFromBlueprint(
@@ -85,27 +83,53 @@ object MockExamBuilder {
                 .groupBy { it.groupId.ifBlank { it.id } }
                 .map { (gid, qs) -> QuestionUnit(gid, qs.sortedBy { it.id }) }
 
-            val chosenUnits = selectExactUnits(units, targetCount, recentIds, random)
+            val chosenUnits = selectBalancedUnits(units, targetCount, recentIds, random)
             if (chosenUnits != null) {
-                selected += chosenUnits.flatMap { it.questions }
+                selected += interleaveUnits(chosenUnits).flatMap { it.questions }
             } else {
-                // Fallback: take up to targetCount flatly if bank is filtered/smaller
-                selected += bank.filter { it.part == part }.shuffled(random).take(targetCount)
+                // Fallback without splitting grouped passages whenever possible
+                val orderedUnits = units.sortedBy { u -> u.questions.count { it.id in recentIds } }
+                val acc = mutableListOf<ToeicQuestion>()
+                for (u in orderedUnits) {
+                    if (acc.size + u.size <= targetCount) acc += u.questions
+                    if (acc.size == targetCount) break
+                }
+                if (acc.size < targetCount) {
+                    val usedIds = acc.map { it.id }.toSet()
+                    acc += bank
+                        .filter { it.part == part && it.id !in usedIds }
+                        .shuffled(random)
+                        .take(targetCount - acc.size)
+                }
+                selected += acc
             }
         }
         return selected
     }
 
-    private fun selectExactUnits(
+    /**
+     * Generates candidate exact-sum subsets across shuffled unit orders and picks the candidate
+     * with the lowest recent overlap, closest mean difficulty to ~620, and widest skill diversity.
+     */
+    private fun selectBalancedUnits(
         units: List<QuestionUnit>,
         targetCount: Int,
         recentIds: Set<String>,
         random: Random
     ): List<QuestionUnit>? {
-        repeat(40) {
-            val ordered = units.shuffled(random).sortedBy { unit ->
-                unit.questions.count { it.id in recentIds }.toDouble() / unit.size
-            }
+        var bestCandidate: List<QuestionUnit>? = null
+        var bestPenalty = Double.MAX_VALUE
+
+        repeat(45) { attempt ->
+            val ordered = units
+                .shuffled(random)
+                .map { unit ->
+                    val recentRatio = unit.questions.count { it.id in recentIds }.toDouble() / unit.size
+                    val jitter = if (attempt > 0) random.nextDouble(0.0, 0.25) else 0.0
+                    unit to (recentRatio + jitter)
+                }
+                .sortedBy { it.second }
+                .map { it.first }
             val dp = HashMap<Int, List<QuestionUnit>>()
             dp[0] = emptyList()
             for (unit in ordered) {
@@ -116,11 +140,40 @@ object MockExamBuilder {
                         dp[next] = dp.getValue(sum) + unit
                     }
                 }
-                if (dp.containsKey(targetCount)) {
-                    return dp[targetCount]
+                val match = dp[targetCount]
+                if (match != null) {
+                    val flat = match.flatMap { it.questions }
+                    val recentHits = flat.count { it.id in recentIds }.toDouble()
+                    val meanDiff = match.map { it.avgDiffScore }.average()
+                    val diffPenalty = abs(meanDiff - 620.0) / 200.0
+                    val uniqueSkills = match.map { it.primarySkill }.toSet().size.toDouble()
+                    val repetitionPenalty = (match.size - uniqueSkills) * 0.2
+                    val penalty = recentHits * 3.0 + diffPenalty + repetitionPenalty
+                    if (penalty < bestPenalty) {
+                        bestPenalty = penalty
+                        bestCandidate = match
+                    }
+                    break
                 }
             }
         }
-        return null
+        return bestCandidate
+    }
+
+    /**
+     * Spreads units with identical skill tags apart so consecutive questions feel varied.
+     */
+    private fun interleaveUnits(units: List<QuestionUnit>): List<QuestionUnit> {
+        if (units.size <= 2) return units
+        val remaining = units.toMutableList()
+        val arranged = mutableListOf<QuestionUnit>()
+        var lastSkill: String? = null
+        while (remaining.isNotEmpty()) {
+            val idx = remaining.indexOfFirst { it.primarySkill != lastSkill }
+            val chosen = if (idx >= 0) remaining.removeAt(idx) else remaining.removeAt(0)
+            arranged += chosen
+            lastSkill = chosen.primarySkill
+        }
+        return arranged
     }
 }

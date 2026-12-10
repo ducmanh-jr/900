@@ -21,9 +21,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +52,8 @@ fun ListeningScreen(
     val partQuestions = remember(uiState.allQuestions, selectedPart) {
         uiState.allQuestions.filter { it.part == selectedPart }
     }
+    val visibleCountState = remember(selectedPart) { mutableIntStateOf(25) }
+    val visibleLimit = visibleCountState.intValue
 
     LazyColumn(
         contentPadding = PaddingValues(vertical = 12.dp),
@@ -112,7 +116,7 @@ fun ListeningScreen(
             }
         }
 
-        items(partQuestions.take(25), key = { it.id }) { q ->
+        items(partQuestions.take(visibleLimit), key = { it.id }) { q ->
             FluentCard(onClick = { viewModel.startSingleQuestionPractice(q) }) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -133,6 +137,17 @@ fun ListeningScreen(
                         )
                     }
                     Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = FluentColors.TextSecondary)
+                }
+            }
+        }
+        if (partQuestions.size > visibleLimit) {
+            item {
+                OutlinedButton(
+                    onClick = { visibleCountState.intValue += 25 },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Xem thêm (${visibleLimit}/${partQuestions.size} câu)")
                 }
             }
         }

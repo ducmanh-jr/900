@@ -99,6 +99,57 @@ class AdaptiveEngineTest {
             spoken = "hello world"
         )
         assertFalse(failResult.passed)
+
+        val scrambled = WordMatcher.match(
+            expected = "Please confirm your reservation before Friday.",
+            spoken = "Friday before reservation your confirm please"
+        )
+        assertFalse(scrambled.passed)
+
+        val contracted = WordMatcher.match(
+            expected = "Do not forget to bring your badge.",
+            spoken = "don't forget to bring your badge"
+        )
+        assertTrue(contracted.passed)
+    }
+
+    @Test
+    fun `score estimator returns 0 for unassessed section and respects 400 ceiling`() {
+        val emptyScore = ToeicScoreEstimator.estimate(emptyList())
+        assertEquals(0, emptyScore.listeningScore)
+        assertEquals(0, emptyScore.readingScore)
+
+        val onlyReadingEasy = (1..10).map { i ->
+            ToeicAttemptRecord(
+                questionId = "P5_$i",
+                part = ToeicPart.PART_5,
+                difficulty = "400",
+                skillTag = "grammar",
+                selectedAnswer = 0,
+                isCorrect = true,
+                timeSpentMs = 15_000L,
+                errorCategory = null,
+                attemptedAtMs = i.toLong()
+            )
+        }
+        val score = ToeicScoreEstimator.estimate(onlyReadingEasy)
+        assertEquals(0, score.listeningScore)
+        assertTrue(score.readingScore in 200..360)
+    }
+
+    @Test
+    fun `diagnostic 28 preserves grouped passages without fragmenting`() {
+        val bank = buildSyntheticBank()
+        val diag = MockExamBuilder.buildExam(bank, MockTestMode.DIAGNOSTIC_28, random = Random(7))
+        assertEquals(28, diag.size)
+        for (part in listOf(ToeicPart.PART_3, ToeicPart.PART_4, ToeicPart.PART_6, ToeicPart.PART_7)) {
+            val pickedByGroup = diag.filter { it.part == part }.groupBy { it.groupId }
+            assertTrue(pickedByGroup.isNotEmpty())
+            for ((gid, qs) in pickedByGroup) {
+                val fullGroupSize = bank.count { it.groupId == gid }
+                assertEquals("Group $gid for $part must remain whole", fullGroupSize, qs.size)
+            }
+        }
     }
 
     private fun buildSyntheticBank(): List<ToeicQuestion> {
@@ -130,7 +181,8 @@ class AdaptiveEngineTest {
         (1..14).forEach { g -> (1..3).forEach { q -> addQ("P4-$g-$q", ToeicPart.PART_4, "P4-$g") } }
         (1..50).forEach { addQ("P5-$it", ToeicPart.PART_5, "P5-$it") }
         (1..6).forEach { g -> (1..4).forEach { q -> addQ("P6-$g-$q", ToeicPart.PART_6, "P6-$g") } }
-        (1..22).forEach { g -> (1..3).forEach { q -> addQ("P7-$g-$q", ToeicPart.PART_7, "P7-$g") } }
+        (1..12).forEach { g -> (1..3).forEach { q -> addQ("P7-$g-$q", ToeicPart.PART_7, "P7-$g") } }
+        (13..22).forEach { g -> (1..4).forEach { q -> addQ("P7-$g-$q", ToeicPart.PART_7, "P7-$g") } }
         return list
     }
 }

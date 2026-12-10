@@ -522,7 +522,9 @@ fun MockTestScreen(
                                         shape = RoundedCornerShape(10.dp),
                                         color = FluentColors.SubtleSurface,
                                         border = BorderStroke(1.dp, FluentColors.SubtleBorder),
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { viewModel.openCompletedMockReview(session) }
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(12.dp),
@@ -539,6 +541,11 @@ fun MockTestScreen(
                                                     text = "Nghe ${session.estimatedListening} · Đọc ${session.estimatedReading} · ${formatExamDate(session.completedAtMs ?: session.startedAtMs)}",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = FluentColors.TextSecondary
+                                                )
+                                                Text(
+                                                    text = "Chạm để xem lại chi tiết từng câu",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = FluentColors.OneDriveBlueDark
                                                 )
                                             }
                                             TagPill(

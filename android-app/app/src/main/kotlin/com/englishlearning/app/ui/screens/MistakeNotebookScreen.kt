@@ -1,6 +1,8 @@
 package com.englishlearning.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,14 +17,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,7 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
+import com.englishlearning.app.ui.Part1AssetImage
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.TappablePassageText
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.theme.FluentColors
@@ -119,10 +127,26 @@ fun MistakeNotebookScreen(
                 }
             }
         } else {
+            item {
+                OutlinedButton(
+                    onClick = {
+                        val title = selectedCategory?.labelVi?.let { "Ôn Sổ lỗi · $it" } ?: "Ôn tổng hợp Sổ lỗi"
+                        viewModel.startMistakeBatchPractice(filtered.map { it.question }, title)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Luyện tất cả ${filtered.size} lỗi đang lọc")
+                }
+            }
+
             items(filtered, key = { it.question.id }) { item ->
                 val q = item.question
                 val wrongText = q.options.getOrNull(item.lastSelectedAnswer) ?: "?"
                 val correctText = q.options.getOrNull(q.correctIndex) ?: "?"
+                var showContext by remember(q.id) { mutableStateOf(false) }
 
                 FluentCard {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -141,6 +165,57 @@ fun MistakeNotebookScreen(
                         }
 
                         Text(q.prompt, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+
+                        if (q.imageAsset.isNotBlank() || q.audioText.isNotBlank() || q.passage.isNotBlank()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showContext = !showContext }
+                                    .padding(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (q.audioText.isNotBlank()) "Xem ngữ cảnh Audio / Transcript" else "Xem ảnh / đoạn văn gốc",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = FluentColors.OneDriveBlueDark
+                                )
+                                Icon(
+                                    imageVector = if (showContext) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    tint = FluentColors.OneDriveBlueDark
+                                )
+                            }
+                            AnimatedVisibility(visible = showContext) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (q.imageAsset.isNotBlank()) {
+                                        Part1AssetImage(imageAsset = q.imageAsset)
+                                    }
+                                    if (q.audioText.isNotBlank()) {
+                                        Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.OneDriveBlueTint, modifier = Modifier.fillMaxWidth()) {
+                                            Row(
+                                                modifier = Modifier.padding(10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(q.audioText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                                IconButton(onClick = { viewModel.speakQuestionAudio(q) }) {
+                                                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (q.passage.isNotBlank()) {
+                                        TappablePassageText(
+                                            passage = q.passage,
+                                            evidence = q.evidence,
+                                            highlightEvidence = true,
+                                            onWordTap = { viewModel.lookupTappedWord(it) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                         Surface(shape = RoundedCornerShape(10.dp), color = FluentColors.SubtleSurface) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

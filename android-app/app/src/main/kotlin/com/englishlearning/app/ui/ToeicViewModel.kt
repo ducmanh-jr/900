@@ -3,6 +3,7 @@ package com.englishlearning.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.englishlearning.app.audio.TtsManager
+import com.englishlearning.app.audio.TtsPlaybackState
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.app.update.AppUpdateManager
 import com.englishlearning.app.update.UpdateCheckResult
@@ -100,7 +101,10 @@ data class ActiveMockState(
     val questions: List<ToeicQuestion>,
     val answers: Map<String, Int>,
     val currentIndex: Int,
-    val timeRemainingSec: Int
+    val timeRemainingSec: Int,
+    val questionEnteredAtMs: Long = System.currentTimeMillis(),
+    val perQuestionTimeMs: Map<String, Long> = emptyMap(),
+    val playedAudioGroupIds: Set<String> = emptySet()
 )
 
 data class MockResultSummary(
@@ -121,6 +125,7 @@ data class ActiveMicroLessonState(
     val lesson: LessonSummary,
     val exercises: List<ExerciseItem>,
     val currentIndex: Int = 0,
+    val selectedOptionIndex: Int? = null,
     val correctCount: Int = 0,
     val lastAnswerCorrect: Boolean? = null,
     val finished: Boolean = false
@@ -133,6 +138,8 @@ data class ToeicUiState(
     val readingSubMode: Int = 0,
     val selectedMistakeFilter: ErrorCategory? = null,
     val words: List<WordItem> = emptyList(),
+    val onlyDueWordsFilter: Boolean = false,
+    val selectedWordFamily: List<Pair<String, String>> = emptyList(),
     val selectedTopic: ToeicTopic = ToeicTopic.ALL,
     val selectedCefrFilter: String? = null,
     val selectedPosFilter: String? = null,
@@ -183,9 +190,9 @@ class ToeicViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(5000),
             AdaptiveDashboard(
                 estimatedScore = EstimatedToeicScore(
-                    listeningScore = 200,
-                    readingScore = 200,
-                    totalScore = 400,
+                    listeningScore = 0,
+                    readingScore = 0,
+                    totalScore = 0,
                     targetScore = 900,
                     stage = RoadmapStage.FOUNDATION,
                     partPerformances = emptyList()
@@ -199,6 +206,11 @@ class ToeicViewModel @Inject constructor(
                 recommendationHeadline = "Đang tải dữ liệu lộ trình TOEIC 900..."
             )
         )
+
+    val dueWordIds: StateFlow<Set<String>> = repository.observeDueWordIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    val ttsPlaybackState: StateFlow<TtsPlaybackState> = ttsManager.playbackState
 
     val mistakes: StateFlow<List<MistakeRecord>> = repository.observeMistakes()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -284,7 +296,10 @@ class ToeicViewModel @Inject constructor(
                     updateErrorMessage = null
                 )
             }
-            val result = appUpdateManager.downloadApk(info.apkUrl) { pct ->
+            val result = appUpdateManager.downloadApk(
+                apkUrl = info.apkUrl,
+                expectedSha256 = info.apkSha256
+            ) { pct ->
                 _uiState.update { it.copy(updateDownloadProgress = pct) }
             }
             result.fold(
@@ -373,6 +388,37 @@ class ToeicViewModel @Inject constructor(
         ttsManager.speakDialogue(audioText, speed = _uiState.value.ttsSpeed)
     }
 
+    fun speakQuestionAudio(q: ToeicQuestion) {
+        val speed = _uiState.value.ttsSpeed
+        when (q.part) {
+            ToeicPart.PART_3, ToeicPart.PART_4 -> ttsManager.speakDialogue(q.audioText, speed = speed)
+            ToeicPart.PART_1 -> {
+                val segments = ttsManager.parseDialogueLines(q.audioText)
+                if (segments.size > 1) ttsManager.speakWithPauses(segments, speed = speed, pauseMs = 380L)
+                else ttsManager.speak(q.audioText, speed = speed)
+            }
+            ToeicPart.PART_2 -> {
+                val cleanPrompt = q.audioText.ifBlank { q.prompt }
+                val optSegments = q.options.mapIndexed { idx, opt -> "${'A' + idx}. $opt" }
+                ttsManager.speakWithPauses(listOf(cleanPrompt) + optSegments, speed = speed, pauseMs = 420L)
+            }
+            else -> ttsManager.speak(q.audioText.ifBlank { q.prompt }, speed = speed)
+        }
+    }
+
+    fun playMockAudio(q: ToeicQuestion) {
+        val mock = _uiState.value.activeMock ?: return
+        val groupKey = q.groupId.ifBlank { q.id }
+        if (groupKey in mock.playedAudioGroupIds) {
+            _uiState.update { it.copy(toastMessage = "Phòng thi thật TOEIC chỉ phát audio 1 lần cho mỗi câu/đoạn.") }
+            return
+        }
+        _uiState.update {
+            it.copy(activeMock = mock.copy(playedAudioGroupIds = mock.playedAudioGroupIds + groupKey))
+        }
+        speakQuestionAudio(q)
+    }
+
     fun stopAudio() {
         ttsManager.stop()
     }
@@ -383,10 +429,64 @@ class ToeicViewModel @Inject constructor(
     // VOCABULARY & FSRS
     // ==========================
     fun selectTopic(topic: ToeicTopic) {
+        val dueIds = dueWordIds.value
         _uiState.update { state ->
-            val filtered = filterWords(state.words, topic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
+            val filtered = filterWords(
+                words = state.words,
+                topic = topic,
+                cefr = state.selectedCefrFilter,
+                pos = state.selectedPosFilter,
+                query = state.vocabSearchQuery,
+                onlyDue = state.onlyDueWordsFilter,
+                dueWordIds = dueIds
+            )
             state.copy(
                 selectedTopic = topic,
+                selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
+                isCardFlipped = false
+            )
+        }
+        refreshSelectedWordPreviews()
+    }
+
+    fun openDueFsrsVocabulary() {
+        val dueIds = dueWordIds.value
+        _uiState.update { state ->
+            val filtered = filterWords(
+                words = state.words,
+                topic = ToeicTopic.ALL,
+                onlyDue = true,
+                dueWordIds = dueIds
+            )
+            state.copy(
+                selectedTab = 2,
+                vocabSubTab = 1,
+                onlyDueWordsFilter = true,
+                selectedTopic = ToeicTopic.ALL,
+                selectedCefrFilter = null,
+                selectedPosFilter = null,
+                vocabSearchQuery = "",
+                selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
+                isCardFlipped = false
+            )
+        }
+        refreshSelectedWordPreviews()
+    }
+
+    fun setOnlyDueWordsFilter(onlyDue: Boolean) {
+        val dueIds = dueWordIds.value
+        _uiState.update { state ->
+            val filtered = filterWords(
+                words = state.words,
+                topic = state.selectedTopic,
+                cefr = state.selectedCefrFilter,
+                pos = state.selectedPosFilter,
+                query = state.vocabSearchQuery,
+                onlyDue = onlyDue,
+                dueWordIds = dueIds
+            )
+            state.copy(
+                onlyDueWordsFilter = onlyDue,
                 selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
                 isCardFlipped = false
             )
@@ -404,6 +504,7 @@ class ToeicViewModel @Inject constructor(
             state.copy(
                 selectedTab = 2,
                 vocabSubTab = 1,
+                onlyDueWordsFilter = false,
                 selectedTopic = topic,
                 selectedCefrFilter = cefr,
                 selectedPosFilter = pos,
@@ -416,8 +517,17 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun updateVocabSearch(query: String) {
+        val dueIds = dueWordIds.value
         _uiState.update { state ->
-            val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, query)
+            val filtered = filterWords(
+                words = state.words,
+                topic = state.selectedTopic,
+                cefr = state.selectedCefrFilter,
+                pos = state.selectedPosFilter,
+                query = query,
+                onlyDue = state.onlyDueWordsFilter,
+                dueWordIds = dueIds
+            )
             state.copy(
                 vocabSearchQuery = query,
                 selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
@@ -434,7 +544,15 @@ class ToeicViewModel @Inject constructor(
 
     fun previousWord() {
         val state = _uiState.value
-        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
+        val filtered = filterWords(
+            words = state.words,
+            topic = state.selectedTopic,
+            cefr = state.selectedCefrFilter,
+            pos = state.selectedPosFilter,
+            query = state.vocabSearchQuery,
+            onlyDue = state.onlyDueWordsFilter,
+            dueWordIds = dueWordIds.value
+        )
         if (filtered.isEmpty()) return
         val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
         val prevIdx = if (idx - 1 < 0) filtered.lastIndex else idx - 1
@@ -443,7 +561,15 @@ class ToeicViewModel @Inject constructor(
 
     fun nextWord() {
         val state = _uiState.value
-        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
+        val filtered = filterWords(
+            words = state.words,
+            topic = state.selectedTopic,
+            cefr = state.selectedCefrFilter,
+            pos = state.selectedPosFilter,
+            query = state.vocabSearchQuery,
+            onlyDue = state.onlyDueWordsFilter,
+            dueWordIds = dueWordIds.value
+        )
         if (filtered.isEmpty()) return
         val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
         val nextIdx = (idx + 1) % filtered.size
@@ -455,28 +581,55 @@ class ToeicViewModel @Inject constructor(
     }
 
     private fun refreshSelectedWordPreviews() {
-        val wordId = _uiState.value.selectedWordId ?: return
+        val state = _uiState.value
+        val word = state.words.firstOrNull { it.id == state.selectedWordId } ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val previews = repository.getFsrsIntervalPreviews(wordId)
-            _uiState.update { it.copy(fsrsPreviews = previews) }
+            val previews = repository.getFsrsIntervalPreviews(word.id)
+            val family = repository.getWordFamily(word.lemma)
+            _uiState.update { it.copy(fsrsPreviews = previews, selectedWordFamily = family) }
         }
     }
 
     fun submitFsrsReview(rating: FsrsRating) {
         val state = _uiState.value
-        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
+        val dueIds = dueWordIds.value
+        val filtered = filterWords(
+            words = state.words,
+            topic = state.selectedTopic,
+            cefr = state.selectedCefrFilter,
+            pos = state.selectedPosFilter,
+            query = state.vocabSearchQuery,
+            onlyDue = state.onlyDueWordsFilter,
+            dueWordIds = dueIds
+        )
         val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
         val word = filtered.getOrNull(idx) ?: return
 
         viewModelScope.launch(Dispatchers.IO) {
             repository.recordWordReview(word.id, rating)
-            val nextWord = filtered.getOrNull((idx + 1) % filtered.size.coerceAtLeast(1))
+            val remainingDue = if (state.onlyDueWordsFilter) dueIds - word.id else dueIds
+            val nextPool = filterWords(
+                words = state.words,
+                topic = state.selectedTopic,
+                cefr = state.selectedCefrFilter,
+                pos = state.selectedPosFilter,
+                query = state.vocabSearchQuery,
+                onlyDue = state.onlyDueWordsFilter,
+                dueWordIds = remainingDue
+            )
+            val nextWord = if (state.onlyDueWordsFilter) {
+                nextPool.firstOrNull()
+            } else {
+                filtered.getOrNull((idx + 1) % filtered.size.coerceAtLeast(1))
+            }
             val nextPreviews = if (nextWord != null) repository.getFsrsIntervalPreviews(nextWord.id) else emptyMap()
+            val nextFamily = if (nextWord != null) repository.getWordFamily(nextWord.lemma) else emptyList()
             _uiState.update {
                 it.copy(
                     selectedWordId = nextWord?.id,
                     isCardFlipped = false,
-                    fsrsPreviews = nextPreviews
+                    fsrsPreviews = nextPreviews,
+                    selectedWordFamily = nextFamily
                 )
             }
         }
@@ -487,9 +640,13 @@ class ToeicViewModel @Inject constructor(
         topic: ToeicTopic,
         cefr: String? = null,
         pos: String? = null,
-        query: String = ""
+        query: String = "",
+        onlyDue: Boolean = false,
+        dueWordIds: Set<String> = emptySet()
     ): List<WordItem> {
+        val ftsMatches = if (query.trim().length >= 2) repository.searchWordIdsFts(query) else emptySet()
         return words.filter { w ->
+            val matchesDue = !onlyDue || w.id in dueWordIds
             val matchesTopic = topic == ToeicTopic.ALL || topic.tag in w.topicTags
             val matchesCefr = cefr == null || when (cefr) {
                 "A1-A2" -> w.cefrLevel in setOf("A1", "A2")
@@ -499,9 +656,10 @@ class ToeicViewModel @Inject constructor(
             }
             val matchesPos = pos == null || w.pos.contains(pos, ignoreCase = true)
             val matchesQuery = query.isBlank() ||
+                w.id in ftsMatches ||
                 w.lemma.contains(query, ignoreCase = true) ||
                 w.viMeaning.contains(query, ignoreCase = true)
-            matchesTopic && matchesCefr && matchesPos && matchesQuery
+            matchesDue && matchesTopic && matchesCefr && matchesPos && matchesQuery
         }
     }
 
@@ -540,14 +698,14 @@ class ToeicViewModel @Inject constructor(
     fun startPartPractice(part: ToeicPart, count: Int = 10, isSpeedDrill: Boolean = false) {
         val pool = _uiState.value.allQuestions.filter { it.part == part }
         val selected = if (part in setOf(ToeicPart.PART_3, ToeicPart.PART_4, ToeicPart.PART_6, ToeicPart.PART_7)) {
-            // Keep grouped items together
-            val groups = pool.groupBy { it.groupId }.values.shuffled()
+            val groups = pool.groupBy { it.groupId.ifBlank { it.id } }.values.shuffled()
             val acc = mutableListOf<ToeicQuestion>()
             for (g in groups) {
+                if (acc.isNotEmpty() && acc.size + g.size > count + 2) continue
+                acc += g.sortedBy { it.id }
                 if (acc.size >= count) break
-                acc += g
             }
-            acc
+            if (acc.isEmpty() && groups.isNotEmpty()) groups.first().sortedBy { it.id } else acc
         } else {
             pool.shuffled().take(count)
         }
@@ -561,7 +719,7 @@ class ToeicViewModel @Inject constructor(
 
     fun startSingleQuestionPractice(question: ToeicQuestion) {
         val group = if (question.groupId.isNotBlank()) {
-            _uiState.value.allQuestions.filter { it.groupId == question.groupId }
+            _uiState.value.allQuestions.filter { it.groupId == question.groupId }.sortedBy { it.id }
         } else {
             listOf(question)
         }
@@ -570,6 +728,17 @@ class ToeicViewModel @Inject constructor(
             title = question.part.titleVi,
             questions = list,
             sessionMode = "practice",
+            isSpeedDrill = false
+        )
+    }
+
+    fun startMistakeBatchPractice(questions: List<ToeicQuestion>, title: String) {
+        val ordered = questions.distinctBy { it.id }.take(15)
+        if (ordered.isEmpty()) return
+        launchPractice(
+            title = title,
+            questions = ordered,
+            sessionMode = "mistake_review",
             isSpeedDrill = false
         )
     }
@@ -814,8 +983,23 @@ class ToeicViewModel @Inject constructor(
     fun jumpToMockIndex(index: Int) {
         val mock = _uiState.value.activeMock ?: return
         val safeIdx = index.coerceIn(0, (mock.questions.size - 1).coerceAtLeast(0))
+        val now = System.currentTimeMillis()
+        val leavingQ = mock.questions.getOrNull(mock.currentIndex)
+        val updatedTimes = mock.perQuestionTimeMs.toMutableMap()
+        if (leavingQ != null) {
+            val delta = (now - mock.questionEnteredAtMs).coerceIn(0L, 300_000L)
+            updatedTimes[leavingQ.id] = (updatedTimes[leavingQ.id] ?: 0L) + delta
+        }
         ttsManager.stop()
-        _uiState.update { it.copy(activeMock = mock.copy(currentIndex = safeIdx)) }
+        _uiState.update {
+            it.copy(
+                activeMock = mock.copy(
+                    currentIndex = safeIdx,
+                    questionEnteredAtMs = now,
+                    perQuestionTimeMs = updatedTimes
+                )
+            )
+        }
     }
 
     fun pauseAndExitMock() {
@@ -837,26 +1021,34 @@ class ToeicViewModel @Inject constructor(
         val mock = _uiState.value.activeMock ?: return
         mockTimerJob?.cancel()
         ttsManager.stop()
+        val now = System.currentTimeMillis()
+        val finalTimes = mock.perQuestionTimeMs.toMutableMap()
+        mock.questions.getOrNull(mock.currentIndex)?.let { currentQ ->
+            val delta = (now - mock.questionEnteredAtMs).coerceIn(0L, 300_000L)
+            finalTimes[currentQ.id] = (finalTimes[currentQ.id] ?: 0L) + delta
+        }
         viewModelScope.launch(Dispatchers.IO) {
-            repository.completeMockSession(
+            val savedRecord = repository.completeMockSession(
                 sessionId = mock.sessionId,
                 questions = mock.questions,
                 answers = mock.answers,
-                timeRemainingSec = mock.timeRemainingSec
+                timeRemainingSec = mock.timeRemainingSec,
+                perQuestionTimeMs = finalTimes
             )
             val correctCount = mock.questions.count { q -> mock.answers[q.id] == q.correctIndex }
-            val sessionAttempts = mock.questions.mapNotNull { q ->
-                val sel = mock.answers[q.id] ?: return@mapNotNull null
+            val sessionAttempts = mock.questions.map { q ->
+                val sel = mock.answers[q.id] ?: -1
+                val qTimeMs = finalTimes[q.id] ?: 0L
                 com.englishlearning.core.model.ToeicAttemptRecord(
                     questionId = q.id,
                     part = q.part,
                     difficulty = q.difficulty,
                     skillTag = q.skillTag,
                     selectedAnswer = sel,
-                    isCorrect = sel == q.correctIndex,
-                    timeSpentMs = q.part.targetSecondsPerQuestion * 1000L,
+                    isCorrect = sel >= 0 && sel == q.correctIndex,
+                    timeSpentMs = qTimeMs,
                     errorCategory = null,
-                    attemptedAtMs = System.currentTimeMillis()
+                    attemptedAtMs = now
                 )
             }
             val score = ToeicScoreEstimator.estimate(sessionAttempts)
@@ -864,7 +1056,7 @@ class ToeicViewModel @Inject constructor(
                 it.copy(
                     activeMock = null,
                     mockResult = MockResultSummary(
-                        mode = mock.mode,
+                        mode = savedRecord.mode,
                         questions = mock.questions,
                         answers = mock.answers,
                         estimatedScore = score,
@@ -872,6 +1064,42 @@ class ToeicViewModel @Inject constructor(
                     )
                 )
             }
+        }
+    }
+
+    fun openCompletedMockReview(session: MockTestSessionRecord) {
+        val allQMap = _uiState.value.allQuestions.associateBy { it.id }
+        val qs = session.questionIds.mapNotNull { allQMap[it] }
+        if (qs.isEmpty()) {
+            _uiState.update { it.copy(toastMessage = "Không tìm thấy câu hỏi của bài thi này.") }
+            return
+        }
+        val attempts = qs.map { q ->
+            val sel = session.answers[q.id] ?: -1
+            com.englishlearning.core.model.ToeicAttemptRecord(
+                questionId = q.id,
+                part = q.part,
+                difficulty = q.difficulty,
+                skillTag = q.skillTag,
+                selectedAnswer = sel,
+                isCorrect = sel >= 0 && sel == q.correctIndex,
+                timeSpentMs = q.part.targetSecondsPerQuestion * 1000L,
+                errorCategory = null,
+                attemptedAtMs = session.completedAtMs ?: session.startedAtMs
+            )
+        }
+        val score = ToeicScoreEstimator.estimate(attempts)
+        val correctCount = qs.count { q -> session.answers[q.id] == q.correctIndex }
+        _uiState.update {
+            it.copy(
+                mockResult = MockResultSummary(
+                    mode = session.mode,
+                    questions = qs,
+                    answers = session.answers,
+                    estimatedScore = score,
+                    correctCount = correctCount
+                )
+            )
         }
     }
 
@@ -885,7 +1113,7 @@ class ToeicViewModel @Inject constructor(
     fun triggerMission(mission: StudyMission) {
         when (mission.action) {
             MissionAction.DIAGNOSTIC_TEST -> startMockTest(MockTestMode.DIAGNOSTIC_28)
-            MissionAction.VOCAB_FSRS_REVIEW -> openTopicVocabulary(ToeicTopic.ALL)
+            MissionAction.VOCAB_FSRS_REVIEW -> openDueFsrsVocabulary()
             MissionAction.PARAPHRASE_DRILL -> openParaphraseStudio()
             MissionAction.PART_PRACTICE -> startPartPractice(mission.targetPart ?: ToeicPart.PART_5, count = 10)
             MissionAction.SPEED_DRILL -> startPartPractice(mission.targetPart ?: ToeicPart.PART_5, count = 10, isSpeedDrill = true)
@@ -1005,13 +1233,14 @@ class ToeicViewModel @Inject constructor(
         }.ifEmpty { partPool }
 
         val selected = if (part in setOf(ToeicPart.PART_3, ToeicPart.PART_4, ToeicPart.PART_6, ToeicPart.PART_7)) {
-            val groups = filtered.groupBy { it.groupId }.values.shuffled()
+            val groups = filtered.groupBy { it.groupId.ifBlank { it.id } }.values.shuffled()
             val acc = mutableListOf<ToeicQuestion>()
             for (g in groups) {
+                if (acc.isNotEmpty() && acc.size + g.size > count + 2) continue
+                acc += g.sortedBy { it.id }
                 if (acc.size >= count) break
-                acc += g
             }
-            acc
+            if (acc.isEmpty() && groups.isNotEmpty()) groups.first().sortedBy { it.id } else acc
         } else {
             filtered.shuffled().take(count)
         }
@@ -1043,6 +1272,7 @@ class ToeicViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 activeMicroLesson = active.copy(
+                    selectedOptionIndex = optionIndex,
                     correctCount = active.correctCount + if (isCorrect) 1 else 0,
                     lastAnswerCorrect = isCorrect
                 )
@@ -1058,6 +1288,7 @@ class ToeicViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 activeMicroLesson = active.copy(
+                    selectedOptionIndex = null,
                     correctCount = active.correctCount + if (isCorrect) 1 else 0,
                     lastAnswerCorrect = isCorrect
                 )
@@ -1079,6 +1310,7 @@ class ToeicViewModel @Inject constructor(
                 it.copy(
                     activeMicroLesson = active.copy(
                         currentIndex = nextIdx,
+                        selectedOptionIndex = null,
                         lastAnswerCorrect = null
                     )
                 )
@@ -1100,8 +1332,13 @@ class ToeicViewModel @Inject constructor(
 
     fun triggerSync() {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.syncPendingEvents()
-            _uiState.update { it.copy(toastMessage = "Đã đồng bộ hàng đợi Outbox!") }
+            val pending = repository.syncPendingEvents()
+            val msg = if (pending == 0) {
+                "Không có sự kiện chờ đồng bộ."
+            } else {
+                "Đang giữ an toàn $pending sự kiện trong Outbox nội bộ (sẵn sàng khi kết nối Cloud)."
+            }
+            _uiState.update { it.copy(toastMessage = msg) }
         }
     }
 
@@ -1110,7 +1347,15 @@ class ToeicViewModel @Inject constructor(
     // ==========================
     fun startVocabSectionCheck(mode: VocabCheckMode) {
         val state = _uiState.value
-        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
+        val filtered = filterWords(
+            words = state.words,
+            topic = state.selectedTopic,
+            cefr = state.selectedCefrFilter,
+            pos = state.selectedPosFilter,
+            query = state.vocabSearchQuery,
+            onlyDue = state.onlyDueWordsFilter,
+            dueWordIds = dueWordIds.value
+        )
         if (filtered.isEmpty()) {
             _uiState.update { it.copy(toastMessage = "Không có từ nào để kiểm tra.") }
             return
@@ -1118,7 +1363,7 @@ class ToeicViewModel @Inject constructor(
         val activeIdx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
         val windowStart = (activeIdx - 5).coerceAtLeast(0)
         val window = filtered.subList(windowStart, minOf(filtered.size, windowStart + 6)).ifEmpty { filtered.take(6) }
-        val distractorPool = (filtered + state.words.take(40)).distinctBy { it.id }
+        val distractorPool = (filtered + state.words.take(80)).distinctBy { it.id }
 
         val items = mutableListOf<SectionCheckItem>()
         window.forEachIndexed { idx, w ->
@@ -1287,20 +1532,28 @@ class ToeicViewModel @Inject constructor(
                 )
             } else {
                 if (correctAns.isBlank()) return@mapNotNull null
-                val promptTxt = if (q.prompt.contains("_____")) {
-                    q.prompt
+                val answerWords = correctAns.split(Regex("\\s+")).filter { it.isNotBlank() }
+                val targetWord = if (answerWords.size > 2) {
+                    answerWords.maxByOrNull { it.replace(Regex("[^A-Za-z]"), "").length }
+                        ?.replace(Regex("[^A-Za-z'-]"), "")
+                        ?: correctAns
                 } else {
-                    "Nghe / xem gợi ý và gõ lại đáp án đúng cho câu hỏi: ${q.prompt}"
+                    correctAns
+                }
+                val promptTxt = when {
+                    q.prompt.contains("_____") -> q.prompt
+                    answerWords.size > 2 -> "Điền từ khóa còn thiếu: ${correctAns.replace(targetWord, "_____", ignoreCase = true)}"
+                    else -> "Nghe / xem gợi ý và gõ lại đáp án đúng: ${q.prompt}"
                 }
                 SectionCheckItem(
                     id = "chk-p-write-${q.id}",
                     type = SectionCheckType.WRITING_SPELLING,
                     badge = "Kiểm tra Viết (${q.part.titleEn})",
                     promptTitle = promptTxt,
-                    subtitleHint = "Chủ điểm: ${q.skillTag} (bắt đầu bằng '${correctAns.take(2)}...')",
+                    subtitleHint = "Chủ điểm: ${q.skillTag} (bắt đầu bằng '${targetWord.take(2)}...', ${targetWord.length} chữ cái)",
                     audioText = spokenTarget,
-                    expectedText = correctAns,
-                    acceptedAnswers = listOf(correctAns)
+                    expectedText = targetWord,
+                    acceptedAnswers = listOf(targetWord, correctAns).distinct()
                 )
             }
         }
@@ -1428,8 +1681,10 @@ class ToeicViewModel @Inject constructor(
         ttsManager.stop()
         val nextIdx = check.currentIndex + 1
         if (nextIdx >= check.items.size) {
-            viewModelScope.launch(Dispatchers.IO) {
-                repository.recordListeningPractice("section-check-${System.currentTimeMillis()}")
+            if (check.passedCount > 0) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    repository.recordListeningPractice("section-check-${System.currentTimeMillis()}")
+                }
             }
             _uiState.update { it.copy(activeSectionCheck = check.copy(finished = true)) }
         } else {

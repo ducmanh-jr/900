@@ -34,18 +34,28 @@ class FsrsScheduler(
 
     fun schedule(card: FsrsCard, rating: FsrsRating, nowEpochMs: Long): FsrsCard {
         val lastReview = card.lastReviewEpochMs
-        val elapsedDays = if (lastReview == null) {
-            0
+        val elapsedDaysExact = if (lastReview == null) {
+            0.0
         } else {
-            max(0, ((nowEpochMs - lastReview) / DAY_MS).toInt())
+            max(0.0, (nowEpochMs - lastReview).toDouble() / DAY_MS)
         }
+        val elapsedDays = elapsedDaysExact.toInt()
 
         return when (card.state) {
             CardState.NEW -> scheduleNewCard(card, rating, nowEpochMs, elapsedDays)
-            CardState.LEARNING, CardState.RELEARNING -> scheduleLearningCard(card, rating, nowEpochMs, elapsedDays)
-            CardState.REVIEW -> scheduleReviewCard(card, rating, nowEpochMs, elapsedDays)
+            CardState.LEARNING, CardState.RELEARNING -> {
+                if (elapsedDaysExact >= 1.0 && card.stability > 0.0 && card.difficulty > 0.0) {
+                    scheduleReviewCard(card, rating, nowEpochMs, elapsedDays, elapsedDaysExact)
+                } else {
+                    scheduleLearningCard(card, rating, nowEpochMs, elapsedDays)
+                }
+            }
+            CardState.REVIEW -> scheduleReviewCard(card, rating, nowEpochMs, elapsedDays, elapsedDaysExact)
         }
     }
+
+    private fun initialDifficulty(rating: FsrsRating): Double =
+        constrainDifficulty(w[4] - exp(w[5] * (rating.value - 1)) + 1.0)
 
     private fun scheduleNewCard(
         card: FsrsCard,
@@ -53,7 +63,7 @@ class FsrsScheduler(
         nowEpochMs: Long,
         elapsedDays: Int
     ): FsrsCard {
-        val initDifficulty = constrainDifficulty(w[4] - exp(w[5] * (rating.value - 1)) + 1.0)
+        val initDifficulty = initialDifficulty(rating)
         val initStability = max(0.1, w[rating.value - 1])
 
         return when (rating) {
@@ -159,18 +169,18 @@ class FsrsScheduler(
         card: FsrsCard,
         rating: FsrsRating,
         nowEpochMs: Long,
-        elapsedDays: Int
+        elapsedDays: Int,
+        elapsedDaysExact: Double
     ): FsrsCard {
-        val retrievability = forgettingCurve(elapsedDays, card.stability)
+        val retrievability = forgettingCurve(elapsedDaysExact, card.stability)
         val nextDifficulty = nextDifficulty(card.difficulty, rating)
 
         if (rating == FsrsRating.AGAIN) {
-            val forgetStability = max(
-                0.1,
-                w[11] * card.difficulty.pow(-w[12]) *
-                    ((card.stability + 1.0).pow(w[13]) - 1.0) *
-                    exp(w[14] * (1.0 - retrievability))
-            )
+            val longTermForget = w[11] * card.difficulty.pow(-w[12]) *
+                ((card.stability + 1.0).pow(w[13]) - 1.0) *
+                exp(w[14] * (1.0 - retrievability))
+            val shortTermCap = card.stability / exp(w[17] * w[18])
+            val forgetStability = max(0.1, min(longTermForget, shortTermCap))
             return card.copy(
                 stability = forgetStability,
                 difficulty = nextDifficulty,
@@ -195,7 +205,7 @@ class FsrsScheduler(
                 easyBonus
             )
 
-        val interval = nextInterval(recallStability)
+        val interval = applyLightFuzz(nextInterval(recallStability), card.reps, card.wordId)
         return card.copy(
             stability = recallStability,
             difficulty = nextDifficulty,
@@ -215,26 +225,36 @@ class FsrsScheduler(
             val minutes = deltaMs / MINUTE_MS
             val days = next.scheduledDays
             when {
+                days >= 365 -> "${days / 365} năm"
                 days >= 30 -> "${days / 30} tháng"
                 days >= 1 -> "$days ngày"
                 else -> "$minutes phút"
             }
         }
 
-    private fun forgettingCurve(elapsedDays: Int, stability: Double): Double {
+    private fun forgettingCurve(elapsedDaysExact: Double, stability: Double): Double {
         val factor = 19.0 / 81.0
         val decay = -0.5
-        return (1.0 + factor * elapsedDays / max(0.1, stability)).pow(decay)
+        return (1.0 + factor * elapsedDaysExact / max(0.1, stability)).pow(decay)
     }
 
     private fun nextDifficulty(currentDifficulty: Double, rating: FsrsRating): Double {
         val deltaD = -w[6] * (rating.value - 3)
         val nextD = currentDifficulty + deltaD * (10.0 - currentDifficulty) / 9.0
-        val meanReverted = w[7] * w[4] + (1.0 - w[7]) * nextD
+        // FSRS v5 mean reversion pulls toward initial difficulty of Easy (D_0(4)), not w[4]
+        val easyBaseline = initialDifficulty(FsrsRating.EASY)
+        val meanReverted = w[7] * easyBaseline + (1.0 - w[7]) * nextD
         return constrainDifficulty(meanReverted)
     }
 
     private fun constrainDifficulty(d: Double): Double = min(10.0, max(1.0, d))
+
+    private fun applyLightFuzz(intervalDays: Int, reps: Int, wordId: String): Int {
+        if (intervalDays < 4) return intervalDays
+        val delta = max(1, (intervalDays * 0.05).roundToInt())
+        val hash = ((wordId.hashCode() * 31 + reps) and 0x7fffffff) % (2 * delta + 1) - delta
+        return min(maxIntervalDays, max(2, intervalDays + hash))
+    }
 
     private fun nextInterval(stability: Double): Int {
         val factor = 19.0 / 81.0

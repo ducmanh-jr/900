@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +23,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,9 +47,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -174,10 +180,10 @@ fun Part1AssetImage(
 
 /**
  * Interactive Part 6/7 passage text:
- * - Highlights [evidence] span when [highlightEvidence] is true.
- * - Allows tapping any English word to trigger offline dictionary lookup.
+ * - Automatically splits Double/Triple Passages into selectable Document tabs.
+ * - Highlights [evidence] span when [highlightEvidence] is true (and auto-jumps to its tab).
+ * - Allows tapping any English word to trigger offline dictionary lookup without deprecated APIs.
  */
-@Suppress("DEPRECATION")
 @Composable
 fun TappablePassageText(
     passage: String,
@@ -185,19 +191,39 @@ fun TappablePassageText(
     highlightEvidence: Boolean,
     onWordTap: (String) -> Unit
 ) {
-    val evidenceRange = remember(passage, evidence, highlightEvidence) {
+    val documents = remember(passage) { splitMultiDocuments(passage) }
+    var selectedDocTab by remember(passage) { mutableIntStateOf(0) }
+
+    LaunchedEffect(passage, evidence, highlightEvidence) {
+        if (highlightEvidence && evidence.isNotBlank() && documents.size > 1) {
+            val matchTab = documents.indexOfFirst { (_, body) ->
+                body.contains(evidence, ignoreCase = true)
+            }
+            if (matchTab >= 0) {
+                selectedDocTab = matchTab
+            }
+        }
+    }
+
+    val activeText = remember(documents, selectedDocTab, passage) {
+        if (documents.size <= 1) passage
+        else if (selectedDocTab >= documents.size) passage
+        else documents[selectedDocTab].second
+    }
+
+    val evidenceRange = remember(activeText, evidence, highlightEvidence) {
         if (!highlightEvidence || evidence.isBlank()) null
         else {
-            val idx = passage.indexOf(evidence)
+            val idx = activeText.indexOf(evidence, ignoreCase = true)
             if (idx >= 0) idx until (idx + evidence.length) else null
         }
     }
 
-    val annotated = remember(passage, evidenceRange) {
+    val annotated = remember(activeText, evidenceRange) {
         buildAnnotatedString {
-            append(passage)
+            append(activeText)
             val wordRegex = Regex("[A-Za-z][A-Za-z'-]*")
-            wordRegex.findAll(passage).forEach { m ->
+            wordRegex.findAll(activeText).forEach { m ->
                 addStringAnnotation(
                     tag = "WORD",
                     annotation = m.value,
@@ -219,31 +245,84 @@ fun TappablePassageText(
         }
     }
 
+    var textLayoutResult by remember(annotated) { mutableStateOf<TextLayoutResult?>(null) }
+
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = FluentColors.SubtleSurface,
         border = BorderStroke(1.dp, FluentColors.SubtleBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (documents.size > 1) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    documents.forEachIndexed { idx, (label, _) ->
+                        FilterChip(
+                            selected = selectedDocTab == idx,
+                            onClick = { selectedDocTab = idx },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                    FilterChip(
+                        selected = selectedDocTab == documents.size,
+                        onClick = { selectedDocTab = documents.size },
+                        label = { Text("Xem chung", style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
             Text(
                 text = "Chạm vào bất kỳ từ nào để tra nghĩa offline",
                 style = MaterialTheme.typography.labelSmall,
                 color = FluentColors.TextSecondary
             )
-            ClickableText(
+            Text(
                 text = annotated,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = FluentColors.TextPrimary,
                     lineHeight = 22.sp
                 ),
-                onClick = { offset ->
-                    annotated.getStringAnnotations(tag = "WORD", start = offset, end = offset)
-                        .firstOrNull()?.let { onWordTap(it.item) }
+                onTextLayout = { textLayoutResult = it },
+                modifier = Modifier.pointerInput(annotated) {
+                    detectTapGestures { tapOffset ->
+                        val layout = textLayoutResult ?: return@detectTapGestures
+                        val charOffset = layout.getOffsetForPosition(tapOffset)
+                        annotated.getStringAnnotations(tag = "WORD", start = charOffset, end = charOffset)
+                            .firstOrNull()
+                            ?.let { onWordTap(it.item) }
+                    }
                 }
             )
         }
     }
+}
+
+private val DOC_HEADER_REGEX = Regex(
+    "(?m)^(DOCUMENT\\s+\\d+[^\\n]*|(?:E-?MAIL|ANNOUNCEMENT|NOTICE|MEMO|SCHEDULE|ONLINE\\s+CHAT|TEXT\\s+MESSAGE|ARTICLE|ADVERTISEMENT|WEB\\s+PAGE|INVOICE|RECEIPT|FORM|LETTER|REVIEW)(?:\\s*[—–-].*)?)$"
+)
+
+private fun splitMultiDocuments(passage: String): List<Pair<String, String>> {
+    val matches = DOC_HEADER_REGEX.findAll(passage).toList()
+    if (matches.size < 2) return listOf("Văn bản" to passage)
+
+    val docs = mutableListOf<Pair<String, String>>()
+    matches.forEachIndexed { idx, m ->
+        val start = m.range.first
+        val end = if (idx + 1 < matches.size) matches[idx + 1].range.first else passage.length
+        val chunk = passage.substring(start, end).trim()
+        if (chunk.isNotBlank()) {
+            val rawHeader = m.value.trim().take(24)
+            val shortLabel = if (rawHeader.startsWith("DOCUMENT", ignoreCase = true)) {
+                "Tài liệu ${idx + 1}"
+            } else {
+                "${idx + 1}. $rawHeader"
+            }
+            docs += shortLabel to chunk
+        }
+    }
+    return if (docs.size >= 2) docs else listOf("Văn bản" to passage)
 }
 
 @Composable

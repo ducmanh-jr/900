@@ -29,10 +29,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.englishlearning.app.ui.screens.AppUpdateDialog
 import com.englishlearning.app.ui.screens.CreditsLicensesDialog
 import com.englishlearning.app.ui.screens.DashboardScreen
@@ -73,6 +79,18 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumeTick by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(uiState.toastMessage) {
         val msg = uiState.toastMessage
         if (!msg.isNullOrBlank()) {
@@ -129,7 +147,20 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
 
     val mockResult = uiState.mockResult
     if (mockResult != null) {
-        MockResultScreen(result = mockResult, onClose = { viewModel.closeMockResult() })
+        MockResultScreen(
+            result = mockResult,
+            onSpeakQuestion = { viewModel.speakQuestionAudio(it) },
+            onWordTap = { viewModel.lookupTappedWord(it) },
+            onClose = { viewModel.closeMockResult() }
+        )
+        uiState.tappedWordLookup?.let { lookup ->
+            TapWordLookupDialog(
+                lookup = lookup,
+                onSpeak = { viewModel.speak(it) },
+                onSaveToFsrs = { viewModel.saveTappedWordToFsrs() },
+                onDismiss = { viewModel.dismissWordLookup() }
+            )
+        }
         return
     }
 
@@ -281,9 +312,10 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         )
     }
 
-    uiState.activeTacticalCategory?.let {
+    uiState.activeTacticalCategory?.let { category ->
         TacticalCardsDialog(
             cards = uiState.tacticalCards,
+            categoryFilter = category,
             onDismiss = { viewModel.closeTacticalSheet() }
         )
     }
@@ -305,6 +337,9 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
     val updateInfo = uiState.availableUpdate
     if (uiState.showUpdateDialog && updateInfo != null) {
         val context = LocalContext.current
+        val canInstallNow = remember(resumeTick, uiState.downloadedApkPath) {
+            viewModel.canInstallPackages()
+        }
         AppUpdateDialog(
             currentVersionLabel = viewModel.currentAppVersionLabel,
             updateInfo = updateInfo,
@@ -312,7 +347,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             downloadProgress = uiState.updateDownloadProgress,
             downloadedApkPath = uiState.downloadedApkPath,
             errorMessage = uiState.updateErrorMessage,
-            canInstallPackages = viewModel.canInstallPackages(),
+            canInstallPackages = canInstallNow,
             onDownload = { viewModel.downloadAndPrepareUpdate() },
             onInstallOrGrantPermission = {
                 viewModel.buildInstallIntentOrSettings()?.let { intent ->

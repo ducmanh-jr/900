@@ -189,7 +189,11 @@ fun DashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("Listening", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                                Text("${score.listeningScore}/495", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = if (score.listeningScore > 0) "${score.listeningScore}/495" else "--",
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
                         Surface(
@@ -203,7 +207,11 @@ fun DashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("Reading", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                                Text("${score.readingScore}/495", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = if (score.readingScore > 0) "${score.readingScore}/495" else "--",
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
                     }
@@ -301,8 +309,12 @@ fun DashboardScreen(
                         modifier = Modifier.padding(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("${dailySummary.todayXp}/50", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = FluentColors.SuccessGreen)
-                        Text("XP hôm nay", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        Text("${dailySummary.todayXp}/${dailySummary.dailyGoalXp}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = FluentColors.SuccessGreen)
+                        Text(
+                            text = if (dailySummary.streakDays > 0) "XP · Chuỗi ${dailySummary.streakDays}d" else "XP hôm nay",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FluentColors.TextSecondary
+                        )
                     }
                 }
             }

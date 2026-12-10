@@ -164,6 +164,9 @@ interface UserLearningDao {
     @Query("SELECT * FROM user_vocabulary WHERE userId = :userId")
     suspend fun getAllVocabulary(userId: String): List<UserVocabularyEntity>
 
+    @Query("SELECT * FROM user_vocabulary WHERE userId = :userId ORDER BY dueAt ASC")
+    fun observeAllVocabulary(userId: String): Flow<List<UserVocabularyEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertVocabulary(entity: UserVocabularyEntity)
 
@@ -193,6 +196,9 @@ interface UserLearningDao {
 
     @Query("SELECT COUNT(*) FROM sync_queue")
     fun observePendingSyncCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM sync_queue")
+    suspend fun observePendingSyncCountOnce(): Int
 
     @Query("DELETE FROM sync_queue")
     suspend fun clearSyncQueue()

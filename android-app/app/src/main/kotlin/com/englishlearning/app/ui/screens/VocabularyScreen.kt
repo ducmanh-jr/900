@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,19 +92,24 @@ fun VocabularyScreen(
 ) {
     // 100% pure learning space — all quizzes/checks live cleanly in the dedicated 'Thi & Kiểm tra' tab
     val subTab = uiState.vocabSubTab // 0: Cây Từ vựng, 1: Thẻ học Flashcard, 2: Paraphrasing, 3: Collocations
+    val dueWordIds by viewModel.dueWordIds.collectAsState()
     val filteredWords = remember(
         uiState.words,
         uiState.selectedTopic,
         uiState.selectedCefrFilter,
         uiState.selectedPosFilter,
-        uiState.vocabSearchQuery
+        uiState.vocabSearchQuery,
+        uiState.onlyDueWordsFilter,
+        dueWordIds
     ) {
         viewModel.filterWords(
             words = uiState.words,
             topic = uiState.selectedTopic,
             cefr = uiState.selectedCefrFilter,
             pos = uiState.selectedPosFilter,
-            query = uiState.vocabSearchQuery
+            query = uiState.vocabSearchQuery,
+            onlyDue = uiState.onlyDueWordsFilter,
+            dueWordIds = dueWordIds
         )
     }
 
@@ -156,26 +162,38 @@ fun VocabularyScreen(
                 // Active Branch Breadcrumb + Switch Branch button
                 item {
                     val branchTitle = buildString {
-                        append(if (uiState.selectedTopic == ToeicTopic.ALL) "Tất cả chủ đề" else uiState.selectedTopic.labelVi)
+                        if (uiState.onlyDueWordsFilter) append("Đến hạn ôn FSRS")
+                        else append(if (uiState.selectedTopic == ToeicTopic.ALL) "Tất cả chủ đề" else uiState.selectedTopic.labelVi)
                         uiState.selectedCefrFilter?.let { append(" · $it") }
                         uiState.selectedPosFilter?.let { append(" · $it") }
                     }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = FluentColors.OneDriveBlueTint,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = FluentColors.OneDriveBlueTint,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Nhánh đang học: $branchTitle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
-                                Text("Từ ${if (filteredWords.isEmpty()) 0 else activeIdx + 1} / ${filteredWords.size}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Nhánh đang học: $branchTitle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
+                                    Text("Từ ${if (filteredWords.isEmpty()) 0 else activeIdx + 1} / ${filteredWords.size}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                }
+                                TextButton(onClick = { viewModel.selectVocabSubTab(0) }) {
+                                    Text("Đổi nhánh cây")
+                                }
                             }
-                            TextButton(onClick = { viewModel.selectVocabSubTab(0) }) {
-                                Text("Đổi nhánh cây")
+                        }
+                        if (dueWordIds.isNotEmpty() || uiState.onlyDueWordsFilter) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = uiState.onlyDueWordsFilter,
+                                    onClick = { viewModel.setOnlyDueWordsFilter(!uiState.onlyDueWordsFilter) },
+                                    label = { Text("Chỉ từ đến hạn FSRS (${dueWordIds.size})") }
+                                )
                             }
                         }
                     }
@@ -207,6 +225,7 @@ fun VocabularyScreen(
                             totalCount = filteredWords.size,
                             isFlipped = uiState.isCardFlipped,
                             fsrsPreviews = uiState.fsrsPreviews,
+                            wordFamily = uiState.selectedWordFamily,
                             onPrevious = { viewModel.previousWord() },
                             onNext = { viewModel.nextWord() },
                             onFlip = { viewModel.flipCard() },
@@ -637,6 +656,7 @@ private fun FlashcardStudyCard(
     totalCount: Int,
     isFlipped: Boolean,
     fsrsPreviews: Map<FsrsRating, String>,
+    wordFamily: List<Pair<String, String>>,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onFlip: () -> Unit,
@@ -746,6 +766,24 @@ private fun FlashcardStudyCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = FluentColors.TextSecondary
                     )
+                }
+                if (wordFamily.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Gia đình từ (Word Family · Part 5):",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FluentColors.TextSecondary
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            wordFamily.forEach { (form, formType) ->
+                                val tagLabel = if (formType.isNotBlank()) "$form ($formType)" else form
+                                TagPill(tagLabel, textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
+                            }
+                        }
+                    }
                 }
                 if (activeWord.exampleEn.isNotBlank()) {
                     Surface(

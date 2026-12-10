@@ -47,7 +47,11 @@ class LearningRepository @Inject constructor(
     private val cachedQuestions: List<ToeicQuestion> by lazy { seedReader.getAllToeicQuestions() }
     private val questionById: Map<String, ToeicQuestion> by lazy { cachedQuestions.associateBy { it.id } }
 
-    fun getSeedWords(): List<WordItem> = seedReader.getAllWords()
+    fun getSeedWords(): List<WordItem> = seedReader.getAllWords(5000)
+
+    fun getWordFamily(lemma: String): List<Pair<String, String>> = seedReader.getWordFamily(lemma)
+
+    fun searchWordIdsFts(query: String): Set<String> = seedReader.searchWordIdsFts(query)
 
     fun lookupWordBySurface(surface: String): WordItem? = seedReader.lookupWordBySurface(surface)
 
@@ -65,9 +69,28 @@ class LearningRepository @Inject constructor(
 
     fun getAttributions(): List<LicenseAttribution> = seedReader.getOpenDataAttributions()
 
-    suspend fun syncPendingEvents() {
-        dao.clearSyncQueue()
+    /**
+     * Local-first safeguard: never discards pending Outbox events while Cloud sync is offline.
+     * Returns the count of preserved queued events.
+     */
+    suspend fun syncPendingEvents(): Int = dao.observePendingSyncCountOnce()
+
+    suspend fun updateTargetScore(targetScore: Int) {
+        val now = System.currentTimeMillis()
+        val prev = dao.getProfile(localUserId) ?: ToeicProfileEntity(userId = localUserId)
+        dao.upsertProfile(
+            prev.copy(
+                targetScore = targetScore.coerceIn(450, 990),
+                updatedAt = now
+            )
+        )
     }
+
+    fun observeDueWordIds(): Flow<Set<String>> =
+        dao.observeAllVocabulary(localUserId).map { list ->
+            val now = System.currentTimeMillis()
+            list.filter { it.dueAt <= now }.map { it.contentWordId }.toSet()
+        }
 
     suspend fun getFsrsIntervalPreviews(wordId: String): Map<FsrsRating, String> {
         val existing = dao.getVocabulary(localUserId, wordId)
@@ -187,7 +210,12 @@ class LearningRepository @Inject constructor(
             dao.enqueueSync(
                 SyncQueueEntity(
                     eventType = "TOEIC_ATTEMPT",
-                    payloadJson = """{"question_id":"${question.id}","part":"${question.part.code}","is_correct":$isCorrect,"time_ms":$timeSpentMs}""",
+                    payloadJson = JSONObject()
+                        .put("question_id", question.id)
+                        .put("part", question.part.code)
+                        .put("is_correct", isCorrect)
+                        .put("time_ms", timeSpentMs)
+                        .toString(),
                     idempotencyKey = "sync-att-${question.id}-$now",
                     createdAt = now
                 )
@@ -204,7 +232,21 @@ class LearningRepository @Inject constructor(
 
     suspend fun resolveMistake(questionId: String) {
         val existing = dao.getMistake(localUserId, questionId) ?: return
-        dao.upsertMistake(existing.copy(resolved = true, updatedAt = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        userDb.withTransaction {
+            dao.upsertMistake(existing.copy(resolved = true, updatedAt = now))
+            dao.enqueueSync(
+                SyncQueueEntity(
+                    eventType = "MISTAKE_RESOLVED",
+                    payloadJson = JSONObject()
+                        .put("question_id", questionId)
+                        .put("resolved_at", now)
+                        .toString(),
+                    idempotencyKey = "sync-res-$questionId-$now",
+                    createdAt = now
+                )
+            )
+        }
     }
 
     fun observeMistakes(): Flow<List<MistakeRecord>> =
@@ -283,54 +325,49 @@ class LearningRepository @Inject constructor(
         sessionId: String,
         questions: List<ToeicQuestion>,
         answers: Map<String, Int>,
-        timeRemainingSec: Int
+        timeRemainingSec: Int,
+        perQuestionTimeMs: Map<String, Long> = emptyMap()
     ): MockTestSessionRecord {
         val now = System.currentTimeMillis()
+        val today = LocalDate.now().toString()
         val existing = dao.getMockSession(sessionId)
         val mode = MockTestMode.entries.firstOrNull { it.code == existing?.mode } ?: MockTestMode.FULL_MOCK_200
 
         val obj = JSONObject()
         answers.forEach { (k, v) -> obj.put(k, v) }
 
-        val sessionAttempts = questions.mapNotNull { q ->
-            val selected = answers[q.id] ?: return@mapNotNull null
+        val elapsedSec = (mode.durationSeconds - timeRemainingSec).coerceAtLeast(30)
+        val answeredCount = answers.size.coerceAtLeast(1)
+        val fallbackAvgTimeMs = ((elapsedSec * 1000L) / answeredCount).coerceIn(4_000L, 120_000L)
+        val sessionModeStr = if (mode == MockTestMode.DIAGNOSTIC_28) "diagnostic" else "mock_test"
+
+        // Score ALL questions in the exam: unanswered items count as incorrect (selected = -1)
+        val sessionAttempts = questions.map { q ->
+            val selected = answers[q.id] ?: -1
+            val isCorrect = selected >= 0 && selected == q.correctIndex
+            val qTimeMs = (perQuestionTimeMs[q.id] ?: if (selected >= 0) fallbackAvgTimeMs else 0L)
+                .coerceAtLeast(0L)
+            val errCat = if (isCorrect) {
+                null
+            } else if (selected < 0) {
+                ErrorCategory.TIME_PRESSURE
+            } else {
+                AdaptiveStudyPlanner.inferErrorCategory(q.part, qTimeMs, q.tags)
+            }
             ToeicAttemptRecord(
                 questionId = q.id,
                 part = q.part,
                 difficulty = q.difficulty,
                 skillTag = q.skillTag,
                 selectedAnswer = selected,
-                isCorrect = selected == q.correctIndex,
-                timeSpentMs = q.part.targetSecondsPerQuestion * 1000L,
-                errorCategory = if (selected == q.correctIndex) null else AdaptiveStudyPlanner.inferErrorCategory(q.part, q.part.targetSecondsPerQuestion * 1000L, q.tags),
+                isCorrect = isCorrect,
+                timeSpentMs = qTimeMs,
+                errorCategory = errCat,
                 attemptedAtMs = now
             )
         }
 
-        // Persist each answered item into attempt log & mistake notebook
-        for (q in questions) {
-            val sel = answers[q.id] ?: continue
-            recordToeicAttempt(
-                question = q,
-                selectedAnswer = sel,
-                timeSpentMs = q.part.targetSecondsPerQuestion * 1000L,
-                sessionId = sessionId,
-                sessionMode = if (mode == MockTestMode.DIAGNOSTIC_28) "diagnostic" else "mock_test"
-            )
-        }
-
         val score = ToeicScoreEstimator.estimate(sessionAttempts)
-        if (mode == MockTestMode.DIAGNOSTIC_28) {
-            val prevProfile = dao.getProfile(localUserId) ?: ToeicProfileEntity(userId = localUserId)
-            dao.upsertProfile(
-                prevProfile.copy(
-                    diagnosticCompleted = true,
-                    currentStage = score.stage.id,
-                    updatedAt = now
-                )
-            )
-        }
-
         val completed = (existing ?: MockSessionEntity(
             id = sessionId,
             userId = localUserId,
@@ -354,7 +391,109 @@ class LearningRepository @Inject constructor(
             estimatedTotal = score.totalScore,
             completedAt = now
         )
-        dao.upsertMockSession(completed)
+
+        userDb.withTransaction {
+            for (rec in sessionAttempts) {
+                if (rec.selectedAnswer < 0) continue
+                val q = questions.firstOrNull { it.id == rec.questionId } ?: continue
+                dao.insertToeicAttempt(
+                    ToeicAttemptEntity(
+                        id = UUID.randomUUID().toString(),
+                        userId = localUserId,
+                        questionId = q.id,
+                        part = q.part.code,
+                        difficulty = q.difficulty,
+                        skillTag = q.skillTag,
+                        selectedAnswer = rec.selectedAnswer,
+                        isCorrect = rec.isCorrect,
+                        timeSpentMs = rec.timeSpentMs,
+                        errorCategory = rec.errorCategory?.code,
+                        sessionId = sessionId,
+                        sessionMode = sessionModeStr,
+                        attemptedAt = now
+                    )
+                )
+                val existingMistake = dao.getMistake(localUserId, q.id)
+                if (!rec.isCorrect && rec.errorCategory != null) {
+                    dao.upsertMistake(
+                        MistakeEntryEntity(
+                            id = existingMistake?.id ?: "$localUserId-${q.id}",
+                            userId = localUserId,
+                            questionId = q.id,
+                            part = q.part.code,
+                            skillTag = q.skillTag,
+                            lastSelectedAnswer = rec.selectedAnswer,
+                            errorCategory = rec.errorCategory!!.code,
+                            wrongCount = (existingMistake?.wrongCount ?: 0) + 1,
+                            resolved = false,
+                            updatedAt = now
+                        )
+                    )
+                } else if (rec.isCorrect && existingMistake != null && !existingMistake.resolved) {
+                    dao.upsertMistake(existingMistake.copy(resolved = true, updatedAt = now))
+                }
+            }
+
+            val totalXpEarned: Int = sessionAttempts.sumOf { rec ->
+                val pts: Int = when {
+                    rec.isCorrect -> 5
+                    rec.selectedAnswer >= 0 -> 2
+                    else -> 0
+                }
+                pts
+            }.coerceAtLeast(10)
+            val realMinutes = (elapsedSec / 60).coerceAtLeast(1)
+            val recent = dao.getRecentActivity(localUserId).firstOrNull { it.activityDate == today }
+            val newXp = (recent?.xpEarned ?: 0) + totalXpEarned
+            dao.upsertDailyActivity(
+                DailyActivityEntity(
+                    userId = localUserId,
+                    activityDate = today,
+                    minutesLearned = (recent?.minutesLearned ?: 0) + realMinutes,
+                    wordsReviewed = recent?.wordsReviewed ?: 0,
+                    wordsLearned = recent?.wordsLearned ?: 0,
+                    xpEarned = newXp,
+                    goalCompleted = newXp >= 50
+                )
+            )
+            dao.insertXpTransaction(
+                XpTransactionEntity(
+                    id = UUID.randomUUID().toString(),
+                    userId = localUserId,
+                    amount = totalXpEarned,
+                    reason = "mock_${mode.code}_completed",
+                    idempotencyKey = "xp-mock-$sessionId",
+                    createdAt = now
+                )
+            )
+
+            if (mode == MockTestMode.DIAGNOSTIC_28) {
+                val prevProfile = dao.getProfile(localUserId) ?: ToeicProfileEntity(userId = localUserId)
+                dao.upsertProfile(
+                    prevProfile.copy(
+                        diagnosticCompleted = true,
+                        currentStage = score.stage.id,
+                        updatedAt = now
+                    )
+                )
+            }
+
+            dao.upsertMockSession(completed)
+            dao.enqueueSync(
+                SyncQueueEntity(
+                    eventType = "MOCK_SESSION_COMPLETED",
+                    payloadJson = JSONObject()
+                        .put("session_id", sessionId)
+                        .put("mode", mode.code)
+                        .put("listening", score.listeningScore)
+                        .put("reading", score.readingScore)
+                        .put("total", score.totalScore)
+                        .toString(),
+                    idempotencyKey = "sync-mock-$sessionId",
+                    createdAt = now
+                )
+            )
+        }
         return entityToSessionRecord(completed)
     }
 
@@ -372,13 +511,14 @@ class LearningRepository @Inject constructor(
         dao.observeCompletedMockSessions(localUserId).map { list -> list.map(::entityToSessionRecord) }
 
     fun observeAdaptiveDashboard(): Flow<AdaptiveDashboard> {
-        val now = System.currentTimeMillis()
         return combine(
             dao.observeToeicAttempts(localUserId),
             dao.observeProfile(localUserId),
-            dao.observeDueVocabulary(localUserId, now),
+            dao.observeAllVocabulary(localUserId),
             dao.observeMistakes(localUserId)
-        ) { attempts, profile, dueVocab, mistakes ->
+        ) { attempts, profile, allVocab, mistakes ->
+            val now = System.currentTimeMillis()
+            val dueVocabCount = allVocab.count { it.dueAt <= now }
             val domainAttempts = attempts.map {
                 ToeicAttemptRecord(
                     questionId = it.questionId,
@@ -398,7 +538,7 @@ class LearningRepository @Inject constructor(
             AdaptiveStudyPlanner.buildDashboard(
                 attempts = domainAttempts,
                 diagnosticCompleted = profile?.diagnosticCompleted ?: false,
-                dueVocabCount = dueVocab.size,
+                dueVocabCount = dueVocabCount,
                 unresolvedMistakesCount = unresolvedCount,
                 targetScore = profile?.targetScore ?: 900
             )
@@ -476,7 +616,11 @@ class LearningRepository @Inject constructor(
             dao.enqueueSync(
                 SyncQueueEntity(
                     eventType = "LESSON_COMPLETED",
-                    payloadJson = """{"lesson_id":"$lessonId","score":$score,"completed_at":$now}""",
+                    payloadJson = JSONObject()
+                        .put("lesson_id", lessonId)
+                        .put("score", score)
+                        .put("completed_at", now)
+                        .toString(),
                     idempotencyKey = "sync-lesson-$lessonId-$now",
                     createdAt = now
                 )
@@ -493,16 +637,26 @@ class LearningRepository @Inject constructor(
         }
 
     fun observeDailySummary(): Flow<DailySummary> {
-        val today = LocalDate.now().toString()
-        val now = System.currentTimeMillis()
+        val todayDate = LocalDate.now()
+        val today = todayDate.toString()
         return combine(
-            dao.observeDueVocabulary(localUserId, now),
+            dao.observeAllVocabulary(localUserId),
             dao.observeDailyActivity(localUserId, today)
-        ) { dueList, todayActivity ->
+        ) { allVocab, todayActivity ->
+            val now = System.currentTimeMillis()
+            val dueCount = allVocab.count { it.dueAt <= now }
+            val recentList = dao.getRecentActivity(localUserId)
+            val activeDates = recentList.filter { it.xpEarned > 0 }.map { it.activityDate }.toSet()
+            var streak = 0
+            var cursor = if (today in activeDates) todayDate else todayDate.minusDays(1)
+            while (cursor.toString() in activeDates) {
+                streak++
+                cursor = cursor.minusDays(1)
+            }
             DailySummary(
-                dueCount = dueList.size,
+                dueCount = dueCount,
                 newWordsTarget = 10,
-                streakDays = if ((todayActivity?.xpEarned ?: 0) > 0) 1 else 0,
+                streakDays = streak,
                 todayXp = todayActivity?.xpEarned ?: 0
             )
         }
@@ -583,7 +737,13 @@ class LearningRepository @Inject constructor(
             dao.enqueueSync(
                 SyncQueueEntity(
                     eventType = "REVIEW_LOG",
-                    payloadJson = """{"word_id":"$wordId","rating":${rating.value},"reviewed_at":$now}""",
+                    payloadJson = JSONObject()
+                        .put("word_id", wordId)
+                        .put("rating", rating.value)
+                        .put("stability", updated.stability)
+                        .put("difficulty", updated.difficulty)
+                        .put("reviewed_at", now)
+                        .toString(),
                     idempotencyKey = "sync-$logId",
                     createdAt = now
                 )

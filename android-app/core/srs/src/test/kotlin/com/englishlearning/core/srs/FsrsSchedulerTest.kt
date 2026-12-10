@@ -57,4 +57,34 @@ class FsrsSchedulerTest {
         assertTrue(previews[FsrsRating.AGAIN]!!.contains("phút"))
         assertTrue(previews[FsrsRating.GOOD]!!.isNotBlank())
     }
+
+    @Test
+    fun `forgetting a mature review card never increases stability`() {
+        val mature = FsrsCard(
+            wordId = "w_00005",
+            stability = 30.0,
+            difficulty = 4.5,
+            reps = 6,
+            state = CardState.REVIEW,
+            lastReviewEpochMs = now - 25L * 86_400_000L
+        )
+        val lapsed = scheduler.schedule(mature, FsrsRating.AGAIN, now)
+        assertEquals(CardState.RELEARNING, lapsed.state)
+        assertTrue(lapsed.stability < mature.stability)
+        assertEquals(1, lapsed.lapses)
+    }
+
+    @Test
+    fun `very mature card preview formats year intervals cleanly`() {
+        val veteran = FsrsCard(
+            wordId = "w_00006",
+            stability = 400.0,
+            difficulty = 2.5,
+            reps = 10,
+            state = CardState.REVIEW,
+            lastReviewEpochMs = now - 300L * 86_400_000L
+        )
+        val previews = scheduler.previewIntervals(veteran, now)
+        assertTrue(previews[FsrsRating.EASY]!!.contains("năm"))
+    }
 }

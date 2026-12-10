@@ -58,6 +58,8 @@ fun ReadingScreen(
     val partQuestions = remember(uiState.allQuestions, selectedPart) {
         uiState.allQuestions.filter { it.part == selectedPart }
     }
+    val visibleCountState = remember(selectedPart) { mutableIntStateOf(30) }
+    val visibleLimit = visibleCountState.intValue
 
     LazyColumn(
         contentPadding = PaddingValues(vertical = 12.dp),
@@ -135,7 +137,7 @@ fun ReadingScreen(
                 }
             }
 
-            items(partQuestions.take(30), key = { it.id }) { q ->
+            items(partQuestions.take(visibleLimit), key = { it.id }) { q ->
                 FluentCard(onClick = { viewModel.startSingleQuestionPractice(q) }) {
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -165,6 +167,17 @@ fun ReadingScreen(
                             )
                         }
                         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = FluentColors.TextSecondary)
+                    }
+                }
+            }
+            if (partQuestions.size > visibleLimit) {
+                item {
+                    OutlinedButton(
+                        onClick = { visibleCountState.intValue += 30 },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Xem thêm (${visibleLimit}/${partQuestions.size} câu)")
                     }
                 }
             }
@@ -202,6 +215,16 @@ fun ReadingScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = FluentColors.WarningAmber
                         )
+                        Button(
+                            onClick = { viewModel.practiceGrammarGuide(guide) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                        ) {
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(4.dp))
+                            Text("Luyện ngay câu dạng này")
+                        }
                     }
                 }
             }
