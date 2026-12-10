@@ -1,5 +1,8 @@
 package com.englishlearning.app.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +38,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -76,11 +86,56 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
     val activeMockSession by viewModel.activeMockSession.collectAsState()
     val completedMocks by viewModel.completedMockSessions.collectAsState()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsState()
+    val recentActivities by viewModel.recentActivities.collectAsState()
+    val weakSkills by viewModel.weakSkills.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val appContext = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     var resumeTick by remember { mutableIntStateOf(0) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            coroutineScope.launch(Dispatchers.IO) {
+                try {
+                    val json = viewModel.exportBackupJson()
+                    appContext.contentResolver.openOutputStream(uri)?.use { os ->
+                        os.write(json.toByteArray(Charsets.UTF_8))
+                    }
+                    withContext(Dispatchers.Main) {
+                        viewModel.showToast("Đã xuất tệp sao lưu tiến độ TOEIC 990 thành công!")
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        viewModel.showToast("Không thể ghi tệp sao lưu: ${e.localizedMessage}")
+                    }
+                }
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            coroutineScope.launch(Dispatchers.IO) {
+                try {
+                    val content = appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    if (!content.isNullOrBlank()) {
+                        viewModel.importBackupJson(content)
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        viewModel.showToast("Không thể đọc tệp sao lưu: ${e.localizedMessage}")
+                    }
+                }
+            }
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -265,6 +320,8 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                 0 -> DashboardScreen(
                     dashboard = dashboard,
                     dailySummary = summary,
+                    recentActivities = recentActivities,
+                    weakSkills = weakSkills,
                     pendingSyncCount = pendingSyncCount,
                     totalQuestionsCount = uiState.allQuestions.size,
                     currentVersionLabel = viewModel.currentAppVersionLabel,
@@ -273,13 +330,25 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     onLaunchMission = { viewModel.triggerMission(it) },
                     onStartDiagnostic = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) },
                     onStartQuick10 = { viewModel.startQuick10() },
-                    onOpenDueVocab = { viewModel.openTopicVocabulary(ToeicTopic.ALL) },
+                    onOpenDueVocab = {
+                        if (summary.dueCount > 0) viewModel.openDueFsrsVocabulary()
+                        else viewModel.openTopicVocabulary(ToeicTopic.ALL)
+                    },
                     onOpenMistakes = { viewModel.openMistakeNotebook() },
                     onOpenRoadmap = { viewModel.setShowRoadmapDialog(true) },
                     onOpenLicenses = { viewModel.setShowLicensesDialog(true) },
                     onTriggerSync = { viewModel.triggerSync() },
                     onOpenUpdateDialog = { viewModel.openUpdateDialog() },
-                    onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) }
+                    onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) },
+                    onUpdateTargetScore = { viewModel.updateTargetScore(it) },
+                    onStartSkillDrill = { viewModel.startSkillTagPractice(it) },
+                    onExportBackup = {
+                        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                        exportBackupLauncher.launch("toeic990-backup-$stamp.json")
+                    },
+                    onImportBackup = {
+                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    }
                 )
                 1 -> LearningTreeScreen(
                     dashboard = dashboard,

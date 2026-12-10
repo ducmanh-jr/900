@@ -10,8 +10,10 @@ import com.englishlearning.app.update.UpdateCheckResult
 import com.englishlearning.core.adaptive.MockExamBuilder
 import com.englishlearning.core.adaptive.ToeicScoreEstimator
 import com.englishlearning.core.adaptive.WordMatcher
+import com.englishlearning.core.database.DailyActivityEntity
 import com.englishlearning.core.database.LearningRepository
 import com.englishlearning.core.database.LicenseAttribution
+import com.englishlearning.core.database.SkillWeakness
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.DailySummary
 import com.englishlearning.core.model.ErrorCategory
@@ -212,6 +214,12 @@ class ToeicViewModel @Inject constructor(
 
     val ttsPlaybackState: StateFlow<TtsPlaybackState> = ttsManager.playbackState
 
+    val recentActivities: StateFlow<List<DailyActivityEntity>> = repository.observeRecentDailyActivities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val weakSkills: StateFlow<List<SkillWeakness>> = repository.observeWeakSkills()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val mistakes: StateFlow<List<MistakeRecord>> = repository.observeMistakes()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -371,6 +379,60 @@ class ToeicViewModel @Inject constructor(
 
     fun clearToast() {
         _uiState.update { it.copy(toastMessage = null) }
+    }
+
+    fun showToast(message: String) {
+        _uiState.update { it.copy(toastMessage = message) }
+    }
+
+    fun updateTargetScore(targetScore: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.updateTargetScore(targetScore)
+            _uiState.update { it.copy(toastMessage = "Đã đặt mục tiêu TOEIC mới: $targetScore/990") }
+        }
+    }
+
+    fun startSkillTagPractice(skillTag: String) {
+        val matching = _uiState.value.allQuestions.filter {
+            it.skillTag.equals(skillTag, ignoreCase = true)
+        }
+        if (matching.isEmpty()) {
+            showToast("Chưa có câu hỏi thuộc kỹ năng '$skillTag'.")
+            return
+        }
+        val grouped = matching.groupBy { it.groupId.ifBlank { it.id } }.values.shuffled()
+        val acc = mutableListOf<ToeicQuestion>()
+        for (g in grouped) {
+            if (acc.isNotEmpty() && acc.size + g.size > 10) continue
+            acc += g.sortedBy { it.id }
+            if (acc.size >= 8) break
+        }
+        val finalQs = if (acc.isEmpty()) grouped.first().sortedBy { it.id } else acc
+        launchPractice(
+            title = "Khắc phục · $skillTag",
+            questions = finalQs,
+            sessionMode = "practice",
+            isSpeedDrill = false
+        )
+    }
+
+    suspend fun exportBackupJson(): String = repository.exportBackupJson()
+
+    fun importBackupJson(rawJson: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val res = repository.importBackupJson(rawJson)
+                _uiState.update {
+                    it.copy(
+                        toastMessage = "Đã khôi phục ${res.vocabRestored} từ FSRS, ${res.attemptsRestored} lượt câu, ${res.mistakesRestored} sổ lỗi, ${res.mocksRestored} đề thi!"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(toastMessage = "Khôi phục thất bại: ${e.localizedMessage ?: "Tệp JSON không hợp lệ"}")
+                }
+            }
+        }
     }
 
     // ==========================

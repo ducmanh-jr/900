@@ -34,6 +34,20 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class SkillWeakness(
+    val skillTag: String,
+    val partCode: String,
+    val totalAttempts: Int,
+    val accuracyPercent: Int
+)
+
+data class BackupRestoreSummary(
+    val vocabRestored: Int,
+    val attemptsRestored: Int,
+    val mistakesRestored: Int,
+    val mocksRestored: Int
+)
+
 @Singleton
 class LearningRepository @Inject constructor(
     private val userDb: UserDatabase,
@@ -84,6 +98,329 @@ class LearningRepository @Inject constructor(
                 updatedAt = now
             )
         )
+    }
+
+    fun observeRecentDailyActivities(): Flow<List<DailyActivityEntity>> =
+        dao.observeRecentActivity(localUserId).map { list ->
+            list.sortedBy { it.activityDate }
+        }
+
+    fun observeWeakSkills(): Flow<List<SkillWeakness>> =
+        dao.observeToeicAttempts(localUserId).map { list ->
+            list.filter { it.skillTag.isNotBlank() }
+                .groupBy { it.skillTag }
+                .map { (tag, items) ->
+                    val total = items.size
+                    val correct = items.count { it.isCorrect }
+                    val acc = if (total == 0) 0 else (correct * 100) / total
+                    SkillWeakness(
+                        skillTag = tag,
+                        partCode = items.first().part,
+                        totalAttempts = total,
+                        accuracyPercent = acc
+                    )
+                }
+                .filter { it.totalAttempts >= 2 && it.accuracyPercent < 80 }
+                .sortedWith(compareBy<SkillWeakness> { it.accuracyPercent }.thenByDescending { it.totalAttempts })
+                .take(6)
+        }
+
+    suspend fun exportBackupJson(): String {
+        val profile = dao.getProfile(localUserId)
+        val vocab = dao.getAllVocabulary(localUserId)
+        val lessons = dao.getAllLessonProgress(localUserId)
+        val activities = dao.getRecentActivity(localUserId)
+        val attempts = dao.getToeicAttempts(localUserId)
+        val mistakes = dao.getAllMistakes(localUserId)
+        val mocks = dao.getAllMockSessions(localUserId)
+
+        val root = JSONObject().apply {
+            put("formatVersion", 1)
+            put("app", "TOEIC990")
+            put("exportedAtMs", System.currentTimeMillis())
+            put(
+                "profile",
+                JSONObject().apply {
+                    put("targetScore", profile?.targetScore ?: 900)
+                    put("diagnosticCompleted", profile?.diagnosticCompleted ?: false)
+                    put("currentStage", profile?.currentStage ?: "foundation")
+                    put("updatedAt", profile?.updatedAt ?: 0L)
+                }
+            )
+            put(
+                "vocabulary",
+                JSONArray().apply {
+                    vocab.forEach { v ->
+                        put(
+                            JSONObject().apply {
+                                put("id", v.id)
+                                put("contentWordId", v.contentWordId)
+                                put("stability", v.stability)
+                                put("difficulty", v.difficulty)
+                                put("elapsedDays", v.elapsedDays)
+                                put("scheduledDays", v.scheduledDays)
+                                put("reps", v.reps)
+                                put("lapses", v.lapses)
+                                put("state", v.state)
+                                put("lastReviewAt", v.lastReviewAt ?: JSONObject.NULL)
+                                put("dueAt", v.dueAt)
+                                put("schedulerVersion", v.schedulerVersion)
+                                put("updatedAt", v.updatedAt)
+                            }
+                        )
+                    }
+                }
+            )
+            put(
+                "lessons",
+                JSONArray().apply {
+                    lessons.forEach { l ->
+                        put(
+                            JSONObject().apply {
+                                put("id", l.id)
+                                put("lessonId", l.lessonId)
+                                put("status", l.status)
+                                put("score", l.score)
+                                put("completedAt", l.completedAt ?: JSONObject.NULL)
+                                put("updatedAt", l.updatedAt)
+                            }
+                        )
+                    }
+                }
+            )
+            put(
+                "dailyActivities",
+                JSONArray().apply {
+                    activities.forEach { d ->
+                        put(
+                            JSONObject().apply {
+                                put("activityDate", d.activityDate)
+                                put("minutesLearned", d.minutesLearned)
+                                put("wordsReviewed", d.wordsReviewed)
+                                put("wordsLearned", d.wordsLearned)
+                                put("xpEarned", d.xpEarned)
+                                put("goalCompleted", d.goalCompleted)
+                            }
+                        )
+                    }
+                }
+            )
+            put(
+                "attempts",
+                JSONArray().apply {
+                    attempts.take(1000).forEach { a ->
+                        put(
+                            JSONObject().apply {
+                                put("id", a.id)
+                                put("questionId", a.questionId)
+                                put("part", a.part)
+                                put("difficulty", a.difficulty)
+                                put("skillTag", a.skillTag)
+                                put("selectedAnswer", a.selectedAnswer)
+                                put("isCorrect", a.isCorrect)
+                                put("timeSpentMs", a.timeSpentMs)
+                                put("errorCategory", a.errorCategory ?: JSONObject.NULL)
+                                put("sessionId", a.sessionId)
+                                put("sessionMode", a.sessionMode)
+                                put("attemptedAt", a.attemptedAt)
+                            }
+                        )
+                    }
+                }
+            )
+            put(
+                "mistakes",
+                JSONArray().apply {
+                    mistakes.forEach { m ->
+                        put(
+                            JSONObject().apply {
+                                put("id", m.id)
+                                put("questionId", m.questionId)
+                                put("part", m.part)
+                                put("skillTag", m.skillTag)
+                                put("lastSelectedAnswer", m.lastSelectedAnswer)
+                                put("errorCategory", m.errorCategory)
+                                put("wrongCount", m.wrongCount)
+                                put("resolved", m.resolved)
+                                put("updatedAt", m.updatedAt)
+                            }
+                        )
+                    }
+                }
+            )
+            put(
+                "mockSessions",
+                JSONArray().apply {
+                    mocks.forEach { s ->
+                        put(
+                            JSONObject().apply {
+                                put("id", s.id)
+                                put("mode", s.mode)
+                                put("status", s.status)
+                                put("questionIdsJson", s.questionIdsJson)
+                                put("answersJson", s.answersJson)
+                                put("currentIndex", s.currentIndex)
+                                put("timeRemainingSec", s.timeRemainingSec)
+                                put("estimatedListening", s.estimatedListening)
+                                put("estimatedReading", s.estimatedReading)
+                                put("estimatedTotal", s.estimatedTotal)
+                                put("startedAt", s.startedAt)
+                                put("completedAt", s.completedAt ?: JSONObject.NULL)
+                            }
+                        )
+                    }
+                }
+            )
+        }
+        return root.toString(2)
+    }
+
+    suspend fun importBackupJson(rawJson: String): BackupRestoreSummary {
+        val root = JSONObject(rawJson)
+        require(root.has("vocabulary") || root.has("profile") || root.has("attempts")) {
+            "Tệp sao lưu không đúng định dạng TOEIC 990."
+        }
+        var vocabCount = 0
+        var attemptCount = 0
+        var mistakeCount = 0
+        var mockCount = 0
+
+        userDb.withTransaction {
+            root.optJSONObject("profile")?.let { p ->
+                dao.upsertProfile(
+                    ToeicProfileEntity(
+                        userId = localUserId,
+                        targetScore = p.optInt("targetScore", 900).coerceIn(450, 990),
+                        diagnosticCompleted = p.optBoolean("diagnosticCompleted", false),
+                        currentStage = p.optString("currentStage", "foundation"),
+                        updatedAt = p.optLong("updatedAt", System.currentTimeMillis())
+                    )
+                )
+            }
+            root.optJSONArray("vocabulary")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    dao.upsertVocabulary(
+                        UserVocabularyEntity(
+                            id = o.optString("id", UUID.randomUUID().toString()),
+                            userId = localUserId,
+                            contentWordId = o.getString("contentWordId"),
+                            stability = o.optDouble("stability", 0.4),
+                            difficulty = o.optDouble("difficulty", 5.0),
+                            elapsedDays = o.optInt("elapsedDays", 0),
+                            scheduledDays = o.optInt("scheduledDays", 0),
+                            reps = o.optInt("reps", 0),
+                            lapses = o.optInt("lapses", 0),
+                            state = o.optInt("state", 0),
+                            lastReviewAt = if (o.isNull("lastReviewAt")) null else o.optLong("lastReviewAt"),
+                            dueAt = o.optLong("dueAt", System.currentTimeMillis()),
+                            schedulerVersion = o.optString("schedulerVersion", FsrsScheduler.SCHEDULER_VERSION),
+                            updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
+                        )
+                    )
+                    vocabCount++
+                }
+            }
+            root.optJSONArray("lessons")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    dao.upsertLessonProgress(
+                        LessonProgressEntity(
+                            id = o.optString("id", "$localUserId-${o.getString("lessonId")}"),
+                            userId = localUserId,
+                            lessonId = o.getString("lessonId"),
+                            status = o.optString("status", "completed"),
+                            score = o.optInt("score", 100),
+                            completedAt = if (o.isNull("completedAt")) null else o.optLong("completedAt"),
+                            updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
+                        )
+                    )
+                }
+            }
+            root.optJSONArray("dailyActivities")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    dao.upsertDailyActivity(
+                        DailyActivityEntity(
+                            userId = localUserId,
+                            activityDate = o.getString("activityDate"),
+                            minutesLearned = o.optInt("minutesLearned", 1),
+                            wordsReviewed = o.optInt("wordsReviewed", 0),
+                            wordsLearned = o.optInt("wordsLearned", 0),
+                            xpEarned = o.optInt("xpEarned", 0),
+                            goalCompleted = o.optBoolean("goalCompleted", false)
+                        )
+                    )
+                }
+            }
+            root.optJSONArray("attempts")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    dao.insertToeicAttempt(
+                        ToeicAttemptEntity(
+                            id = o.optString("id", UUID.randomUUID().toString()),
+                            userId = localUserId,
+                            questionId = o.getString("questionId"),
+                            part = o.optString("part", "5"),
+                            difficulty = o.optString("difficulty", "600"),
+                            skillTag = o.optString("skillTag", ""),
+                            selectedAnswer = o.optInt("selectedAnswer", 0),
+                            isCorrect = o.optBoolean("isCorrect", false),
+                            timeSpentMs = o.optLong("timeSpentMs", 15_000L),
+                            errorCategory = if (o.isNull("errorCategory")) null else o.optString("errorCategory"),
+                            sessionId = o.optString("sessionId", "restored"),
+                            sessionMode = o.optString("sessionMode", "practice"),
+                            attemptedAt = o.optLong("attemptedAt", System.currentTimeMillis())
+                        )
+                    )
+                    attemptCount++
+                }
+            }
+            root.optJSONArray("mistakes")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    dao.upsertMistake(
+                        MistakeEntryEntity(
+                            id = o.optString("id", "$localUserId-${o.getString("questionId")}"),
+                            userId = localUserId,
+                            questionId = o.getString("questionId"),
+                            part = o.optString("part", "5"),
+                            skillTag = o.optString("skillTag", ""),
+                            lastSelectedAnswer = o.optInt("lastSelectedAnswer", 0),
+                            errorCategory = o.optString("errorCategory", "DISTRACTOR"),
+                            wrongCount = o.optInt("wrongCount", 1),
+                            resolved = o.optBoolean("resolved", false),
+                            updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
+                        )
+                    )
+                    mistakeCount++
+                }
+            }
+            root.optJSONArray("mockSessions")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    dao.upsertMockSession(
+                        MockSessionEntity(
+                            id = o.getString("id"),
+                            userId = localUserId,
+                            mode = o.optString("mode", "diagnostic_28"),
+                            status = o.optString("status", "completed"),
+                            questionIdsJson = o.optString("questionIdsJson", "[]"),
+                            answersJson = o.optString("answersJson", "{}"),
+                            currentIndex = o.optInt("currentIndex", 0),
+                            timeRemainingSec = o.optInt("timeRemainingSec", 0),
+                            estimatedListening = o.optInt("estimatedListening", 0),
+                            estimatedReading = o.optInt("estimatedReading", 0),
+                            estimatedTotal = o.optInt("estimatedTotal", 0),
+                            startedAt = o.optLong("startedAt", System.currentTimeMillis()),
+                            completedAt = if (o.isNull("completedAt")) null else o.optLong("completedAt")
+                        )
+                    )
+                    mockCount++
+                }
+            }
+        }
+        return BackupRestoreSummary(vocabCount, attemptCount, mistakeCount, mockCount)
     }
 
     fun observeDueWordIds(): Flow<Set<String>> =

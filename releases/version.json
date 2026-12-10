@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  9,
-    "versionName":  "1.2.0",
+    "versionCode":  10,
+    "versionName":  "1.3.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "a99a02807ba27e67f868b96b73d91fb59129719e0f411c0db148cd06d3da27c9",
-    "releaseNotes":  "Nang cap giao trinh 4 giai doan (14 bai x 6 cau), 18 chu de ngu phap, 48 cap Paraphrasing, 72 Collocations, 48 The chien thuat, Part 3-4 Graphic Table + du muc 400 cho 7 Part, xoa sach CJK, va Disk Cache anh offline.",
-    "publishedAt":  "2026-12-11T02:08:30.2468731+07:00"
+    "apkSha256":  "38494534c4e5968b33c5ba002006f130422af3bc87980cf876504aaf97b3950c",
+    "releaseNotes":  "Hoan thien Chang 3: Sao luu/Khoi phuc JSON toan bo tien do, doi muc tieu diem TOEIC, bieu do XP 14 ngay \u0026 luyen ky nang yeu, Zoom anh Part 1 va Highlight cho trong Part 6.",
+    "publishedAt":  "2026-12-11T02:21:50.0409895+07:00"
 }

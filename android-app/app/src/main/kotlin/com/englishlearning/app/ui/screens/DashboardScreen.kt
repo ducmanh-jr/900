@@ -2,9 +2,13 @@ package com.englishlearning.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -20,17 +25,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.AutoGraph
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -54,14 +64,19 @@ import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.update.AppUpdateInfo
+import com.englishlearning.core.database.DailyActivityEntity
+import com.englishlearning.core.database.SkillWeakness
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.DailySummary
 import com.englishlearning.core.model.StudyMission
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     dashboard: AdaptiveDashboard,
     dailySummary: DailySummary,
+    recentActivities: List<DailyActivityEntity>,
+    weakSkills: List<SkillWeakness>,
     pendingSyncCount: Int,
     totalQuestionsCount: Int,
     currentVersionLabel: String,
@@ -76,11 +91,16 @@ fun DashboardScreen(
     onOpenLicenses: () -> Unit,
     onTriggerSync: () -> Unit,
     onOpenUpdateDialog: () -> Unit,
-    onCheckForUpdate: () -> Unit
+    onCheckForUpdate: () -> Unit,
+    onUpdateTargetScore: (Int) -> Unit,
+    onStartSkillDrill: (String) -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit
 ) {
     val score = dashboard.estimatedScore
     var expandPartStats by remember { mutableStateOf(false) }
     var expandSystemMenu by remember { mutableStateOf(false) }
+    var showTargetPicker by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(vertical = 12.dp),
@@ -162,6 +182,29 @@ fun DashboardScreen(
                             textColor = FluentColors.OneDriveBlueDark,
                             bgColor = FluentColors.SurfaceCard
                         )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Mục tiêu hiện tại: ${score.targetScore}/990",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FluentColors.OneDriveBlueDark
+                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showTargetPicker = true }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.OneDriveBlueDark)
+                            Text("Đổi mục tiêu", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlueDark, fontWeight = FontWeight.SemiBold)
+                        }
                     }
 
                     LinearProgressIndicator(
@@ -411,6 +454,67 @@ fun DashboardScreen(
                                     }
                                 }
                             }
+                            if (recentActivities.isNotEmpty()) {
+                                HorizontalDivider(color = FluentColors.Divider)
+                                Text("Hoạt động gần đây (XP / ngày)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                val maxXp = (recentActivities.maxOfOrNull { it.xpEarned } ?: 50).coerceAtLeast(50)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(64.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    recentActivities.takeLast(14).forEach { act ->
+                                        val ratio = (act.xpEarned.toFloat() / maxXp).coerceIn(0.08f, 1f)
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Bottom
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height((46f * ratio).dp)
+                                                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                                    .background(
+                                                        if (act.goalCompleted) FluentColors.SuccessGreen
+                                                        else FluentColors.OneDriveBlue.copy(alpha = 0.65f)
+                                                    )
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                text = act.activityDate.takeLast(2),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = FluentColors.TextSecondary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (weakSkills.isNotEmpty()) {
+                                HorizontalDivider(color = FluentColors.Divider)
+                                Text("Chủ điểm hay sai cần xử lý ngay", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                weakSkills.forEach { sk ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(sk.skillTag, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                            Text(
+                                                "Part ${sk.partCode} · Đúng ${sk.accuracyPercent}% (${sk.totalAttempts} câu)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = FluentColors.WarningAmber
+                                            )
+                                        }
+                                        TextButton(onClick = { onStartSkillDrill(sk.skillTag) }) {
+                                            Text("Luyện")
+                                        }
+                                    }
+                                }
+                            }
                             Text(
                                 text = "* Điểm số trên app là điểm ước tính thực hành; đề thi chính thức ETS quy đổi theo phương pháp thống kê.",
                                 style = MaterialTheme.typography.labelSmall,
@@ -476,6 +580,29 @@ fun DashboardScreen(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onExportBackup,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("Xuất sao lưu", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = onImportBackup,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("Khôi phục", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -504,5 +631,35 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+
+    if (showTargetPicker) {
+        val presets = listOf(550, 650, 750, 800, 850, 900, 950, 990)
+        AlertDialog(
+            onDismissRequest = { showTargetPicker = false },
+            title = { Text("Chọn mục tiêu điểm TOEIC", fontWeight = FontWeight.Bold) },
+            text = {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presets.forEach { pt ->
+                        FilterChip(
+                            selected = score.targetScore == pt,
+                            onClick = {
+                                onUpdateTargetScore(pt)
+                                showTargetPicker = false
+                            },
+                            label = { Text("$pt") }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTargetPicker = false }) {
+                    Text("Đóng")
+                }
+            }
+        )
     }
 }

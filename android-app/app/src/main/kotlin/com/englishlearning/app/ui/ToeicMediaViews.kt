@@ -26,10 +26,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.englishlearning.app.ui.theme.FluentColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -153,12 +157,15 @@ fun Part1AssetImage(
         }
     }
 
+    var zoomOpen by remember(imageAsset) { mutableStateOf(false) }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 180.dp, max = 230.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(FluentColors.SubtleSurface),
+            .background(FluentColors.SubtleSurface)
+            .clickable(enabled = bitmap != null) { zoomOpen = true },
         contentAlignment = Alignment.Center
     ) {
         val bmp = bitmap
@@ -169,12 +176,66 @@ fun Part1AssetImage(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = Color.Black.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ZoomIn,
+                        contentDescription = "Phóng to",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text("Phóng to", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                }
+            }
         } else {
             Icon(
                 imageVector = Icons.Outlined.Image,
                 contentDescription = null,
                 tint = FluentColors.TextSecondary.copy(alpha = 0.4f)
             )
+        }
+    }
+
+    val bmpFull = bitmap
+    if (zoomOpen && bmpFull != null) {
+        Dialog(onDismissRequest = { zoomOpen = false }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = FluentColors.CanvasBackground,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Ảnh Part 1 (Chế độ soi chi tiết)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        IconButton(onClick = { zoomOpen = false }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Đóng")
+                        }
+                    }
+                    Image(
+                        bitmap = bmpFull,
+                        contentDescription = "Zoomed Part 1 photo",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 260.dp, max = 460.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                }
+            }
         }
     }
 }
@@ -228,6 +289,18 @@ fun TappablePassageText(
                 addStringAnnotation(
                     tag = "WORD",
                     annotation = m.value,
+                    start = m.range.first,
+                    end = m.range.last + 1
+                )
+            }
+            val blankRegex = Regex("_{3,}(?:\\s*\\[\\d+])?|\\[\\d+]")
+            blankRegex.findAll(activeText).forEach { m ->
+                addStyle(
+                    style = SpanStyle(
+                        background = FluentColors.OneDriveBlueIndicator,
+                        color = FluentColors.OneDriveBlueDark,
+                        fontWeight = FontWeight.Bold
+                    ),
                     start = m.range.first,
                     end = m.range.last + 1
                 )

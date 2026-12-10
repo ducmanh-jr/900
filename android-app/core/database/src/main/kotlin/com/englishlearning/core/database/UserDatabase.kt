@@ -179,8 +179,14 @@ interface UserLearningDao {
     @Query("SELECT * FROM lesson_progress WHERE userId = :userId")
     fun observeLessonProgress(userId: String): Flow<List<LessonProgressEntity>>
 
+    @Query("SELECT * FROM lesson_progress WHERE userId = :userId")
+    suspend fun getAllLessonProgress(userId: String): List<LessonProgressEntity>
+
     @Query("SELECT * FROM daily_activity WHERE userId = :userId AND activityDate = :date LIMIT 1")
     fun observeDailyActivity(userId: String, date: String): Flow<DailyActivityEntity?>
+
+    @Query("SELECT * FROM daily_activity WHERE userId = :userId ORDER BY activityDate DESC LIMIT 14")
+    fun observeRecentActivity(userId: String): Flow<List<DailyActivityEntity>>
 
     @Query("SELECT * FROM daily_activity WHERE userId = :userId ORDER BY activityDate DESC LIMIT 30")
     suspend fun getRecentActivity(userId: String): List<DailyActivityEntity>
@@ -228,8 +234,14 @@ interface UserLearningDao {
     @Query("SELECT * FROM mistake_entries WHERE userId = :userId ORDER BY resolved ASC, updatedAt DESC")
     fun observeMistakes(userId: String): Flow<List<MistakeEntryEntity>>
 
+    @Query("SELECT * FROM mistake_entries WHERE userId = :userId")
+    suspend fun getAllMistakes(userId: String): List<MistakeEntryEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMistake(entry: MistakeEntryEntity)
+
+    @Query("SELECT * FROM mock_sessions WHERE userId = :userId")
+    suspend fun getAllMockSessions(userId: String): List<MockSessionEntity>
 
     @Query("SELECT * FROM mock_sessions WHERE userId = :userId AND status = 'in_progress' ORDER BY startedAt DESC LIMIT 1")
     fun observeActiveMockSession(userId: String): Flow<MockSessionEntity?>
