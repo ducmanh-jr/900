@@ -52,6 +52,7 @@ import com.englishlearning.app.ui.screens.MockTestScreen
 import com.englishlearning.app.ui.screens.PracticeHubScreen
 import com.englishlearning.app.ui.screens.PracticeRunnerScreen
 import com.englishlearning.app.ui.screens.RoadmapDialog
+import com.englishlearning.app.ui.screens.SectionCheckRunnerScreen
 import com.englishlearning.app.ui.screens.TacticalCardsDialog
 import com.englishlearning.app.ui.screens.TapWordLookupDialog
 import com.englishlearning.app.ui.screens.VocabularyScreen
@@ -98,6 +99,12 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         return
     }
 
+    val activeSectionCheck = uiState.activeSectionCheck
+    if (activeSectionCheck != null) {
+        SectionCheckRunnerScreen(state = activeSectionCheck, viewModel = viewModel)
+        return
+    }
+
     val activeMicro = uiState.activeMicroLesson
     if (activeMicro != null) {
         MicroLessonRunnerScreen(
@@ -106,6 +113,8 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             onSelectOption = { viewModel.answerMicroMultipleChoice(it) },
             onSubmitBlank = { viewModel.submitMicroFillBlank(it) },
             onNext = { viewModel.nextMicroExercise() },
+            onCheckPronunciation = { viewModel.startMicroLessonFollowUpCheck(VocabCheckMode.PRONUNCIATION) },
+            onCheckWriting = { viewModel.startMicroLessonFollowUpCheck(VocabCheckMode.WRITING) },
             onClose = { viewModel.closeMicroLesson() }
         )
         return

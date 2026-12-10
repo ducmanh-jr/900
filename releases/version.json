@@ -1,7 +1,7 @@
 ﻿{
-    "versionCode":  4,
-    "versionName":  "1.0.3",
+    "versionCode":  5,
+    "versionName":  "1.0.4",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "releaseNotes":  "Thiet ke So do cay Tu vung khoa hoc (8 Chu de TOEIC + A1-C1 + Tu loai) va bo sung nut chuyen Tu truoc / Tu sau ngay tren the Flashcard.",
-    "publishedAt":  "2026-12-11T01:07:29.5999748+07:00"
+    "releaseNotes":  "Bo sung he thong Kiem tra lai phan vua hoc (Nghia, Viet chinh ta, Phat am STT) cho Tu vung, Paraphrasing, Collocations, Bai luyen Part 1-7 va Micro-Lessons.",
+    "publishedAt":  "2026-12-11T01:11:31.3232827+07:00"
 }

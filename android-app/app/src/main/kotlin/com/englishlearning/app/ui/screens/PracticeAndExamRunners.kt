@@ -71,10 +71,13 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.MockResultSummary
 import com.englishlearning.app.ui.Part1AssetImage
 import com.englishlearning.app.ui.PracticeSessionState
+import com.englishlearning.app.ui.SectionCheckState
+import com.englishlearning.app.ui.SectionCheckType
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.TappablePassageText
 import com.englishlearning.app.ui.TappedWordLookupState
 import com.englishlearning.app.ui.ToeicViewModel
+import com.englishlearning.app.ui.VocabCheckMode
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.core.database.LicenseAttribution
@@ -149,6 +152,42 @@ fun PracticeRunnerScreen(
                             "Kết quả: ${state.correctCount}/${state.questions.size} câu đúng ($pct%). Dữ liệu đã được cập nhật vào Adaptive Engine & Sổ lỗi.",
                             style = MaterialTheme.typography.bodyMedium
                         )
+
+                        HorizontalDivider(color = FluentColors.Divider)
+                        Text("Kiểm tra lại phần vừa học:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+
+                        if (state.wrongQuestionIds.isNotEmpty()) {
+                            Button(
+                                onClick = { viewModel.retryWrongFromPractice() },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.WarningAmber)
+                            ) {
+                                Text("Ôn lại ${state.wrongQuestionIds.size} câu vừa sai")
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { viewModel.startPracticeFollowUpCheck(VocabCheckMode.PRONUNCIATION) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("Phát âm", style = MaterialTheme.typography.labelMedium)
+                            }
+                            OutlinedButton(
+                                onClick = { viewModel.startPracticeFollowUpCheck(VocabCheckMode.WRITING) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Kiểm tra Viết", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
                         Button(
                             onClick = { viewModel.closePractice() },
                             modifier = Modifier.fillMaxWidth(),
@@ -974,6 +1013,8 @@ fun MicroLessonRunnerScreen(
     onSelectOption: (Int) -> Unit,
     onSubmitBlank: (String) -> Unit,
     onNext: () -> Unit,
+    onCheckPronunciation: () -> Unit,
+    onCheckWriting: () -> Unit,
     onClose: () -> Unit
 ) {
     var blankInput by remember(state.currentIndex) { mutableStateOf("") }
@@ -1003,6 +1044,23 @@ fun MicroLessonRunnerScreen(
                     Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Hoàn thành bài học!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = FluentColors.SuccessGreen)
                         Text("Bạn trả lời đúng ${state.correctCount}/${state.exercises.size} câu (+15 XP).")
+                        HorizontalDivider(color = FluentColors.Divider)
+                        Text("Kiểm tra lại bài vừa học:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onCheckPronunciation,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Kiểm tra Phát âm", style = MaterialTheme.typography.labelMedium) }
+                            OutlinedButton(
+                                onClick = onCheckWriting,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Kiểm tra Viết", style = MaterialTheme.typography.labelMedium) }
+                        }
                         Button(
                             onClick = onClose,
                             modifier = Modifier.fillMaxWidth(),
@@ -1083,6 +1141,269 @@ fun MicroLessonRunnerScreen(
                                     Text(if (state.currentIndex + 1 >= state.exercises.size) "Hoàn thành" else "Câu tiếp theo")
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SectionCheckRunnerScreen(
+    state: SectionCheckState,
+    viewModel: ToeicViewModel
+) {
+    val item = state.items.getOrNull(state.currentIndex)
+
+    val sttLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                .orEmpty()
+            if (spoken.isNotBlank()) {
+                viewModel.evaluateSectionCheckPronunciation(spoken)
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = FluentColors.CanvasBackground,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FluentColors.CanvasBackground),
+                title = { Text(state.title, style = MaterialTheme.typography.titleMedium, maxLines = 1) },
+                navigationIcon = {
+                    IconButton(onClick = { viewModel.closeSectionCheck() }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Đóng")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        if (state.finished || item == null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                FluentCard {
+                    Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            "Hoàn thành Kiểm tra!",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = FluentColors.SuccessGreen
+                        )
+                        val pct = if (state.items.isEmpty()) 0 else (state.passedCount * 100) / state.items.size
+                        Text(
+                            "Bạn đạt ${state.passedCount}/${state.items.size} mục kiểm tra ($pct% · +5 XP).",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Button(
+                            onClick = { viewModel.closeSectionCheck() },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                        ) { Text("Xong") }
+                    }
+                }
+            }
+            return@Scaffold
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LinearProgressIndicator(
+                progress = { (state.currentIndex + 1).toFloat() / state.items.size.coerceAtLeast(1) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape),
+                color = FluentColors.OneDriveBlue,
+                trackColor = FluentColors.OneDriveBlueIndicator
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TagPill("Mục ${state.currentIndex + 1}/${state.items.size}")
+                TagPill(item.badge)
+            }
+
+            FluentCard {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.promptTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            if (item.ipaHint.isNotBlank()) {
+                                Text(item.ipaHint, style = MaterialTheme.typography.bodySmall, color = FluentColors.OneDriveBlueDark)
+                            }
+                            if (item.subtitleHint.isNotBlank()) {
+                                Text(item.subtitleHint, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                            }
+                        }
+                        if (item.audioText.isNotBlank()) {
+                            Surface(shape = CircleShape, color = FluentColors.OneDriveBlueTint) {
+                                IconButton(onClick = { viewModel.speak(item.audioText) }) {
+                                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue)
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = FluentColors.Divider)
+
+                    when (item.type) {
+                        SectionCheckType.MEANING_MCQ -> {
+                            val answered = state.selectedOption != null
+                            item.options.forEachIndexed { idx, opt ->
+                                val isSel = state.selectedOption == idx
+                                val isCorrect = idx == item.correctOptionIndex
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = !answered) { viewModel.selectSectionCheckMcq(idx) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = when {
+                                        !answered -> FluentColors.SurfaceCard
+                                        isCorrect -> FluentColors.SuccessTint
+                                        isSel -> FluentColors.WarningTint
+                                        else -> FluentColors.SurfaceCard
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        when {
+                                            !answered -> FluentColors.SubtleBorder
+                                            isCorrect -> FluentColors.SuccessGreen
+                                            isSel -> FluentColors.WarningAmber
+                                            else -> FluentColors.SubtleBorder
+                                        }
+                                    )
+                                ) {
+                                    Text(opt, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            if (answered) {
+                                val ok = state.selectedOption == item.correctOptionIndex
+                                Text(
+                                    text = if (ok) "Chính xác!" else "Chưa đúng · Đáp án: ${item.expectedText}",
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (ok) FluentColors.SuccessGreen else FluentColors.WarningAmber
+                                )
+                                Button(
+                                    onClick = { viewModel.nextSectionCheckItem() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                                ) { Text(if (state.currentIndex + 1 >= state.items.size) "Hoàn thành" else "Tiếp theo") }
+                            }
+                        }
+
+                        SectionCheckType.WRITING_SPELLING -> {
+                            OutlinedTextField(
+                                value = state.writingInput,
+                                onValueChange = { viewModel.updateSectionCheckWriting(it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = state.writingPassed == null,
+                                label = { Text("Gõ câu trả lời tiếng Anh") },
+                                singleLine = true
+                            )
+                            if (state.writingPassed == null) {
+                                Button(
+                                    onClick = { viewModel.submitSectionCheckWriting() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                                ) { Text("Kiểm tra viết") }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (state.writingPassed) FluentColors.SuccessTint else FluentColors.WarningTint
+                                ) {
+                                    Text(
+                                        text = if (state.writingPassed) "Chính xác tuyệt đối! (${item.expectedText})"
+                                        else "Chưa khớp. Đáp án đúng là: ${item.expectedText}",
+                                        modifier = Modifier.padding(12.dp),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (state.writingPassed) FluentColors.SuccessGreen else FluentColors.WarningAmber
+                                    )
+                                }
+                                Button(
+                                    onClick = { viewModel.nextSectionCheckItem() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                                ) { Text(if (state.currentIndex + 1 >= state.items.size) "Hoàn thành" else "Tiếp theo") }
+                            }
+                        }
+
+                        SectionCheckType.PRONUNCIATION -> {
+                            var manualSpeech by remember(state.currentIndex) { mutableStateOf("") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.US.toLanguageTag())
+                                            putExtra(RecognizerIntent.EXTRA_PROMPT, item.expectedText)
+                                        }
+                                        try {
+                                            sttLauncher.launch(intent)
+                                        } catch (_: Exception) {
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                                ) {
+                                    Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.size(6.dp))
+                                    Text("Nói để chấm (Micro)")
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.evaluateSectionCheckPronunciation(manualSpeech) },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) { Text("Chấm") }
+                            }
+                            OutlinedTextField(
+                                value = manualSpeech,
+                                onValueChange = { manualSpeech = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Hoặc nhập kết quả nhận diện giọng nói") },
+                                singleLine = true
+                            )
+                            state.pronunciationResult?.let { match ->
+                                Text(
+                                    text = "Độ chuẩn phát âm: ${match.accuracyPercent}% (${if (match.passed) "Đạt" else "Thử đọc lại"})",
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (match.passed) FluentColors.SuccessGreen else FluentColors.WarningAmber
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    match.origWords.forEachIndexed { idx, w ->
+                                        val ok = match.origMatched.getOrElse(idx) { false }
+                                        TagPill(
+                                            text = w,
+                                            textColor = if (ok) FluentColors.SuccessGreen else FluentColors.WarningAmber,
+                                            bgColor = if (ok) FluentColors.SuccessTint else FluentColors.WarningTint
+                                        )
+                                    }
+                                }
+                            }
+                            Button(
+                                onClick = { viewModel.nextSectionCheckItem() },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                            ) { Text(if (state.currentIndex + 1 >= state.items.size) "Hoàn thành" else "Tiếp theo") }
                         }
                     }
                 }

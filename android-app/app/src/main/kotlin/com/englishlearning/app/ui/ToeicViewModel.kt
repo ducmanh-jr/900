@@ -54,11 +54,43 @@ data class PracticeSessionState(
     val currentIndex: Int = 0,
     val selectedOption: Int? = null,
     val correctCount: Int = 0,
+    val wrongQuestionIds: List<String> = emptyList(),
     val questionStartedAtMs: Long = System.currentTimeMillis(),
     val lastElapsedSec: Int = 0,
     val isSpeedDrill: Boolean = false,
     val shadowingResult: WordMatcher.MatchResult? = null,
     val shadowingSpokenText: String = "",
+    val finished: Boolean = false
+)
+
+enum class SectionCheckType { MEANING_MCQ, WRITING_SPELLING, PRONUNCIATION }
+
+enum class VocabCheckMode { MIXED, MEANING, WRITING, PRONUNCIATION }
+
+data class SectionCheckItem(
+    val id: String,
+    val type: SectionCheckType,
+    val badge: String,
+    val promptTitle: String,
+    val subtitleHint: String,
+    val ipaHint: String = "",
+    val audioText: String = "",
+    val options: List<String> = emptyList(),
+    val correctOptionIndex: Int = 0,
+    val expectedText: String = "",
+    val acceptedAnswers: List<String> = emptyList()
+)
+
+data class SectionCheckState(
+    val title: String,
+    val items: List<SectionCheckItem>,
+    val currentIndex: Int = 0,
+    val selectedOption: Int? = null,
+    val writingInput: String = "",
+    val writingPassed: Boolean? = null,
+    val pronunciationResult: WordMatcher.MatchResult? = null,
+    val spokenInput: String = "",
+    val passedCount: Int = 0,
     val finished: Boolean = false
 )
 
@@ -114,6 +146,7 @@ data class ToeicUiState(
     val attributions: List<LicenseAttribution> = emptyList(),
     val ttsSpeed: Float = 1.0f,
     val activePractice: PracticeSessionState? = null,
+    val activeSectionCheck: SectionCheckState? = null,
     val activeMicroLesson: ActiveMicroLessonState? = null,
     val activeGrammarLesson: GrammarGuide? = null,
     val activeTacticalCategory: String? = null,
@@ -608,10 +641,23 @@ class ToeicViewModel @Inject constructor(
                 activePractice = active.copy(
                     selectedOption = optionIndex,
                     correctCount = active.correctCount + if (isCorrect) 1 else 0,
+                    wrongQuestionIds = if (isCorrect) active.wrongQuestionIds else active.wrongQuestionIds + q.id,
                     lastElapsedSec = (elapsedMs / 1000L).toInt()
                 )
             )
         }
+    }
+
+    fun retryWrongFromPractice() {
+        val active = _uiState.value.activePractice ?: return
+        val wrongQs = active.questions.filter { it.id in active.wrongQuestionIds }
+        if (wrongQs.isEmpty()) return
+        launchPractice(
+            title = "Ôn lại ${wrongQs.size} câu vừa sai",
+            questions = wrongQs,
+            sessionMode = "mistake_review",
+            isSpeedDrill = false
+        )
     }
 
     fun evaluateShadowing(expected: String, spoken: String) {
@@ -1037,5 +1083,353 @@ class ToeicViewModel @Inject constructor(
             repository.syncPendingEvents()
             _uiState.update { it.copy(toastMessage = "Đã đồng bộ hàng đợi Outbox!") }
         }
+    }
+
+    // ==========================
+    // SECTION CHECK (MEANING, WRITING, PRONUNCIATION)
+    // ==========================
+    fun startVocabSectionCheck(mode: VocabCheckMode) {
+        val state = _uiState.value
+        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, state.vocabSearchQuery)
+        if (filtered.isEmpty()) {
+            _uiState.update { it.copy(toastMessage = "Không có từ nào để kiểm tra.") }
+            return
+        }
+        val activeIdx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
+        val windowStart = (activeIdx - 5).coerceAtLeast(0)
+        val window = filtered.subList(windowStart, minOf(filtered.size, windowStart + 6)).ifEmpty { filtered.take(6) }
+        val distractorPool = (filtered + state.words.take(40)).distinctBy { it.id }
+
+        val items = mutableListOf<SectionCheckItem>()
+        window.forEachIndexed { idx, w ->
+            val includeMeaning = mode == VocabCheckMode.MEANING || (mode == VocabCheckMode.MIXED && idx % 3 == 0)
+            val includeWriting = mode == VocabCheckMode.WRITING || (mode == VocabCheckMode.MIXED && idx % 3 == 1)
+            val includePron = mode == VocabCheckMode.PRONUNCIATION || (mode == VocabCheckMode.MIXED && idx % 3 == 2)
+
+            if (includeMeaning) {
+                val distractors = distractorPool
+                    .filter { it.id != w.id && it.viMeaning.isNotBlank() && it.viMeaning != w.viMeaning }
+                    .shuffled()
+                    .take(3)
+                    .map { it.viMeaning }
+                val rawOpts = (listOf(w.viMeaning) + distractors).shuffled()
+                val correctIdx = rawOpts.indexOf(w.viMeaning).coerceAtLeast(0)
+                items += SectionCheckItem(
+                    id = "chk-mcq-${w.id}",
+                    type = SectionCheckType.MEANING_MCQ,
+                    badge = "Kiểm tra Nghĩa",
+                    promptTitle = "Nghĩa của '${w.lemma}' là gì?",
+                    subtitleHint = "${w.pos} · ${w.cefrLevel}",
+                    ipaHint = w.ipaUs.ifBlank { w.ipaUk },
+                    audioText = w.lemma,
+                    options = rawOpts,
+                    correctOptionIndex = correctIdx,
+                    expectedText = w.viMeaning
+                )
+            }
+            if (includeWriting) {
+                val clozeHint = if (w.exampleEn.contains(w.lemma, ignoreCase = true)) {
+                    w.exampleEn.replace(Regex("\\b${Regex.escape(w.lemma)}\\w*", RegexOption.IGNORE_CASE), "_____")
+                } else {
+                    "Gõ từ tiếng Anh tương ứng với nghĩa bên trên (gợi ý: bắt đầu bằng '${w.lemma.take(1)}...', ${w.lemma.length} chữ cái)."
+                }
+                items += SectionCheckItem(
+                    id = "chk-write-${w.id}",
+                    type = SectionCheckType.WRITING_SPELLING,
+                    badge = "Kiểm tra Viết chính tả",
+                    promptTitle = w.viMeaning,
+                    subtitleHint = clozeHint,
+                    ipaHint = "${w.ipaUs.ifBlank { w.ipaUk }} (${w.pos})",
+                    audioText = w.lemma,
+                    expectedText = w.lemma,
+                    acceptedAnswers = listOf(w.lemma)
+                )
+            }
+            if (includePron) {
+                items += SectionCheckItem(
+                    id = "chk-pron-${w.id}",
+                    type = SectionCheckType.PRONUNCIATION,
+                    badge = "Kiểm tra Phát âm",
+                    promptTitle = w.lemma,
+                    subtitleHint = w.viMeaning,
+                    ipaHint = w.ipaUs.ifBlank { w.ipaUk },
+                    audioText = w.lemma,
+                    expectedText = w.lemma
+                )
+            }
+        }
+
+        launchSectionCheck(
+            title = when (mode) {
+                VocabCheckMode.MIXED -> "Kiểm tra tổng hợp phần vừa học"
+                VocabCheckMode.MEANING -> "Kiểm tra Nghĩa từ vựng"
+                VocabCheckMode.WRITING -> "Kiểm tra Viết chính tả"
+                VocabCheckMode.PRONUNCIATION -> "Kiểm tra Phát âm"
+            },
+            items = items
+        )
+    }
+
+    fun startParaphraseCheck() {
+        val list = _uiState.value.paraphrases.shuffled().take(6)
+        if (list.isEmpty()) return
+        val all = _uiState.value.paraphrases
+        val items = list.mapIndexed { idx, pair ->
+            val primarySynonym = pair.termB.split("/").first().trim()
+            if (idx % 2 == 0) {
+                val distractors = all.filter { it.id != pair.id }.shuffled().take(3).map { it.termB }
+                val opts = (listOf(pair.termB) + distractors).shuffled()
+                SectionCheckItem(
+                    id = "chk-para-mcq-${pair.id}",
+                    type = SectionCheckType.MEANING_MCQ,
+                    badge = "Kiểm tra Paraphrasing",
+                    promptTitle = "Cụm nào diễn đạt tương đương với '${pair.termA}' (${pair.viMeaning})?",
+                    subtitleHint = pair.exampleA,
+                    audioText = pair.exampleA,
+                    options = opts,
+                    correctOptionIndex = opts.indexOf(pair.termB).coerceAtLeast(0),
+                    expectedText = pair.termB
+                )
+            } else {
+                val accepted = pair.termB.split("/").map { it.trim() }.filter { it.isNotBlank() }
+                SectionCheckItem(
+                    id = "chk-para-write-${pair.id}",
+                    type = SectionCheckType.WRITING_SPELLING,
+                    badge = "Kiểm tra Viết Paraphrase",
+                    promptTitle = "Viết lại từ/cụm đồng nghĩa với '${pair.termA}' (${pair.viMeaning}):",
+                    subtitleHint = "Gợi ý trong bài: ${pair.exampleB}",
+                    audioText = pair.exampleB,
+                    expectedText = primarySynonym,
+                    acceptedAnswers = accepted
+                )
+            }
+        }
+        launchSectionCheck("Kiểm tra Paraphrasing vừa học", items)
+    }
+
+    fun startCollocationCheck() {
+        val list = _uiState.value.collocations.shuffled().take(6)
+        if (list.isEmpty()) return
+        val items = list.mapIndexed { idx, col ->
+            if (idx % 2 == 0) {
+                val words = col.phrase.split(" ")
+                val keyWord = words.lastOrNull() ?: col.phrase
+                val maskedPhrase = if (words.size > 1) words.dropLast(1).joinToString(" ") + " _____" else "_____"
+                SectionCheckItem(
+                    id = "chk-col-write-${col.id}",
+                    type = SectionCheckType.WRITING_SPELLING,
+                    badge = "Kiểm tra Viết Collocation",
+                    promptTitle = "Hoàn thành cụm: \"$maskedPhrase\" (${col.viMeaning})",
+                    subtitleHint = "Ví dụ: ${col.exampleEn.replace(keyWord, "_____", ignoreCase = true)}",
+                    audioText = col.phrase,
+                    expectedText = keyWord,
+                    acceptedAnswers = listOf(keyWord, col.phrase)
+                )
+            } else {
+                SectionCheckItem(
+                    id = "chk-col-pron-${col.id}",
+                    type = SectionCheckType.PRONUNCIATION,
+                    badge = "Kiểm tra Phát âm Collocation",
+                    promptTitle = col.phrase,
+                    subtitleHint = "${col.viMeaning} · VD: ${col.exampleEn}",
+                    audioText = col.phrase,
+                    expectedText = col.phrase
+                )
+            }
+        }
+        launchSectionCheck("Kiểm tra Collocations vừa học", items)
+    }
+
+    fun startPracticeFollowUpCheck(mode: VocabCheckMode) {
+        val questions = _uiState.value.activePractice?.questions.orEmpty()
+        if (questions.isEmpty()) return
+        val items = questions.take(6).mapNotNull { q ->
+            val correctAns = q.options.getOrNull(q.correctIndex).orEmpty()
+            val spokenTarget = if (q.audioText.isNotBlank()) {
+                parseDialogueLines(q.audioText).firstOrNull()
+                    ?.replace(Regex("^[MW][12]?:\\s*", RegexOption.IGNORE_CASE), "")
+                    ?: correctAns
+            } else if (q.prompt.contains("_____") && correctAns.isNotBlank()) {
+                q.prompt.replace("_____", correctAns)
+            } else {
+                correctAns
+            }
+            if (mode == VocabCheckMode.PRONUNCIATION) {
+                if (spokenTarget.isBlank()) return@mapNotNull null
+                SectionCheckItem(
+                    id = "chk-p-pron-${q.id}",
+                    type = SectionCheckType.PRONUNCIATION,
+                    badge = "Kiểm tra Phát âm (${q.part.titleEn})",
+                    promptTitle = spokenTarget,
+                    subtitleHint = q.skillTag,
+                    audioText = spokenTarget,
+                    expectedText = spokenTarget
+                )
+            } else {
+                if (correctAns.isBlank()) return@mapNotNull null
+                val promptTxt = if (q.prompt.contains("_____")) {
+                    q.prompt
+                } else {
+                    "Nghe / xem gợi ý và gõ lại đáp án đúng cho câu hỏi: ${q.prompt}"
+                }
+                SectionCheckItem(
+                    id = "chk-p-write-${q.id}",
+                    type = SectionCheckType.WRITING_SPELLING,
+                    badge = "Kiểm tra Viết (${q.part.titleEn})",
+                    promptTitle = promptTxt,
+                    subtitleHint = "Chủ điểm: ${q.skillTag} (bắt đầu bằng '${correctAns.take(2)}...')",
+                    audioText = spokenTarget,
+                    expectedText = correctAns,
+                    acceptedAnswers = listOf(correctAns)
+                )
+            }
+        }
+        _uiState.update { it.copy(activePractice = null) }
+        launchSectionCheck(
+            title = if (mode == VocabCheckMode.PRONUNCIATION) "Kiểm tra Phát âm phần vừa học" else "Kiểm tra Viết phần vừa học",
+            items = items
+        )
+    }
+
+    fun startMicroLessonFollowUpCheck(mode: VocabCheckMode) {
+        val active = _uiState.value.activeMicroLesson ?: return
+        val items = active.exercises.mapNotNull { ex ->
+            val target = ex.acceptedAnswers.firstOrNull()
+                ?: ex.options.getOrNull(ex.correctIndex)
+                ?: return@mapNotNull null
+            val sentence = ex.audioText ?: target
+            if (mode == VocabCheckMode.PRONUNCIATION) {
+                SectionCheckItem(
+                    id = "chk-m-pron-${ex.id}",
+                    type = SectionCheckType.PRONUNCIATION,
+                    badge = "Kiểm tra Phát âm Bài học",
+                    promptTitle = sentence,
+                    subtitleHint = active.lesson.title,
+                    audioText = sentence,
+                    expectedText = sentence
+                )
+            } else {
+                SectionCheckItem(
+                    id = "chk-m-write-${ex.id}",
+                    type = SectionCheckType.WRITING_SPELLING,
+                    badge = "Kiểm tra Viết Bài học",
+                    promptTitle = ex.question,
+                    subtitleHint = "Nghe và gõ đáp án tiếng Anh chính xác.",
+                    audioText = sentence,
+                    expectedText = target,
+                    acceptedAnswers = (ex.acceptedAnswers + target).distinct()
+                )
+            }
+        }
+        _uiState.update { it.copy(activeMicroLesson = null) }
+        launchSectionCheck(
+            title = if (mode == VocabCheckMode.PRONUNCIATION) "Kiểm tra Phát âm Bài vừa học" else "Kiểm tra Viết Bài vừa học",
+            items = items
+        )
+    }
+
+    private fun launchSectionCheck(title: String, items: List<SectionCheckItem>) {
+        if (items.isEmpty()) {
+            _uiState.update { it.copy(toastMessage = "Chưa đủ dữ liệu để tạo bài kiểm tra cho phần này.") }
+            return
+        }
+        ttsManager.stop()
+        _uiState.update {
+            it.copy(
+                activeSectionCheck = SectionCheckState(
+                    title = title,
+                    items = items
+                )
+            )
+        }
+    }
+
+    fun selectSectionCheckMcq(optionIndex: Int) {
+        val check = _uiState.value.activeSectionCheck ?: return
+        if (check.selectedOption != null) return
+        val item = check.items.getOrNull(check.currentIndex) ?: return
+        val ok = optionIndex == item.correctOptionIndex
+        _uiState.update {
+            it.copy(
+                activeSectionCheck = check.copy(
+                    selectedOption = optionIndex,
+                    passedCount = check.passedCount + if (ok) 1 else 0
+                )
+            )
+        }
+    }
+
+    fun updateSectionCheckWriting(text: String) {
+        val check = _uiState.value.activeSectionCheck ?: return
+        _uiState.update { it.copy(activeSectionCheck = check.copy(writingInput = text)) }
+    }
+
+    fun submitSectionCheckWriting() {
+        val check = _uiState.value.activeSectionCheck ?: return
+        if (check.writingPassed != null) return
+        val item = check.items.getOrNull(check.currentIndex) ?: return
+        val trimmed = check.writingInput.trim()
+        if (trimmed.isEmpty()) return
+        val ok = item.acceptedAnswers.any { it.equals(trimmed, ignoreCase = true) } ||
+            item.expectedText.equals(trimmed, ignoreCase = true)
+        _uiState.update {
+            it.copy(
+                activeSectionCheck = check.copy(
+                    writingPassed = ok,
+                    passedCount = check.passedCount + if (ok) 1 else 0
+                )
+            )
+        }
+    }
+
+    fun evaluateSectionCheckPronunciation(spoken: String) {
+        val check = _uiState.value.activeSectionCheck ?: return
+        val item = check.items.getOrNull(check.currentIndex) ?: return
+        val result = WordMatcher.match(item.expectedText, spoken)
+        val alreadyPassed = check.pronunciationResult?.passed == true
+        _uiState.update {
+            it.copy(
+                activeSectionCheck = check.copy(
+                    spokenInput = spoken,
+                    pronunciationResult = result,
+                    passedCount = check.passedCount + if (!alreadyPassed && result.passed) 1 else 0
+                )
+            )
+        }
+        if (result.passed) {
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.recordListeningPractice("check-${item.id}")
+            }
+        }
+    }
+
+    fun nextSectionCheckItem() {
+        val check = _uiState.value.activeSectionCheck ?: return
+        ttsManager.stop()
+        val nextIdx = check.currentIndex + 1
+        if (nextIdx >= check.items.size) {
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.recordListeningPractice("section-check-${System.currentTimeMillis()}")
+            }
+            _uiState.update { it.copy(activeSectionCheck = check.copy(finished = true)) }
+        } else {
+            _uiState.update {
+                it.copy(
+                    activeSectionCheck = check.copy(
+                        currentIndex = nextIdx,
+                        selectedOption = null,
+                        writingInput = "",
+                        writingPassed = null,
+                        pronunciationResult = null,
+                        spokenInput = ""
+                    )
+                )
+            }
+        }
+    }
+
+    fun closeSectionCheck() {
+        ttsManager.stop()
+        _uiState.update { it.copy(activeSectionCheck = null) }
     }
 }

@@ -61,6 +61,7 @@ import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
+import com.englishlearning.app.ui.VocabCheckMode
 import com.englishlearning.app.ui.WordIllustration
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.FsrsRating
@@ -238,6 +239,50 @@ fun VocabularyScreen(
                             }
                         }
                     }
+
+                    // Section Check Card: Meaning + Writing + Pronunciation
+                    item {
+                        FluentCard(containerColor = FluentColors.SuccessTint, borderColor = FluentColors.SuccessGreen.copy(alpha = 0.35f)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Kiểm tra lại phần vừa học", fontWeight = FontWeight.Bold, color = FluentColors.SuccessGreen)
+                                Text(
+                                    "Kiểm tra nhanh nhóm từ quanh vị trí hiện tại để đảm bảo nhớ nghĩa, viết đúng chính tả và phát âm chuẩn.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Button(
+                                    onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.MIXED) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.SuccessGreen)
+                                ) {
+                                    Text("Kiểm tra tổng hợp (Nghĩa · Viết · Phát âm)")
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.MEANING) },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(vertical = 6.dp)
+                                    ) { Text("Nghĩa", style = MaterialTheme.typography.labelSmall) }
+                                    OutlinedButton(
+                                        onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.WRITING) },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(vertical = 6.dp)
+                                    ) { Text("Viết", style = MaterialTheme.typography.labelSmall) }
+                                    OutlinedButton(
+                                        onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.PRONUNCIATION) },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(vertical = 6.dp)
+                                    ) { Text("Phát âm", style = MaterialTheme.typography.labelSmall) }
+                                }
+                            }
+                        }
+                    }
                 } else {
                     item {
                         FluentCard {
@@ -278,13 +323,21 @@ fun VocabularyScreen(
             2 -> {
                 item {
                     FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Paraphrasing Studio (Chìa khóa đạt 800–900+)", fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
                             Text(
                                 "Câu hỏi TOEIC Part 3, 4 và 7 hiếm khi lặp lại nguyên văn từ khóa. Hãy thuộc lòng các cặp diễn đạt tương đương này.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = FluentColors.TextPrimary
                             )
+                            Button(
+                                onClick = { viewModel.startParaphraseCheck() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                            ) {
+                                Text("Kiểm tra Paraphrasing (Trắc nghiệm & Viết)")
+                            }
                         }
                     }
                 }
@@ -313,12 +366,20 @@ fun VocabularyScreen(
             else -> {
                 item {
                     FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("48 Cụm từ cố định (TOEIC Collocations)", fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
                             Text(
                                 "Các cụm Động từ + Danh từ & Danh từ ghép xuất hiện liên tục trong Part 3, 5 và 7.",
                                 style = MaterialTheme.typography.bodySmall
                             )
+                            Button(
+                                onClick = { viewModel.startCollocationCheck() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                            ) {
+                                Text("Kiểm tra Collocations (Viết & Phát âm)")
+                            }
                         }
                     }
                 }
