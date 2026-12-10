@@ -1,172 +1,674 @@
 package com.englishlearning.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AssignmentTurnedIn
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
-import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
+import com.englishlearning.app.ui.TreeConnectorRow
+import com.englishlearning.app.ui.VocabCheckMode
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.MockTestMode
 import com.englishlearning.core.model.MockTestSessionRecord
-import com.englishlearning.core.model.ToeicQuestion
+import com.englishlearning.core.model.ToeicTopic
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun MockTestScreen(
-    activeSession: Pair<MockTestSessionRecord, List<ToeicQuestion>>?,
+    uiState: ToeicUiState,
+    activeSession: MockTestSessionRecord?,
     completedSessions: List<MockTestSessionRecord>,
     viewModel: ToeicViewModel
 ) {
+    // 0: Kiểm tra kiến thức vừa học, 1: Phòng thi thử TOEIC
+    var selectedSection by rememberSaveable { mutableIntStateOf(0) }
+    var showSkillModes by remember { mutableStateOf(false) }
+    var showVocabPairsBranch by remember { mutableStateOf(false) }
+    var expandedExamModeCode by remember {
+        mutableStateOf<String?>(
+            if (completedSessions.isEmpty()) MockTestMode.DIAGNOSTIC_28.code else null
+        )
+    }
+    var showHistory by remember { mutableStateOf(false) }
+
+    val activeBranchWords = remember(
+        uiState.words,
+        uiState.selectedTopic,
+        uiState.selectedCefrFilter,
+        uiState.selectedPosFilter,
+        uiState.vocabSearchQuery
+    ) {
+        viewModel.filterWords(
+            words = uiState.words,
+            topic = uiState.selectedTopic,
+            cefr = uiState.selectedCefrFilter,
+            pos = uiState.selectedPosFilter,
+            query = uiState.vocabSearchQuery
+        )
+    }
+
+    val activeBranchLabel = remember(
+        uiState.selectedTopic,
+        uiState.selectedCefrFilter,
+        uiState.selectedPosFilter
+    ) {
+        buildString {
+            append(
+                if (uiState.selectedTopic == ToeicTopic.ALL) "Toàn bộ từ vựng"
+                else "Chủ đề ${uiState.selectedTopic.labelVi}"
+            )
+            uiState.selectedCefrFilter?.let { append(" · $it") }
+            uiState.selectedPosFilter?.let { append(" · ${it.uppercase()}") }
+        }
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (activeSession != null) {
-            val (session, qs) = activeSession
             item {
-                FluentCard(
-                    containerColor = FluentColors.WarningTint,
-                    borderColor = FluentColors.WarningAmber.copy(alpha = 0.35f)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Bài thi đang làm dở: ${session.mode.titleVi}", fontWeight = FontWeight.Bold, color = FluentColors.WarningAmber)
-                        Text(
-                            "Đã trả lời ${session.answers.size}/${qs.size} câu · Còn lại ${session.timeRemainingSec / 60} phút",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { viewModel.resumeActiveMock() },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
-                            ) {
-                                Text("Tiếp tục thi")
-                            }
-                            OutlinedButton(
-                                onClick = { viewModel.discardActiveMock() },
-                                border = BorderStroke(1.dp, FluentColors.WarningAmber)
-                            ) {
-                                Text("Hủy bài", color = FluentColors.WarningAmber)
-                            }
-                        }
-                    }
-                }
+                ActiveExamResumeBanner(
+                    session = activeSession,
+                    onResume = { viewModel.resumeActiveMock() },
+                    onDiscard = { viewModel.discardActiveMock() }
+                )
             }
         }
 
         item {
-            Text("Chọn chế độ thi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        }
-
-        val modes = listOf(
-            Triple(
-                MockTestMode.FULL_MOCK_200,
-                "Chuẩn cấu trúc 7 Part (P1:6, P2:25, P3:39, P4:30, P5:30, P6:16, P7:54) · 120 phút.",
-                "Đề xuất tuần 1–2 lần ở giai đoạn Mastery"
-            ),
-            Triple(
-                MockTestMode.DIAGNOSTIC_28,
-                "Đánh giá đầu vào 7 Part (4 câu/Part từ mức 400–800) để calibrate lộ trình cá nhân.",
-                "Khuyên dùng khi mới bắt đầu"
-            ),
-            Triple(
-                MockTestMode.MINI_READING_50,
-                "Mô phỏng Reading Part 5–6–7 rút gọn (50 câu · 38 phút) rèn áp lực thời gian.",
-                "Luyện tốc độ Reading"
-            )
-        )
-
-        items(modes) { (mode, desc, tag) ->
-            FluentCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            FluentIconBadge(
-                                icon = if (mode == MockTestMode.DIAGNOSTIC_28) Icons.Outlined.Assessment else Icons.Outlined.Quiz
-                            )
-                            Column {
-                                Text(mode.titleVi, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
-                                TagPill(tag)
-                            }
-                        }
-                    }
-                    Text(desc, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
-                    Button(
-                        onClick = { viewModel.startMockTest(mode) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
-                    ) {
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("Bắt đầu ${mode.titleVi}")
-                    }
-                }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                FilterChip(
+                    selected = selectedSection == 0,
+                    onClick = { selectedSection = 0 },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Outlined.AssignmentTurnedIn,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Kiểm tra kiến thức") }
+                )
+                FilterChip(
+                    selected = selectedSection == 1,
+                    onClick = { selectedSection = 1 },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Outlined.Quiz,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Thi thử TOEIC (${MockTestMode.entries.size})") }
+                )
             }
         }
 
-        if (completedSessions.isNotEmpty()) {
+        if (selectedSection == 0) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.History, contentDescription = null, tint = FluentColors.OneDriveBlue)
-                    Text("Lịch sử & So sánh kết quả", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            items(completedSessions, key = { it.id }) { rec ->
-                FluentCard {
+                FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(rec.mode.titleVi, fontWeight = FontWeight.SemiBold)
+                        Column(modifier = Modifier.weight(1f)) {
+                            TagPill(
+                                text = "Kiểm tra Từ vựng đang học",
+                                textColor = FluentColors.OneDriveBlueDark,
+                                bgColor = FluentColors.OneDriveBlueIndicator
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                "Listening ${rec.estimatedListening} · Reading ${rec.estimatedReading} · Đã làm ${rec.answers.size}/${rec.questionIds.size}",
+                                text = activeBranchLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = FluentColors.TextPrimary
+                            )
+                            Text(
+                                text = "${activeBranchWords.size} từ trong nhánh hiện tại · Tách biệt hoàn toàn khỏi màn hình Học",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = FluentColors.TextSecondary
                             )
                         }
-                        TagPill(
-                            text = "${rec.estimatedTotal}/990",
-                            textColor = if (rec.estimatedTotal >= 900) FluentColors.SuccessGreen else FluentColors.OneDriveBlueDark,
-                            bgColor = if (rec.estimatedTotal >= 900) FluentColors.SuccessTint else FluentColors.OneDriveBlueTint
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.MIXED) },
+                        enabled = activeBranchWords.isNotEmpty(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Outlined.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
                         )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("Kiểm tra Tổng hợp (Nghĩa · Viết · Phát âm)")
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showSkillModes = !showSkillModes }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Chọn riêng từng kỹ năng (Nghĩa, Viết, Phát âm)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = FluentColors.OneDriveBlueDark
+                        )
+                        Icon(
+                            imageVector = if (showSkillModes) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = FluentColors.OneDriveBlueDark
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showSkillModes) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 8.dp)
+                        ) {
+                            SkillCheckRow(
+                                icon = Icons.AutoMirrored.Outlined.MenuBook,
+                                title = "Trắc nghiệm Nghĩa EN ↔ VI",
+                                subtitle = "Đo khả năng nhận diện nghĩa theo ngữ cảnh TOEIC",
+                                enabled = activeBranchWords.isNotEmpty(),
+                                onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.MEANING) }
+                            )
+                            SkillCheckRow(
+                                icon = Icons.Outlined.Spellcheck,
+                                title = "Kiểm tra Viết chính tả (Spelling)",
+                                subtitle = "Nghe/đọc gợi ý và tự gõ lại đúng chính tả từ vựng",
+                                enabled = activeBranchWords.isNotEmpty(),
+                                onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.WRITING) }
+                            )
+                            SkillCheckRow(
+                                icon = Icons.Outlined.Mic,
+                                title = "Kiểm tra Phát âm (STT)",
+                                subtitle = "Đọc to từ vựng để kiểm tra độ chuẩn âm tiết",
+                                enabled = activeBranchWords.isNotEmpty(),
+                                onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.PRONUNCIATION) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                FluentCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showVocabPairsBranch = !showVocabPairsBranch },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Kiểm tra Paraphrasing & Collocations",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = FluentColors.TextPrimary
+                            )
+                            Text(
+                                text = "Chạm để mở kiểm tra cụm đồng nghĩa và kết hợp từ",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FluentColors.TextSecondary
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showVocabPairsBranch) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = FluentColors.TextSecondary
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showVocabPairsBranch) {
+                        Column(modifier = Modifier.padding(top = 10.dp)) {
+                            TreeConnectorRow(
+                                lineColor = FluentColors.OneDriveBlue,
+                                isLast = false,
+                                isGroupHeader = false
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = FluentColors.SubtleSurface,
+                                    border = BorderStroke(1.dp, FluentColors.SubtleBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Paraphrasing (${uiState.paraphrases.size} cặp)",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = "Chọn cụm từ đồng nghĩa hay bẫy Part 3/4/7",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = FluentColors.TextSecondary
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { viewModel.startParaphraseCheck() },
+                                            enabled = uiState.paraphrases.isNotEmpty(),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text("Kiểm tra")
+                                        }
+                                    }
+                                }
+                            }
+
+                            TreeConnectorRow(
+                                lineColor = FluentColors.SuccessGreen,
+                                isLast = true,
+                                isGroupHeader = false
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = FluentColors.SubtleSurface,
+                                    border = BorderStroke(1.dp, FluentColors.SubtleBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Collocations (${uiState.collocations.size} cụm)",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = "Kiểm tra kết hợp từ tự nhiên trong Part 5 & 6",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = FluentColors.TextSecondary
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { viewModel.startCollocationCheck() },
+                                            enabled = uiState.collocations.isNotEmpty(),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text("Kiểm tra")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            item {
+                FluentCard {
+                    Text(
+                        text = "Phòng Thi thử TOEIC",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = FluentColors.TextPrimary
+                    )
+                    Text(
+                        text = "Chọn 1 bài thi để mở thông tin chi tiết và bắt đầu tính giờ.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FluentColors.TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    val modes = MockTestMode.entries
+                    modes.forEachIndexed { index, mode ->
+                        val isExpanded = expandedExamModeCode == mode.code
+                        TreeConnectorRow(
+                            lineColor = if (mode == MockTestMode.FULL_MOCK_200) {
+                                FluentColors.OneDriveBlue
+                            } else {
+                                FluentColors.OneDriveBlueDark
+                            },
+                            isLast = index == modes.lastIndex,
+                            isGroupHeader = false
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isExpanded) FluentColors.OneDriveBlueTint else FluentColors.SubtleSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isExpanded) FluentColors.OneDriveBlue else FluentColors.SubtleBorder
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        expandedExamModeCode = if (isExpanded) null else mode.code
+                                    }
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = mode.titleVi,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = FluentColors.TextPrimary
+                                            )
+                                            Text(
+                                                text = "${mode.questionCount} câu · ${mode.durationSeconds / 60} phút",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = FluentColors.TextSecondary
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                            contentDescription = null,
+                                            tint = FluentColors.TextSecondary
+                                        )
+                                    }
+
+                                    AnimatedVisibility(visible = isExpanded) {
+                                        Column(modifier = Modifier.padding(top = 10.dp)) {
+                                            HorizontalDivider(color = FluentColors.Divider)
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Text(
+                                                text = examModeDescription(mode),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = FluentColors.TextSecondary
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            Button(
+                                                onClick = { viewModel.startMockTest(mode) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.PlayArrow,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.size(6.dp))
+                                                Text("Bắt đầu thi")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                FluentCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showHistory = !showHistory },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.History,
+                                contentDescription = null,
+                                tint = FluentColors.OneDriveBlueDark
+                            )
+                            Column {
+                                Text(
+                                    text = "Lịch sử thi & Điểm ước tính (${completedSessions.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Chạm để xem kết quả các lần làm bài trước",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = FluentColors.TextSecondary
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = if (showHistory) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = FluentColors.TextSecondary
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showHistory) {
+                        Column(
+                            modifier = Modifier.padding(top = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (completedSessions.isEmpty()) {
+                                Text(
+                                    text = "Chưa có bài thi nào hoàn thành. Hãy thử bài Diagnostic 28 câu để xác định trình độ đầu vào.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = FluentColors.TextSecondary
+                                )
+                            } else {
+                                completedSessions.forEach { session ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = FluentColors.SubtleSurface,
+                                        border = BorderStroke(1.dp, FluentColors.SubtleBorder),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = session.mode.titleVi,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    text = "Nghe ${session.estimatedListening} · Đọc ${session.estimatedReading} · ${formatExamDate(session.completedAtMs ?: session.startedAtMs)}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = FluentColors.TextSecondary
+                                                )
+                                            }
+                                            TagPill(
+                                                text = "${session.estimatedTotal}/990",
+                                                textColor = FluentColors.OneDriveBlueDark,
+                                                bgColor = FluentColors.OneDriveBlueIndicator
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = "Lưu ý: Điểm là ước tính luyện tập nội bộ, không phải quy đổi chính thức của ETS.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.TextSecondary
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ActiveExamResumeBanner(
+    session: MockTestSessionRecord,
+    onResume: () -> Unit,
+    onDiscard: () -> Unit
+) {
+    FluentCard(containerColor = FluentColors.WarningTint) {
+        Text(
+            text = "Bạn có bài thi đang làm dở",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = FluentColors.WarningAmber
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "${session.mode.titleVi} · Đã trả lời ${session.answers.size}/${session.questionIds.size} câu",
+            style = MaterialTheme.typography.bodySmall,
+            color = FluentColors.TextPrimary
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onResume,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.WarningAmber)
+            ) {
+                Text("Tiếp tục làm")
+            }
+            TextButton(onClick = onDiscard) {
+                Text("Hủy bài", color = FluentColors.TextSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkillCheckRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = FluentColors.CanvasBackground,
+        border = BorderStroke(1.dp, FluentColors.SubtleBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = FluentColors.OneDriveBlueDark,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = FluentColors.TextPrimary
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FluentColors.TextSecondary
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onClick,
+                enabled = enabled,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Icon(
+                    Icons.Outlined.EditNote,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.size(4.dp))
+                Text("Làm")
+            }
+        }
+    }
+}
+
+private fun examModeDescription(mode: MockTestMode): String = when (mode) {
+    MockTestMode.DIAGNOSTIC_28 ->
+        "Bài đánh giá nhanh 28 câu trải đều cả 7 Part TOEIC để xác định điểm yếu theo Part và lập lộ trình cá nhân hóa."
+    MockTestMode.MINI_READING_50 ->
+        "Luyện tốc độ và độ bền cho Part 5–6–7 với đồng hồ đếm ngược 38 phút chuẩn áp lực phòng thi."
+    MockTestMode.FULL_MOCK_200 ->
+        "Đề mô phỏng đầy đủ 200 câu (100 Listening + 100 Reading) trong 120 phút để kiểm tra sức bền hướng tới mốc 900+."
+}
+
+private fun formatExamDate(epochMs: Long): String {
+    val fmt = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+    return fmt.format(Date(epochMs))
 }

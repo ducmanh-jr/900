@@ -61,7 +61,6 @@ import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
-import com.englishlearning.app.ui.VocabCheckMode
 import com.englishlearning.app.ui.WordIllustration
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.FsrsRating
@@ -90,7 +89,8 @@ fun VocabularyScreen(
     uiState: ToeicUiState,
     viewModel: ToeicViewModel
 ) {
-    val subTab = uiState.vocabSubTab // 0: Sơ đồ cây Từ vựng, 1: Thẻ học Flashcard, 2: Paraphrasing, 3: Collocations
+    // 100% pure learning space — all quizzes/checks live cleanly in the dedicated 'Thi & Kiểm tra' tab
+    val subTab = uiState.vocabSubTab // 0: Cây Từ vựng, 1: Thẻ học Flashcard, 2: Paraphrasing, 3: Collocations
     val filteredWords = remember(
         uiState.words,
         uiState.selectedTopic,
@@ -215,7 +215,6 @@ fun VocabularyScreen(
                         )
                     }
 
-                    // Neighboring words in the same branch for quick jump
                     item {
                         val windowWords = remember(filteredWords, activeIdx) {
                             if (filteredWords.isEmpty()) emptyList()
@@ -235,50 +234,6 @@ fun VocabularyScreen(
                                         onClick = { viewModel.selectWord(w.id) },
                                         label = { Text(w.lemma) }
                                     )
-                                }
-                            }
-                        }
-                    }
-
-                    // Section Check Card: Meaning + Writing + Pronunciation
-                    item {
-                        FluentCard(containerColor = FluentColors.SuccessTint, borderColor = FluentColors.SuccessGreen.copy(alpha = 0.35f)) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Kiểm tra lại phần vừa học", fontWeight = FontWeight.Bold, color = FluentColors.SuccessGreen)
-                                Text(
-                                    "Kiểm tra nhanh nhóm từ quanh vị trí hiện tại để đảm bảo nhớ nghĩa, viết đúng chính tả và phát âm chuẩn.",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Button(
-                                    onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.MIXED) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.SuccessGreen)
-                                ) {
-                                    Text("Kiểm tra tổng hợp (Nghĩa · Viết · Phát âm)")
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.MEANING) },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(vertical = 6.dp)
-                                    ) { Text("Nghĩa", style = MaterialTheme.typography.labelSmall) }
-                                    OutlinedButton(
-                                        onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.WRITING) },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(vertical = 6.dp)
-                                    ) { Text("Viết", style = MaterialTheme.typography.labelSmall) }
-                                    OutlinedButton(
-                                        onClick = { viewModel.startVocabSectionCheck(VocabCheckMode.PRONUNCIATION) },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(vertical = 6.dp)
-                                    ) { Text("Phát âm", style = MaterialTheme.typography.labelSmall) }
                                 }
                             }
                         }
@@ -323,21 +278,13 @@ fun VocabularyScreen(
             2 -> {
                 item {
                     FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Paraphrasing Studio (Chìa khóa đạt 800–900+)", fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
                             Text(
-                                "Câu hỏi TOEIC Part 3, 4 và 7 hiếm khi lặp lại nguyên văn từ khóa. Hãy thuộc lòng các cặp diễn đạt tương đương này.",
+                                "Câu hỏi TOEIC Part 3, 4 và 7 hiếm khi lặp lại nguyên văn từ khóa. Hãy học các cặp diễn đạt tương đương này trước khi vào tab Kiểm tra.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = FluentColors.TextPrimary
                             )
-                            Button(
-                                onClick = { viewModel.startParaphraseCheck() },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
-                            ) {
-                                Text("Kiểm tra Paraphrasing (Trắc nghiệm & Viết)")
-                            }
                         }
                     }
                 }
@@ -366,20 +313,12 @@ fun VocabularyScreen(
             else -> {
                 item {
                     FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("48 Cụm từ cố định (TOEIC Collocations)", fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
                             Text(
                                 "Các cụm Động từ + Danh từ & Danh từ ghép xuất hiện liên tục trong Part 3, 5 và 7.",
                                 style = MaterialTheme.typography.bodySmall
                             )
-                            Button(
-                                onClick = { viewModel.startCollocationCheck() },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
-                            ) {
-                                Text("Kiểm tra Collocations (Viết & Phát âm)")
-                            }
                         }
                     }
                 }
@@ -426,6 +365,7 @@ private fun VocabularyTreeSection(
     viewModel: ToeicViewModel
 ) {
     var treeQuery by remember { mutableStateOf("") }
+    // Only Branch 1 expanded initially; leaves stay compact until tapped
     val expanded = remember {
         mutableStateMapOf(
             "v_topics" to true,
@@ -434,6 +374,7 @@ private fun VocabularyTreeSection(
             "v_phrases" to false
         )
     }
+    val expandedLeaves = remember { mutableStateMapOf<String, Boolean>() }
 
     val branches = remember(uiState.words, uiState.paraphrases.size, uiState.collocations.size) {
         val topicLeaves = ToeicTopic.entries.filter { it != ToeicTopic.ALL }.map { topic ->
@@ -508,21 +449,21 @@ private fun VocabularyTreeSection(
             VocabTreeBranch(
                 id = "v_topics",
                 title = "Nhánh 1 · 8 Chủ đề Công sở TOEIC",
-                subtitle = "Phân nhánh theo ngữ cảnh đi làm + chia cấp độ A1–B2 bên trong",
+                subtitle = "Chạm một chủ đề để chọn cấp độ học",
                 accentColor = Color(0xFF0078D4),
                 leaves = topicLeaves
             ),
             VocabTreeBranch(
                 id = "v_cefr",
                 title = "Nhánh 2 · Lộ trình Cấp độ CEFR (A1 → C1)",
-                subtitle = "Học tăng dần từ nền tảng A1 tới mức 900+ (C1)",
+                subtitle = "Học tăng dần từ nền tảng A1 tới 900+ (C1)",
                 accentColor = Color(0xFF0F766E),
                 leaves = cefrLeaves
             ),
             VocabTreeBranch(
                 id = "v_pos",
                 title = "Nhánh 3 · Phân loại theo Từ loại (Word Form)",
-                subtitle = "Danh từ, Động từ, Tính từ, Trạng từ phục vụ Part 5",
+                subtitle = "Danh từ, Động từ, Tính từ, Trạng từ cho Part 5",
                 accentColor = Color(0xFF6D28D9),
                 leaves = posLeaves
             ),
@@ -547,17 +488,7 @@ private fun VocabularyTreeSection(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Sơ đồ cây Từ vựng Khoa học (${uiState.words.size} từ)", fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
-                Text(
-                    "Chọn nhánh theo Chủ đề, Cấp độ hoặc Từ loại để vào thẳng bộ thẻ Flashcard có nút chuyển Từ trước / Từ sau.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
             value = treeQuery,
             onValueChange = { treeQuery = it },
@@ -581,9 +512,9 @@ private fun VocabularyTreeSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { expanded[branch.id] = !(expanded[branch.id] ?: false) },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = FluentColors.SurfaceCard,
-                    border = BorderStroke(1.dp, branch.accentColor.copy(alpha = 0.45f))
+                    border = BorderStroke(1.dp, branch.accentColor.copy(alpha = 0.4f))
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -592,13 +523,13 @@ private fun VocabularyTreeSection(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(12.dp)
+                                .size(10.dp)
                                 .clip(CircleShape)
                                 .background(branch.accentColor)
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(branch.title, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
-                            Text(branch.subtitle, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                            Text(branch.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, color = FluentColors.TextPrimary)
+                            Text(branch.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                         }
                         Icon(
                             if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
@@ -616,6 +547,8 @@ private fun VocabularyTreeSection(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         branch.leaves.forEachIndexed { idx, leaf ->
+                            val hasSub = leaf.subActions.isNotEmpty()
+                            val leafOpen = q.isNotBlank() || (expandedLeaves[leaf.id] == true)
                             TreeConnectorRow(
                                 lineColor = branch.accentColor.copy(alpha = 0.35f),
                                 isLast = idx == branch.leaves.lastIndex,
@@ -625,7 +558,10 @@ private fun VocabularyTreeSection(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(bottom = 6.dp)
-                                        .clickable(onClick = leaf.onOpen),
+                                        .clickable {
+                                            if (hasSub) expandedLeaves[leaf.id] = !leafOpen
+                                            else leaf.onOpen()
+                                        },
                                     shape = RoundedCornerShape(12.dp),
                                     color = FluentColors.SurfaceCard,
                                     border = BorderStroke(1.dp, FluentColors.SubtleBorder)
@@ -640,18 +576,27 @@ private fun VocabularyTreeSection(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(8.dp)
+                                                    .size(7.dp)
                                                     .clip(CircleShape)
                                                     .background(branch.accentColor.copy(alpha = 0.7f))
                                             )
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(leaf.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(leaf.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                                 Text(leaf.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                                             }
                                             TagPill(leaf.countLabel)
-                                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = FluentColors.TextSecondary, modifier = Modifier.size(18.dp))
+                                            Icon(
+                                                if (hasSub) {
+                                                    if (leafOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore
+                                                } else {
+                                                    Icons.AutoMirrored.Outlined.KeyboardArrowRight
+                                                },
+                                                contentDescription = null,
+                                                tint = FluentColors.TextSecondary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
                                         }
-                                        if (leaf.subActions.isNotEmpty()) {
+                                        AnimatedVisibility(visible = hasSub && leafOpen) {
                                             Row(
                                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -661,14 +606,14 @@ private fun VocabularyTreeSection(
                                                         modifier = Modifier.clickable(onClick = action),
                                                         shape = RoundedCornerShape(8.dp),
                                                         color = FluentColors.OneDriveBlueTint,
-                                                        border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.2f))
+                                                        border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.25f))
                                                     ) {
                                                         Text(
                                                             text = chipText,
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = FluentColors.OneDriveBlueDark,
-                                                            fontWeight = FontWeight.Medium
+                                                            fontWeight = FontWeight.SemiBold
                                                         )
                                                     }
                                                 }
@@ -703,7 +648,6 @@ private fun FlashcardStudyCard(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Previous / Counter / Next bar — ALWAYS accessible
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

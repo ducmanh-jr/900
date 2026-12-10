@@ -58,6 +58,7 @@ import com.englishlearning.app.ui.screens.TapWordLookupDialog
 import com.englishlearning.app.ui.screens.VocabularyScreen
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.MockTestMode
+import com.englishlearning.core.model.ToeicTopic
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,14 +138,14 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         "Học tập" to Icons.Outlined.AccountTree,
         "Từ vựng" to Icons.Outlined.Style,
         "Luyện tập" to Icons.AutoMirrored.Outlined.MenuBook,
-        "Thi thử" to Icons.Outlined.Quiz
+        "Kiểm tra" to Icons.Outlined.Quiz
     )
     val titles = listOf(
         "TOEIC 990 · Tổng quan",
         "Học tập · Sơ đồ cây",
         "Từ vựng & Collocations",
         "Luyện Nghe, Đọc & Sổ lỗi",
-        "Phòng thi thử"
+        "Thi & Kiểm tra"
     )
 
     Scaffold(
@@ -241,6 +242,8 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     onLaunchMission = { viewModel.triggerMission(it) },
                     onStartDiagnostic = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) },
                     onStartQuick10 = { viewModel.startQuick10() },
+                    onOpenDueVocab = { viewModel.openTopicVocabulary(ToeicTopic.ALL) },
+                    onOpenMistakes = { viewModel.openMistakeNotebook() },
                     onOpenRoadmap = { viewModel.setShowRoadmapDialog(true) },
                     onOpenLicenses = { viewModel.setShowLicensesDialog(true) },
                     onTriggerSync = { viewModel.triggerSync() },
@@ -261,7 +264,8 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     viewModel = viewModel
                 )
                 4 -> MockTestScreen(
-                    activeSession = activeMockSession,
+                    uiState = uiState,
+                    activeSession = activeMockSession?.first,
                     completedSessions = completedMocks,
                     viewModel = viewModel
                 )

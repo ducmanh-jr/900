@@ -5,6 +5,7 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Stop
@@ -154,7 +157,6 @@ fun PracticeRunnerScreen(
                         )
 
                         HorizontalDivider(color = FluentColors.Divider)
-                        Text("Kiểm tra lại phần vừa học:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
 
                         if (state.wrongQuestionIds.isNotEmpty()) {
                             Button(
@@ -166,25 +168,47 @@ fun PracticeRunnerScreen(
                             }
                         }
 
+                        var showExtraChecks by remember { mutableStateOf(false) }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showExtraChecks = !showExtraChecks }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            OutlinedButton(
-                                onClick = { viewModel.startPracticeFollowUpCheck(VocabCheckMode.PRONUNCIATION) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
+                            Text(
+                                "Kiểm tra thêm (Phát âm · Viết)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = FluentColors.OneDriveBlueDark
+                            )
+                            Icon(
+                                imageVector = if (showExtraChecks) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = FluentColors.OneDriveBlueDark
+                            )
+                        }
+                        AnimatedVisibility(visible = showExtraChecks) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.size(4.dp))
-                                Text("Phát âm", style = MaterialTheme.typography.labelMedium)
-                            }
-                            OutlinedButton(
-                                onClick = { viewModel.startPracticeFollowUpCheck(VocabCheckMode.WRITING) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text("Kiểm tra Viết", style = MaterialTheme.typography.labelMedium)
+                                OutlinedButton(
+                                    onClick = { viewModel.startPracticeFollowUpCheck(VocabCheckMode.PRONUNCIATION) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("Phát âm", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.startPracticeFollowUpCheck(VocabCheckMode.WRITING) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("Kiểm tra Viết", style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
 
@@ -1045,21 +1069,42 @@ fun MicroLessonRunnerScreen(
                         Text("Hoàn thành bài học!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = FluentColors.SuccessGreen)
                         Text("Bạn trả lời đúng ${state.correctCount}/${state.exercises.size} câu (+15 XP).")
                         HorizontalDivider(color = FluentColors.Divider)
-                        Text("Kiểm tra lại bài vừa học:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        var showExtraLessonChecks by remember { mutableStateOf(false) }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showExtraLessonChecks = !showExtraLessonChecks }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            OutlinedButton(
-                                onClick = onCheckPronunciation,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
-                            ) { Text("Kiểm tra Phát âm", style = MaterialTheme.typography.labelMedium) }
-                            OutlinedButton(
-                                onClick = onCheckWriting,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
-                            ) { Text("Kiểm tra Viết", style = MaterialTheme.typography.labelMedium) }
+                            Text(
+                                "Kiểm tra thêm (Phát âm · Viết)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = FluentColors.OneDriveBlueDark
+                            )
+                            Icon(
+                                imageVector = if (showExtraLessonChecks) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = FluentColors.OneDriveBlueDark
+                            )
+                        }
+                        AnimatedVisibility(visible = showExtraLessonChecks) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onCheckPronunciation,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) { Text("Kiểm tra Phát âm", style = MaterialTheme.typography.labelMedium) }
+                                OutlinedButton(
+                                    onClick = onCheckWriting,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) { Text("Kiểm tra Viết", style = MaterialTheme.typography.labelMedium) }
+                            }
                         }
                         Button(
                             onClick = onClose,

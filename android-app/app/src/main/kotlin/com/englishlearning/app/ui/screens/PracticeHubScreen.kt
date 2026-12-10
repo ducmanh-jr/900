@@ -43,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
@@ -133,17 +132,24 @@ private fun PracticeTreeSection(
     viewModel: ToeicViewModel
 ) {
     var query by remember { mutableStateOf("") }
-    val expanded = remember {
+    // Expand ONLY the single weakest / priority incomplete branch at startup
+    val score = dashboard.estimatedScore
+    val priorityBranchId = remember(score.listeningScore, score.readingScore) {
+        if (score.listeningScore <= score.readingScore) "p_listen" else "p_read"
+    }
+    val expanded = remember(priorityBranchId) {
         mutableStateMapOf(
-            "p_listen" to true,
-            "p_read" to true,
+            "p_listen" to (priorityBranchId == "p_listen"),
+            "p_read" to (priorityBranchId == "p_read"),
             "p_support" to false,
             "p_mistakes" to false
         )
     }
+    // Keep Part sub-options collapsed until the user taps that Part row
+    val expandedLeaves = remember { mutableStateMapOf<String, Boolean>() }
 
-    val partStats = remember(dashboard.estimatedScore.partPerformances) {
-        dashboard.estimatedScore.partPerformances.associateBy { it.part }
+    val partStats = remember(score.partPerformances) {
+        score.partPerformances.associateBy { it.part }
     }
     val partCounts = remember(uiState.allQuestions) {
         ToeicPart.entries.associateWith { p -> uiState.allQuestions.count { it.part == p } }
@@ -151,7 +157,7 @@ private fun PracticeTreeSection(
 
     fun statBadge(part: ToeicPart): String {
         val st = partStats[part]
-        return if (st != null && st.totalAttempts > 0) "${st.accuracyPercent}% · ${partCounts[part] ?: 0} câu"
+        return if (st != null && st.totalAttempts > 0) "${st.accuracyPercent}% · ${partCounts[part] ?: 0}"
         else "${partCounts[part] ?: 0} câu"
     }
 
@@ -160,7 +166,7 @@ private fun PracticeTreeSection(
             PracticeBranch(
                 id = "p_listen",
                 title = "Nhánh 1 · Luyện Nghe (Part 1–4)",
-                subtitle = "Phân biệt giọng Nam/Nữ, chỉnh tốc độ 0.85x–1.15x & Shadowing",
+                subtitle = "Chạm một Part để chọn mức độ & luyện Shadowing",
                 accentColor = Color(0xFF0078D4),
                 leaves = listOf(
                     PracticeLeaf(
@@ -192,7 +198,7 @@ private fun PracticeTreeSection(
                     PracticeLeaf(
                         id = "pl_3",
                         title = "Part 3 · Hội thoại công sở",
-                        subtitle = "Hội thoại theo cụm 3 câu · Paraphrasing & ý định người nói",
+                        subtitle = "Hội thoại theo cụm 3 câu · Paraphrasing & ý định",
                         badgeText = statBadge(ToeicPart.PART_3),
                         subActions = listOf(
                             "Luyện theo cụm" to { viewModel.openListeningPart(ToeicPart.PART_3) },
@@ -224,7 +230,7 @@ private fun PracticeTreeSection(
                     PracticeLeaf(
                         id = "pr_5",
                         title = "Part 5 · Hoàn thành câu",
-                        subtitle = "Từ loại, thì, bị động, đảo ngữ, giả định thức & collocations",
+                        subtitle = "Từ loại, thì, bị động, đảo ngữ, giả định thức",
                         badgeText = statBadge(ToeicPart.PART_5),
                         subActions = listOf(
                             "Mức 400" to { viewModel.openReadingPart(ToeicPart.PART_5, "Part 5 · Mức 400", difficulty = "400") },
@@ -265,19 +271,19 @@ private fun PracticeTreeSection(
             PracticeBranch(
                 id = "p_support",
                 title = "Nhánh 3 · Chuyên đề Ngữ pháp & Chiến thuật",
-                subtitle = "Tổng hợp công thức ăn điểm 800–900+ và từ dễ nhầm",
+                subtitle = "Công thức ăn điểm 800–900+ và từ dễ nhầm",
                 accentColor = Color(0xFF6D28D9),
                 leaves = listOf(
                     PracticeLeaf(
                         id = "ps_gram",
-                        title = "Grammar Hub · Chuyên đề Ngữ pháp TOEIC",
+                        title = "Grammar Hub · Chuyên đề Ngữ pháp",
                         subtitle = "Công thức, ví dụ Anh–Việt & bẫy hay gặp ở Part 5–6",
-                        badgeText = "${uiState.grammarGuides.size} chuyên đề",
+                        badgeText = "${uiState.grammarGuides.size} bài",
                         onOpen = { viewModel.openReadingHub(subMode = 1) }
                     ),
                     PracticeLeaf(
                         id = "ps_tac",
-                        title = "Thẻ Chiến thuật & 10 Cặp từ dễ nhầm 900+",
+                        title = "Thẻ Chiến thuật & Từ dễ nhầm 900+",
                         subtitle = "affect/effect, complimentary/complementary, stationery...",
                         badgeText = "${uiState.tacticalCards.size} thẻ",
                         onOpen = { viewModel.openReadingHub(subMode = 2) }
@@ -287,7 +293,7 @@ private fun PracticeTreeSection(
             PracticeBranch(
                 id = "p_mistakes",
                 title = "Nhánh 4 · Sổ lỗi theo 6 Nguyên nhân",
-                subtitle = "Chạm vào từng nhóm nguyên nhân sai để lọc & luyện câu tương tự",
+                subtitle = "Chạm từng nguyên nhân để lọc & luyện câu tương tự",
                 accentColor = Color(0xFFD83B01),
                 leaves = ErrorCategory.entries.map { cat ->
                     val cnt = mistakes.count { !it.resolved && it.errorCategory == cat }
@@ -318,20 +324,8 @@ private fun PracticeTreeSection(
 
     LazyColumn(
         contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item {
-            FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Sơ đồ cây Luyện tập (${uiState.allQuestions.size} câu Part 1–7)", fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
-                    Text(
-                        "Chọn đúng nhánh Nghe, Đọc, Speed Drill hoặc nhóm lỗi sai bạn muốn khắc phục — chạm để vào thẳng bài luyện.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
-
         item {
             OutlinedTextField(
                 value = query,
@@ -358,9 +352,9 @@ private fun PracticeTreeSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { expanded[branch.id] = !(expanded[branch.id] ?: false) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = FluentColors.SurfaceCard,
-                        border = BorderStroke(1.dp, branch.accentColor.copy(alpha = 0.45f))
+                        border = BorderStroke(1.dp, branch.accentColor.copy(alpha = 0.4f))
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
@@ -369,13 +363,13 @@ private fun PracticeTreeSection(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(12.dp)
+                                    .size(10.dp)
                                     .clip(CircleShape)
                                     .background(branch.accentColor)
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(branch.title, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
-                                Text(branch.subtitle, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                                Text(branch.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, color = FluentColors.TextPrimary)
+                                Text(branch.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                             }
                             Icon(
                                 if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
@@ -393,6 +387,8 @@ private fun PracticeTreeSection(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             branch.leaves.forEachIndexed { idx, leaf ->
+                                val hasSub = leaf.subActions.isNotEmpty()
+                                val leafOpen = q.isNotBlank() || (expandedLeaves[leaf.id] == true)
                                 TreeConnectorRow(
                                     lineColor = branch.accentColor.copy(alpha = 0.35f),
                                     isLast = idx == branch.leaves.lastIndex,
@@ -402,7 +398,10 @@ private fun PracticeTreeSection(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(bottom = 6.dp)
-                                            .clickable(onClick = leaf.onOpen),
+                                            .clickable {
+                                                if (hasSub) expandedLeaves[leaf.id] = !leafOpen
+                                                else leaf.onOpen()
+                                            },
                                         shape = RoundedCornerShape(12.dp),
                                         color = FluentColors.SurfaceCard,
                                         border = BorderStroke(1.dp, FluentColors.SubtleBorder)
@@ -417,18 +416,27 @@ private fun PracticeTreeSection(
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(8.dp)
+                                                        .size(7.dp)
                                                         .clip(CircleShape)
                                                         .background(branch.accentColor.copy(alpha = 0.7f))
                                                 )
                                                 Column(modifier = Modifier.weight(1f)) {
-                                                    Text(leaf.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                                    Text(leaf.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                                     Text(leaf.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                                                 }
                                                 TagPill(leaf.badgeText)
-                                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = FluentColors.TextSecondary, modifier = Modifier.size(18.dp))
+                                                Icon(
+                                                    if (hasSub) {
+                                                        if (leafOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore
+                                                    } else {
+                                                        Icons.AutoMirrored.Outlined.KeyboardArrowRight
+                                                    },
+                                                    contentDescription = null,
+                                                    tint = FluentColors.TextSecondary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                             }
-                                            if (leaf.subActions.isNotEmpty()) {
+                                            AnimatedVisibility(visible = hasSub && leafOpen) {
                                                 Row(
                                                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -438,14 +446,14 @@ private fun PracticeTreeSection(
                                                             modifier = Modifier.clickable(onClick = act),
                                                             shape = RoundedCornerShape(8.dp),
                                                             color = FluentColors.OneDriveBlueTint,
-                                                            border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.2f))
+                                                            border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.25f))
                                                         ) {
                                                             Text(
                                                                 text = lbl,
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = FluentColors.OneDriveBlueDark,
-                                                                fontWeight = FontWeight.Medium
+                                                                fontWeight = FontWeight.SemiBold
                                                             )
                                                         }
                                                     }
