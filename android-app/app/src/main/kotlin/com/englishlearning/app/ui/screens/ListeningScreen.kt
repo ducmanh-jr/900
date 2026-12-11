@@ -120,6 +120,16 @@ fun ListeningScreen(
                     ) {
                         Text("Nghe chép chính tả từng từ (Dictation · Part ${selectedPart.code})")
                     }
+
+                    if (selectedPart == ToeicPart.PART_1) {
+                        OutlinedButton(
+                            onClick = { viewModel.startExpandedVisualListening(count = 10) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Part 1 Mở rộng · Luyện 3.653 Tranh Ngữ cảnh")
+                        }
+                    }
                 }
             }
         }

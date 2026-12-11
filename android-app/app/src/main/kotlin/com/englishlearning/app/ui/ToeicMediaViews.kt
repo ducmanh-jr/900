@@ -136,6 +136,16 @@ fun Part1AssetImage(
     modifier: Modifier = Modifier
 ) {
     if (imageAsset.isBlank()) return
+    if (imageAsset.startsWith("images/") || imageAsset.startsWith("atlas:")) {
+        WordIllustration(
+            imagePath = imageAsset,
+            contentDescription = "Visual Context",
+            modifier = modifier
+                .fillMaxWidth()
+                .height(210.dp)
+        )
+        return
+    }
     val context = LocalContext.current
     var bitmap by remember(imageAsset) { mutableStateOf(Part1ImageCache.cache.get(imageAsset)) }
 

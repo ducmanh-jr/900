@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  15,
-    "versionName":  "1.6.0",
+    "versionCode":  16,
+    "versionName":  "1.7.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "53a9fa99dcb8ee03cd16705fbe62c29c7e92d6294c13c9d1bd2636f9dccdb927",
-    "releaseNotes":  "He thong Mo khoa Lo trinh 4 Ky nang (Nghe, Noi, Doc, Viet) \u0026 Phan thuong: Thi vuot ai de mo Unit Tu vung \u0026 Giai doan Ngu phap, hieu ung Phao giay Confetti, +100/150 XP thuong va Bo suu tap 7 Cup/Huy hieu.",
-    "publishedAt":  "2026-12-11T19:25:25.9846159+07:00"
+    "apkSha256":  "d5403538fa9d052e0027c6bcb95decbcc8c201362854f26a3b11947150329ec4",
+    "releaseNotes":  "Nang cap 5 tinh nang lon: Che do Nghe Ranh Tay (Podcast Mode), Part 1 Mo rong 3.653 Tranh Ngu canh, Widget Man hinh chinh Android, Gia su AI Mien phi (Offline + Gemini Free Key), Bieu do Tien bo Mock Test \u0026 Thi lai Cau sai.",
+    "publishedAt":  "2026-12-11T19:51:24.4351727+07:00"
 }

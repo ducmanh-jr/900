@@ -1,7 +1,10 @@
 package com.englishlearning.app.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.englishlearning.app.ai.AiTutorEngine
+import com.englishlearning.app.ai.TutorChatMessage
 import com.englishlearning.app.audio.TtsManager
 import com.englishlearning.app.audio.TtsPlaybackState
 import com.englishlearning.app.notification.StudyReminderScheduler
@@ -10,6 +13,8 @@ import com.englishlearning.app.update.AppUpdateManager
 import com.englishlearning.app.update.OfflinePackManager
 import com.englishlearning.app.update.OfflinePackStatus
 import com.englishlearning.app.update.UpdateCheckResult
+import com.englishlearning.app.widget.ToeicAppWidgetProvider
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.englishlearning.core.adaptive.MockExamBuilder
 import com.englishlearning.core.adaptive.SentenceTypingEvaluator
 import com.englishlearning.core.adaptive.ToeicScoreEstimator
@@ -131,6 +136,19 @@ data class RewardCelebrationState(
     val xpBonus: Int,
     val unlockedBadge: RewardBadgeSpec?,
     val unlockedNextLabel: String
+)
+
+data class HandsFreeAudioState(
+    val title: String,
+    val words: List<WordItem>,
+    val currentIndex: Int = 0,
+    val isPlaying: Boolean = true
+)
+
+data class AiTutorState(
+    val messages: List<TutorChatMessage> = emptyList(),
+    val isThinking: Boolean = false,
+    val geminiApiKey: String = ""
 )
 
 data class ActiveMockState(
@@ -267,6 +285,8 @@ data class ToeicUiState(
     val unlockedGrammarStageMax: Int = 0,
     val unlockedRewardBadges: Set<String> = emptySet(),
     val rewardCelebration: RewardCelebrationState? = null,
+    val handsFreeState: HandsFreeAudioState? = null,
+    val aiTutorState: AiTutorState? = null,
     val availableUpdate: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
     val isCheckingUpdate: Boolean = false,
@@ -279,11 +299,13 @@ data class ToeicUiState(
 
 @HiltViewModel
 class ToeicViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val repository: LearningRepository,
     private val ttsManager: TtsManager,
     private val appUpdateManager: AppUpdateManager,
     private val studyReminderScheduler: StudyReminderScheduler,
-    private val offlinePackManager: OfflinePackManager
+    private val offlinePackManager: OfflinePackManager,
+    private val aiTutorEngine: AiTutorEngine
 ) : ViewModel() {
 
     val dailySummary: StateFlow<DailySummary> = repository.observeDailySummary()
@@ -834,6 +856,7 @@ class ToeicViewModel @Inject constructor(
         _uiState.update { it.copy(vocabBookmark = bm) }
         viewModelScope.launch(Dispatchers.IO) {
             repository.saveVocabBookmark(bm)
+            ToeicAppWidgetProvider.refreshAll(appContext)
         }
     }
 
@@ -3011,6 +3034,238 @@ class ToeicViewModel @Inject constructor(
                     gateTargetId = "grammar_stage_$stageIndex"
                 )
             )
+        }
+    }
+
+    // ==========================
+    // HANDS-FREE AUDIO / PODCAST MODE
+    // ==========================
+    private var handsFreeJob: Job? = null
+
+    fun startHandsFreeAudio(onlyDue: Boolean = false) {
+        val state = _uiState.value
+        val dueIds = dueWordIds.value
+        val pool = if (onlyDue && dueIds.isNotEmpty()) {
+            state.words.filter { it.id in dueIds }
+        } else {
+            filterWords(
+                words = state.words,
+                topic = state.selectedTopic,
+                cefr = state.selectedCefrFilter,
+                pos = state.selectedPosFilter,
+                query = ""
+            ).take(40)
+        }
+        if (pool.isEmpty()) {
+            showToast("Chưa có từ vựng để phát rảnh tay.")
+            return
+        }
+        val title = if (onlyDue) "Nghe rảnh tay · Từ đến hạn FSRS (${pool.size})" else "Nghe rảnh tay · ${state.selectedTopic.labelVi} (${pool.size} từ)"
+        _uiState.update {
+            it.copy(handsFreeState = HandsFreeAudioState(title = title, words = pool, currentIndex = 0, isPlaying = true))
+        }
+        runHandsFreeLoop()
+    }
+
+    private fun runHandsFreeLoop() {
+        handsFreeJob?.cancel()
+        handsFreeJob = viewModelScope.launch {
+            while (true) {
+                val hf = _uiState.value.handsFreeState ?: break
+                if (!hf.isPlaying) break
+                val w = hf.words.getOrNull(hf.currentIndex) ?: break
+                ttsManager.speakBilingualWord(
+                    englishWord = w.lemma,
+                    viMeaning = w.viMeaning,
+                    exampleEn = w.exampleEn,
+                    speed = _uiState.value.ttsSpeed,
+                    accentIndex = _uiState.value.preferredAccentIndex
+                )
+                // Wait proportional to sentence length (approx 5.5 - 7.5 seconds) before advancing
+                delay(6500L)
+                val latest = _uiState.value.handsFreeState ?: break
+                if (!latest.isPlaying) break
+                val nextIdx = (latest.currentIndex + 1) % latest.words.size
+                _uiState.update { it.copy(handsFreeState = latest.copy(currentIndex = nextIdx)) }
+            }
+        }
+    }
+
+    fun toggleHandsFreePlayPause() {
+        val hf = _uiState.value.handsFreeState ?: return
+        val nextPlaying = !hf.isPlaying
+        _uiState.update { it.copy(handsFreeState = hf.copy(isPlaying = nextPlaying)) }
+        if (nextPlaying) {
+            runHandsFreeLoop()
+        } else {
+            handsFreeJob?.cancel()
+            ttsManager.stop()
+        }
+    }
+
+    fun stepHandsFreeWord(delta: Int) {
+        val hf = _uiState.value.handsFreeState ?: return
+        if (hf.words.isEmpty()) return
+        val nextIdx = (hf.currentIndex + delta + hf.words.size) % hf.words.size
+        _uiState.update { it.copy(handsFreeState = hf.copy(currentIndex = nextIdx)) }
+        if (hf.isPlaying) runHandsFreeLoop()
+    }
+
+    fun closeHandsFreeAudio() {
+        handsFreeJob?.cancel()
+        handsFreeJob = null
+        ttsManager.stop()
+        _uiState.update { it.copy(handsFreeState = null) }
+    }
+
+    // ==========================
+    // EXPANDED VISUAL PART 1 (100+ SCENES) & MOCK MISTAKE REPLAY
+    // ==========================
+    fun startExpandedVisualListening(count: Int = 10) {
+        val visualPool = _uiState.value.words.filter {
+            it.imagePath.isNotBlank() && it.exampleEn.isNotBlank() && it.exampleEn.length in 18..110
+        }.shuffled()
+        if (visualPool.size < 4) {
+            showToast("Chưa đủ dữ liệu hình ảnh ngữ cảnh.")
+            return
+        }
+        val targets = visualPool.take(count)
+        val questions = targets.mapIndexed { idx, w ->
+            val distractors = visualPool.filter { it.id != w.id }.shuffled().take(3).map { it.exampleEn }
+            val opts = (listOf(w.exampleEn) + distractors).shuffled()
+            val correctIdx = opts.indexOf(w.exampleEn).coerceAtLeast(0)
+            val audioLines = opts.mapIndexed { oIdx, text -> "${'A' + oIdx}. $text" }.joinToString("\n")
+            ToeicQuestion(
+                id = "vis_p1_${w.id}_$idx",
+                part = ToeicPart.PART_1,
+                difficulty = "400",
+                groupId = "vis_${w.id}",
+                skillTag = "Visual Scene · ${w.lemma}",
+                literacySkill = "Nghe mô tả ngữ cảnh",
+                prompt = "Nghe 4 câu mô tả và chọn câu khớp với bức ảnh minh họa từ '${w.lemma}':",
+                passage = "",
+                audioText = audioLines,
+                imageAsset = w.imagePath,
+                options = opts,
+                correctIndex = correctIdx,
+                evidence = w.exampleEn,
+                evidenceLocation = "Visual Context",
+                explanationVi = "${w.lemma} (${w.pos}): ${w.viMeaning}. Câu đúng: ${w.exampleVi.ifBlank { w.exampleEn }}",
+                tacticHint = "Quan sát kỹ hành động/đối tượng chính trong ảnh và nghe động từ/danh từ khóa.",
+                tags = listOf("visual_p1")
+            )
+        }
+        ttsManager.stop()
+        _uiState.update {
+            it.copy(
+                activePractice = PracticeSessionState(
+                    sessionId = UUID.randomUUID().toString(),
+                    title = "Part 1 Mở rộng · Tranh Ngữ cảnh (${questions.size} câu)",
+                    sessionMode = "practice",
+                    questions = questions
+                )
+            )
+        }
+    }
+
+    fun startMockMistakeReplay() {
+        val wrongIds = mistakes.value.filter { !it.resolved }.map { it.question.id }.toSet()
+        val qs = _uiState.value.allQuestions.filter { it.id in wrongIds }.shuffled().take(25)
+        if (qs.isEmpty()) {
+            showToast("Tuyệt vời! Bạn chưa có câu sai tồn đọng nào để thi lại.")
+            return
+        }
+        ttsManager.stop()
+        _uiState.update {
+            it.copy(
+                activePractice = PracticeSessionState(
+                    sessionId = UUID.randomUUID().toString(),
+                    title = "Thi lại Toàn bộ Câu Sai (${qs.size} câu)",
+                    sessionMode = "mistake_replay",
+                    questions = qs,
+                    isSpeedDrill = true
+                )
+            )
+        }
+    }
+
+    // ==========================
+    // HYBRID FREE AI TUTOR
+    // ==========================
+    fun openAiTutor() {
+        val savedKey = repository.getGeminiApiKey()
+        val existing = _uiState.value.aiTutorState
+        val initialMessages = existing?.messages?.ifEmpty { null } ?: listOf(
+            TutorChatMessage(
+                id = "welcome",
+                isUser = false,
+                text = "Xin chào! Tôi là Gia sư TOEIC 990 miễn phí. Bạn có thể hỏi nghĩa từ vựng, ngữ pháp TOEIC, hoặc gõ \"hôm nay học gì\" để tôi phân tích lộ trình cho bạn!",
+                badge = "Gia sư Offline"
+            )
+        )
+        _uiState.update {
+            it.copy(
+                aiTutorState = AiTutorState(
+                    messages = initialMessages,
+                    geminiApiKey = savedKey
+                )
+            )
+        }
+    }
+
+    fun closeAiTutor() {
+        _uiState.update { it.copy(aiTutorState = null) }
+    }
+
+    fun saveGeminiApiKey(key: String) {
+        repository.saveGeminiApiKey(key)
+        _uiState.update { state ->
+            state.copy(
+                aiTutorState = state.aiTutorState?.copy(geminiApiKey = key.trim()),
+                toastMessage = if (key.isBlank()) "Đã chuyển về chế độ Gia sư Offline 100%" else "Đã lưu Gemini Free Key!"
+            )
+        }
+    }
+
+    fun sendTutorMessage(text: String) {
+        val current = _uiState.value.aiTutorState ?: return
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || current.isThinking) return
+        val userMsg = TutorChatMessage(id = UUID.randomUUID().toString(), isUser = true, text = trimmed)
+        _uiState.update {
+            it.copy(
+                aiTutorState = current.copy(
+                    messages = current.messages + userMsg,
+                    isThinking = true
+                )
+            )
+        }
+        viewModelScope.launch {
+            val (replyText, badge) = aiTutorEngine.reply(
+                userQuery = trimmed,
+                geminiApiKey = current.geminiApiKey,
+                dashboard = adaptiveDashboard.value,
+                words = _uiState.value.words,
+                grammarGuides = _uiState.value.grammarGuides,
+                collocations = _uiState.value.collocations,
+                paraphrases = _uiState.value.paraphrases,
+                tacticalCards = _uiState.value.tacticalCards
+            )
+            val botMsg = TutorChatMessage(
+                id = UUID.randomUUID().toString(),
+                isUser = false,
+                text = replyText,
+                badge = badge
+            )
+            _uiState.update { state ->
+                val latest = state.aiTutorState ?: return@update state
+                state.copy(
+                    aiTutorState = latest.copy(
+                        messages = latest.messages + botMsg,
+                        isThinking = false
+                    )
+                )
+            }
         }
     }
 }

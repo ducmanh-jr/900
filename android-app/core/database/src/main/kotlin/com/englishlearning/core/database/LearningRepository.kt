@@ -231,6 +231,11 @@ class LearningRepository @Inject constructor(
         return current
     }
 
+    fun getGeminiApiKey(): String = goalPrefs.getString("gemini_api_key", "") ?: ""
+    fun saveGeminiApiKey(key: String) {
+        goalPrefs.edit().putString("gemini_api_key", key.trim()).apply()
+    }
+
     suspend fun awardBonusXp(xpAmount: Int, reason: String) {
         if (xpAmount <= 0) return
         val today = LocalDate.now().toString()

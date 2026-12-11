@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Quiz
@@ -66,12 +67,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.englishlearning.app.ui.screens.AiTutorDialog
 import com.englishlearning.app.ui.screens.AppUpdateDialog
 import com.englishlearning.app.ui.screens.CreditsLicensesDialog
 import com.englishlearning.app.ui.screens.DashboardScreen
 import com.englishlearning.app.ui.screens.GlobalDictionarySearchDialog
 import com.englishlearning.app.ui.screens.GrammarScreen
 import com.englishlearning.app.ui.screens.GrammarStudyDialog
+import com.englishlearning.app.ui.screens.HandsFreeAudioDialog
 import com.englishlearning.app.ui.screens.IpaStudioDialog
 import com.englishlearning.app.ui.screens.LearningTreeScreen
 import com.englishlearning.app.ui.screens.MicroLessonRunnerScreen
@@ -419,6 +422,20 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         )
     }
 
+    uiState.handsFreeState?.let { hfState ->
+        HandsFreeAudioDialog(
+            state = hfState,
+            viewModel = viewModel
+        )
+    }
+
+    uiState.aiTutorState?.let { tutorState ->
+        AiTutorDialog(
+            state = tutorState,
+            viewModel = viewModel
+        )
+    }
+
     Scaffold(
         containerColor = FluentColors.CanvasBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -447,6 +464,9 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            IconButton(onClick = { viewModel.openAiTutor() }) {
+                                Icon(Icons.Outlined.AutoAwesome, contentDescription = "Gia sư AI", tint = FluentColors.OneDriveBlue)
+                            }
                             IconButton(onClick = { viewModel.openGlobalSearch() }) {
                                 Icon(Icons.Outlined.Search, contentDescription = "Tra từ nhanh", tint = FluentColors.TextPrimary)
                             }

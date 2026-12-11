@@ -813,6 +813,13 @@ private fun VocabularyTreeSection(
                 subtitle = "Luyện nghe chép chính tả & gõ câu Anh–Việt ngẫu nhiên không trùng lặp",
                 countLabel = "5.684 câu",
                 onOpen = { viewModel.startTatoebaDictation(null, 10) }
+            ),
+            VocabLeaf(
+                id = "vph_handsfree",
+                title = "Nghe Rảnh Tay (Podcast Mode)",
+                subtitle = "Tự động đọc Anh → Việt → Ví dụ liên tục khi đi đường hoặc trước khi ngủ",
+                countLabel = "Audio",
+                onOpen = { viewModel.startHandsFreeAudio(onlyDue = false) }
             )
         )
 

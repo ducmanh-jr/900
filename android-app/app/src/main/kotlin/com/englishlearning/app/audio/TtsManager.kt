@@ -113,6 +113,36 @@ class TtsManager @Inject constructor(
     }
 
     /**
+     * Speaks English word -> brief pause -> Vietnamese meaning (if VI voice available) -> English example.
+     */
+    fun speakBilingualWord(
+        englishWord: String,
+        viMeaning: String,
+        exampleEn: String,
+        speed: Float = 1.0f,
+        accentIndex: Int = 0
+    ) {
+        if (!ready) return
+        tts.setSpeechRate(speed.coerceIn(0.6f, 1.5f))
+        tts.setPitch(1.0f)
+        applyLocaleByIndex(accentIndex)
+        tts.speak(englishWord, TextToSpeech.QUEUE_FLUSH, null, "hf_en_${System.nanoTime()}")
+        tts.playSilentUtterance(650L, TextToSpeech.QUEUE_ADD, "hf_p1_${System.nanoTime()}")
+
+        val viLocale = Locale("vi", "VN")
+        val viAvail = tts.isLanguageAvailable(viLocale)
+        if (viAvail >= TextToSpeech.LANG_AVAILABLE && viMeaning.isNotBlank()) {
+            tts.setLanguage(viLocale)
+            tts.speak(viMeaning, TextToSpeech.QUEUE_ADD, null, "hf_vi_${System.nanoTime()}")
+            tts.playSilentUtterance(550L, TextToSpeech.QUEUE_ADD, "hf_p2_${System.nanoTime()}")
+        }
+        if (exampleEn.isNotBlank()) {
+            applyLocaleByIndex(accentIndex)
+            tts.speak(exampleEn, TextToSpeech.QUEUE_ADD, null, "hf_ex_${System.nanoTime()}")
+        }
+    }
+
+    /**
      * Speaks Listening Part 1/2 prompts & options cleanly with natural pauses between choices.
      */
     fun speakWithPauses(segments: List<String>, speed: Float = 1.0f, pauseMs: Long = 380L, accentIndex: Int = 0) {

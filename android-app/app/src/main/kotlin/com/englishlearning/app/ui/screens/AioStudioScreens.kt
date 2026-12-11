@@ -35,17 +35,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -87,7 +94,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.englishlearning.app.ui.AiTutorState
 import com.englishlearning.app.ui.FluentCard
+import com.englishlearning.app.ui.HandsFreeAudioState
 import com.englishlearning.app.ui.Part1AssetImage
 import com.englishlearning.app.ui.ReadingTranslationState
 import com.englishlearning.app.ui.RewardCelebrationState
@@ -1261,6 +1270,249 @@ fun RewardCelebrationDialog(
                         topLeft = Offset(x, y),
                         size = Size(12f, 12f)
                     )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HandsFreeAudioDialog(
+    state: HandsFreeAudioState,
+    viewModel: ToeicViewModel
+) {
+    val activeWord = state.words.getOrNull(state.currentIndex)
+
+    Dialog(
+        onDismissRequest = { viewModel.closeHandsFreeAudio() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Scaffold(
+            containerColor = FluentColors.CanvasBackground,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = FluentColors.CanvasBackground),
+                    navigationIcon = {
+                        IconButton(onClick = { viewModel.closeHandsFreeAudio() }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Đóng")
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text(state.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Từ ${state.currentIndex + 1} / ${state.words.size}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (activeWord != null) {
+                    FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Headphones, contentDescription = null, tint = FluentColors.OneDriveBlueDark, modifier = Modifier.size(18.dp))
+                                Text("Chế độ Nghe Rảnh Tay (Podcast)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                            }
+                            if (activeWord.imagePath.isNotBlank()) {
+                                WordIllustration(
+                                    imagePath = activeWord.imagePath,
+                                    contentDescription = activeWord.lemma,
+                                    modifier = Modifier.fillMaxWidth().height(170.dp)
+                                )
+                            }
+                            Text(activeWord.lemma, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
+                            Text("${activeWord.ipaUs.ifBlank { activeWord.ipaUk }} · ${activeWord.pos} · ${activeWord.cefrLevel}", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                            Text(activeWord.viMeaning, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
+                            if (activeWord.exampleEn.isNotBlank()) {
+                                Text(activeWord.exampleEn, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextPrimary)
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(onClick = { viewModel.stepHandsFreeWord(-1) }, shape = CircleShape) {
+                        Icon(Icons.Outlined.SkipPrevious, contentDescription = "Từ trước")
+                    }
+                    Button(
+                        onClick = { viewModel.toggleHandsFreePlayPause() },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                        modifier = Modifier.size(64.dp),
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Icon(
+                            if (state.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                            contentDescription = if (state.isPlaying) "Tạm dừng" else "Phát",
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    OutlinedButton(onClick = { viewModel.stepHandsFreeWord(1) }, shape = CircleShape) {
+                        Icon(Icons.Outlined.SkipNext, contentDescription = "Từ sau")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AiTutorDialog(
+    state: AiTutorState,
+    viewModel: ToeicViewModel
+) {
+    var input by remember { mutableStateOf("") }
+    var showKeyConfig by remember { mutableStateOf(false) }
+    var keyDraft by remember(state.geminiApiKey) { mutableStateOf(state.geminiApiKey) }
+
+    Dialog(
+        onDismissRequest = { viewModel.closeAiTutor() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Scaffold(
+            containerColor = FluentColors.CanvasBackground,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = FluentColors.CanvasBackground),
+                    navigationIcon = {
+                        IconButton(onClick = { viewModel.closeAiTutor() }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Đóng")
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text("Gia sư AI TOEIC 990", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (state.geminiApiKey.isNotBlank()) "Gemini Free Key + Offline" else "Chế độ Offline Miễn phí 100%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FluentColors.OneDriveBlueDark
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showKeyConfig = !showKeyConfig }) {
+                            Icon(Icons.Outlined.Settings, contentDescription = "Cài Gemini Key")
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (showKeyConfig) {
+                    FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Tùy chọn: Dán Gemini API Key miễn phí (Google AI Studio)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            OutlinedTextField(
+                                value = keyDraft,
+                                onValueChange = { keyDraft = it },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("AIza... (để trống nếu dùng Offline 100%)") }
+                            )
+                            Button(
+                                onClick = {
+                                    viewModel.saveGeminiApiKey(keyDraft)
+                                    showKeyConfig = false
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                            ) {
+                                Text("Lưu cấu hình")
+                            }
+                        }
+                    }
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Hôm nay học gì?", "Điểm yếu của tôi", "Ngữ pháp bị động", "postpone").forEach { quick ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { viewModel.sendTutorMessage(quick) },
+                            label = { Text(quick, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(state.messages, key = { it.id }) { msg ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (msg.isUser) Arrangement.End else Arrangement.Start
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (msg.isUser) FluentColors.OneDriveBlue else FluentColors.SubtleSurface,
+                                border = if (msg.isUser) null else BorderStroke(1.dp, FluentColors.SubtleBorder),
+                                modifier = Modifier.fillMaxWidth(0.88f)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    msg.badge?.let { b ->
+                                        Text(b, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                                    }
+                                    Text(
+                                        text = msg.text,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (msg.isUser) Color.White else FluentColors.TextPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (state.isThinking) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = FluentColors.OneDriveBlue)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = { Text("Hỏi từ vựng, ngữ pháp, lộ trình...") },
+                        shape = CircleShape
+                    )
+                    IconButton(
+                        onClick = {
+                            if (input.isNotBlank()) {
+                                viewModel.sendTutorMessage(input)
+                                input = ""
+                            }
+                        },
+                        enabled = !state.isThinking && input.isNotBlank()
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Gửi", tint = FluentColors.OneDriveBlue)
+                    }
                 }
             }
         }
