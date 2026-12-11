@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.PulseHaloNode
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
@@ -293,7 +294,13 @@ private fun GrammarTreeRoadmapSection(
                             if (isStageLocked) {
                                 Icon(Icons.Outlined.Lock, contentDescription = "Đã khóa", tint = FluentColors.TextSecondary, modifier = Modifier.size(16.dp))
                             } else {
-                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(stage.accentColor))
+                                PulseHaloNode(
+                                    isActive = isFrontierStage,
+                                    color = stage.accentColor,
+                                    modifier = Modifier.size(18.dp)
+                                ) {
+                                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(stage.accentColor))
+                                }
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(stage.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, color = if (isStageLocked) FluentColors.TextSecondary else FluentColors.TextPrimary)

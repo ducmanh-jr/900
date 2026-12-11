@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountTree
@@ -524,10 +525,14 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             )
         },
         bottomBar = {
-            androidx.compose.foundation.layout.Column {
-                HorizontalDivider(thickness = 1.dp, color = FluentColors.Divider)
+            Surface(
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                color = FluentColors.SurfaceCard,
+                shadowElevation = 10.dp,
+                border = BorderStroke(1.dp, FluentColors.Divider)
+            ) {
                 NavigationBar(
-                    containerColor = FluentColors.SurfaceCard,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
                     tonalElevation = 0.dp
                 ) {
                     tabs.forEachIndexed { idx, (label, icon) ->

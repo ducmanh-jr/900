@@ -93,6 +93,7 @@ import com.englishlearning.app.ui.PracticeSessionState
 import com.englishlearning.app.ui.SectionCheckState
 import com.englishlearning.app.ui.SectionCheckType
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.AnimatedAudioWaveform
 import com.englishlearning.app.ui.TappablePassageText
 import com.englishlearning.app.ui.TappedWordLookupState
 import com.englishlearning.app.ui.ToeicViewModel
@@ -335,8 +336,15 @@ fun PracticeRunnerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("Audio Listening (${ttsSpeed}x)", fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
+                                AnimatedAudioWaveform(
+                                    isPlaying = ttsState.isPlaying,
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.75f)
+                                        .height(22.dp),
+                                    barColor = FluentColors.OneDriveBlue
+                                )
                                 if (ttsState.isPlaying) {
                                     Text(
                                         text = if (ttsState.totalLines > 1 && ttsState.activeLineIndex >= 0) {

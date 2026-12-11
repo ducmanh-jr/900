@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
@@ -559,11 +562,38 @@ fun MockTestScreen(
                                 }
                             }
                             if (completedSessions.isEmpty()) {
-                                Text(
-                                    text = "Chưa có bài thi nào hoàn thành. Hãy thử bài Diagnostic 28 câu để xác định trình độ đầu vào.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = FluentColors.TextSecondary
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = FluentColors.OneDriveBlueTint,
+                                        modifier = Modifier.size(56.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Outlined.Quiz,
+                                                contentDescription = null,
+                                                tint = FluentColors.OneDriveBlue,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "Chưa có bài thi nào hoàn thành. Hãy thử bài Diagnostic 28 câu để xác định trình độ đầu vào.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = FluentColors.TextSecondary
+                                    )
+                                    Tactile3DButton(
+                                        onClick = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) }
+                                    ) {
+                                        Text("Bắt đầu Đo trình độ (28 câu)", color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             } else {
                                 completedSessions.forEach { session ->
                                     Surface(

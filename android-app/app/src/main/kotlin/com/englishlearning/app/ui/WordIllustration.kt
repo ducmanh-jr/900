@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.englishlearning.app.ui.effects.ShimmerBox
 import com.englishlearning.app.ui.theme.FluentColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,9 +46,11 @@ fun WordIllustration(
     if (imagePath.isBlank()) return
     val context = LocalContext.current
     var bitmap by remember(imagePath) { mutableStateOf(VocabImageCache.cache.get(imagePath)) }
+    var isLoading by remember(imagePath) { mutableStateOf(bitmap == null) }
 
     LaunchedEffect(imagePath) {
         if (bitmap == null) {
+            isLoading = true
             val loaded = withContext(Dispatchers.IO) {
                 val isAtlas = imagePath.startsWith("atlas:")
                 val fileName = if (isAtlas) {
@@ -105,6 +108,7 @@ fun WordIllustration(
                 VocabImageCache.cache.put(imagePath, loaded)
                 bitmap = loaded
             }
+            isLoading = false
         }
     }
 
@@ -122,6 +126,8 @@ fun WordIllustration(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
+        } else if (isLoading) {
+            ShimmerBox(modifier = Modifier.fillMaxSize(), cornerRadius = cornerRadiusDp.dp)
         } else {
             Icon(
                 imageVector = Icons.Outlined.Image,

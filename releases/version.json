@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  21,
-    "versionName":  "2.1.0",
+    "versionCode":  22,
+    "versionName":  "2.2.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "3c1ff85b638bfd2755ead7a55e78f982cab4a9f34766c659d516b9311427f5e7",
-    "releaseNotes":  "Nâng cấp thuật toán dự đoán điểm TOEIC thông minh (Bayesian + IRT + Độ phủ 7 Part + Ngưỡng bằng chứng tối thiểu \u003e= 3 câu/kỹ năng), khắc phục lỗi nhảy 500 điểm khi chưa thi.",
-    "publishedAt":  "2026-12-11T22:43:56.3773358+07:00"
+    "apkSha256":  "69047b7c32b477eb096a27aea1415d993d1351217b4eb3cbe2110931abc95cd1",
+    "releaseNotes":  "Nâng cấp chi tiết UI/UX: Shimmer loading ảnh từ vựng, sóng âm thanh AnimatedAudioWaveform khi nghe, Pulse Halo cho giai đoạn Ngữ pháp đang học, thanh BottomBar bo nổi và Empty State Thi thử với nút 3D.",
+    "publishedAt":  "2026-12-11T23:06:26.9430736+07:00"
 }

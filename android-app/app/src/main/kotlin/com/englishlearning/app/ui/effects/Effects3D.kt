@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -524,5 +525,114 @@ fun Spatial3DCard(
             } else Modifier,
             content = content
         )
+    }
+}
+
+/**
+ * Animated shimmer loading surface for image/content placeholders.
+ */
+@Composable
+fun ShimmerBox(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 14.dp
+) {
+    val infinite = rememberInfiniteTransition(label = "shimmer")
+    val shift by infinite.animateFloat(
+        initialValue = -200f,
+        targetValue = 600f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmerShift"
+    )
+    val base = FluentColors.SubtleSurface
+    val highlight = FluentColors.SurfaceCard
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(base, highlight, base),
+                    start = Offset(shift, 0f),
+                    end = Offset(shift + 220f, 180f)
+                )
+            )
+    )
+}
+
+/**
+ * Animated 14-bar equalizer waveform for Listening & Hands-Free audio cards.
+ */
+@Composable
+fun AnimatedAudioWaveform(
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+    barColor: Color = FluentColors.OneDriveBlue
+) {
+    val infinite = rememberInfiniteTransition(label = "waveform")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 6.283f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wavePhase"
+    )
+    Canvas(modifier = modifier) {
+        val barCount = 16
+        val gap = 4f
+        val barWidth = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(3f)
+        for (i in 0 until barCount) {
+            val factor = if (isPlaying) {
+                0.28f + 0.72f * ((sin(phase + i * 0.65f) + 1f) * 0.5f)
+            } else {
+                0.22f + 0.14f * ((i % 3) / 2f)
+            }
+            val barHeight = (size.height * factor).coerceAtLeast(6f)
+            val x = i * (barWidth + gap)
+            val y = (size.height - barHeight) / 2f
+            drawRoundRect(
+                color = if (isPlaying) barColor else barColor.copy(alpha = 0.35f),
+                topLeft = Offset(x, y),
+                size = Size(barWidth, barHeight),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+            )
+        }
+    }
+}
+
+/**
+ * Breathing halo ring to highlight the user's active stage/unit node.
+ */
+@Composable
+fun PulseHaloNode(
+    isActive: Boolean,
+    color: Color = FluentColors.OneDriveBlue,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val infinite = rememberInfiniteTransition(label = "pulseNode")
+    val pulse by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulseRadius"
+    )
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (isActive) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val r = (size.minDimension * 0.5f) * (0.85f + 0.35f * pulse)
+                drawCircle(
+                    color = color.copy(alpha = (1f - pulse) * 0.38f),
+                    radius = r
+                )
+            }
+        }
+        content()
     }
 }
