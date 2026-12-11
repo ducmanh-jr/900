@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  19,
-    "versionName":  "1.9.0",
+    "versionCode":  20,
+    "versionName":  "2.0.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "0b8654ad23096cf506ee1331d6ba3af01fe397ed7050f66da9a39224c980ea76",
-    "releaseNotes":  "Nâng cấp hiệu ứng 3D thật: Konfetti 3D pháo hoa vật lý, Huy chương vàng 3D xoay đa lớp + AGSL Holographic Shader (Android 13+), Thẻ thưởng 3D nghiêng theo tay \u0026 Lật thẻ Flashcard 3D 180 độ.",
-    "publishedAt":  "2026-12-11T21:55:33.5481876+07:00"
+    "apkSha256":  "a5e275b051f05a867ab1c2c587c97aba561af26a40d4e4a5ace7102c2d741e4f",
+    "releaseNotes":  "Thiết kế lại Giao diện v2.0: Bảng màu Trắng sứ \u0026 Royal Indigo tinh tế, Trang chủ Bento 3D mới hoàn toàn (Hero nghiêng 3D + Progress3DRing + Nút bấm nổi Tactile 3D), và hiệu ứng 3D xuyên suốt toàn app.",
+    "publishedAt":  "2026-12-11T22:27:37.6815716+07:00"
 }

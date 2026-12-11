@@ -1,6 +1,8 @@
 package com.englishlearning.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,23 +24,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.AutoGraph
-import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.BookmarkAdded
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.HistoryEdu
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -58,11 +63,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.englishlearning.app.ui.FluentCard
-import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.Holographic3DCard
+import com.englishlearning.app.ui.effects.Progress3DRing
+import com.englishlearning.app.ui.effects.Spatial3DCard
+import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.core.database.DailyActivityEntity
@@ -72,6 +83,9 @@ import com.englishlearning.core.database.VocabBookmark
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.DailySummary
 import com.englishlearning.core.model.StudyMission
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -106,600 +120,531 @@ fun DashboardScreen(
     onOpenLearningTree: () -> Unit = {}
 ) {
     val score = dashboard.estimatedScore
-    var expandPartStats by remember { mutableStateOf(false) }
+    val animatedTotalScore by animateIntAsState(
+        targetValue = score.totalScore,
+        animationSpec = tween(durationMillis = 850),
+        label = "heroScoreAnim"
+    )
+    var expandInsights by remember { mutableStateOf(false) }
     var expandSystemMenu by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Only surface update banner when a newer release exists
         if (availableUpdate != null) {
             item {
-                FluentCard(
-                    borderColor = FluentColors.SuccessGreen.copy(alpha = 0.45f),
-                    containerColor = FluentColors.SuccessTint,
+                Spatial3DCard(
+                    containerColor = FluentColors.OneDriveBlueTint,
+                    borderColor = FluentColors.OneDriveBlue.copy(alpha = 0.35f),
                     onClick = onOpenUpdateDialog
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        FluentIconBadge(
-                            icon = Icons.Outlined.SystemUpdate,
-                            tint = FluentColors.SuccessGreen,
-                            bg = FluentColors.SurfaceCard
-                        )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Có bản cập nhật mới v${availableUpdate.versionName}",
-                                fontWeight = FontWeight.Bold,
-                                color = FluentColors.SuccessGreen
-                            )
-                            Text(
-                                text = "Chạm để tải & cài đè giữ nguyên toàn bộ dữ liệu.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = FluentColors.TextPrimary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (vocabBookmark != null && !vocabBookmark.wordLemma.isNullOrBlank()) {
-            item {
-                FluentCard(
-                    containerColor = FluentColors.OneDriveBlueTint,
-                    onClick = onResumeVocab
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        FluentIconBadge(
-                            icon = Icons.Outlined.PlayArrow,
-                            tint = FluentColors.OneDriveBlue,
-                            bg = FluentColors.SurfaceCard
-                        )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Tiếp tục Từ vựng · Unit ${vocabBookmark.unitIndex + 1}",
-                                fontWeight = FontWeight.Bold,
-                                color = FluentColors.OneDriveBlueDark
-                            )
-                            Text(
-                                text = "Buổi trước bạn đang dừng ở từ \"${vocabBookmark.wordLemma}\". Chạm để học tiếp ngay.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = FluentColors.TextPrimary
-                            )
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = FluentColors.OneDriveBlueDark
-                        )
-                    }
-                }
-            }
-        }
-
-        // 1. TOEIC 900 Compass Card (Focused, clear primary CTA)
-        item {
-            FluentCard(
-                borderColor = FluentColors.OneDriveBlue.copy(alpha = 0.25f),
-                containerColor = FluentColors.OneDriveBlueTint
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = "Điểm ước tính hiện tại",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = FluentColors.TextSecondary
-                            )
-                            Row(verticalAlignment = Alignment.Bottom) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = FluentColors.OneDriveBlue)
+                            Column {
                                 Text(
-                                    text = "${score.totalScore}",
-                                    style = MaterialTheme.typography.headlineLarge,
+                                    "Có bản cập nhật mới v${availableUpdate.versionName}",
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = FluentColors.OneDriveBlueDark
                                 )
                                 Text(
-                                    text = " / ${score.targetScore}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = FluentColors.TextSecondary,
-                                    modifier = Modifier.padding(bottom = 4.dp)
+                                    "Chạm để cập nhật ngay",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.TextSecondary
                                 )
                             }
                         }
-                        TagPill(
-                            text = score.stage.scoreRange,
-                            textColor = FluentColors.OneDriveBlueDark,
-                            bgColor = FluentColors.SurfaceCard
-                        )
+                        TagPill("Cập nhật", textColor = Color.White, bgColor = FluentColors.OneDriveBlue)
                     }
+                }
+            }
+        }
 
+        // TIER 1: Spatial 3D Score Hero Card
+        item {
+            Holographic3DCard(modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = FluentColors.SurfaceCard,
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.20f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        FluentColors.SurfaceCard,
+                                        FluentColors.OneDriveBlueTint.copy(alpha = 0.65f),
+                                        FluentColors.AccentVioletTint.copy(alpha = 0.50f)
+                                    )
+                                )
+                            )
+                            .padding(18.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TagPill(
+                                            text = score.stage.scoreRange,
+                                            textColor = FluentColors.OneDriveBlueDark,
+                                            bgColor = FluentColors.SurfaceCard
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = FluentColors.WarningTint
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.LocalFireDepartment,
+                                                    contentDescription = null,
+                                                    tint = FluentColors.WarningAmber,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    "${dailySummary.streakDays} ngày",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = FluentColors.WarningAmber
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(verticalAlignment = Alignment.Bottom) {
+                                        Text(
+                                            text = "$animatedTotalScore",
+                                            style = MaterialTheme.typography.displaySmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = FluentColors.TextPrimary
+                                        )
+                                        Text(
+                                            text = " / ${score.targetScore} TOEIC",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = FluentColors.TextSecondary,
+                                            modifier = Modifier
+                                                .padding(bottom = 6.dp, start = 4.dp)
+                                                .clickable { showTargetPicker = !showTargetPicker }
+                                        )
+                                    }
+
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text(
+                                            "Nghe ${score.listeningScore}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = FluentColors.OneDriveBlue
+                                        )
+                                        Text("·", color = FluentColors.TextSecondary)
+                                        Text(
+                                            "Đọc ${score.readingScore}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = FluentColors.AccentViolet
+                                        )
+                                    }
+                                }
+
+                                val progressFraction = (score.totalScore.toFloat() / score.targetScore.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                Progress3DRing(
+                                    progress = progressFraction,
+                                    size = 86.dp,
+                                    strokeWidth = 9.dp
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            "${(progressFraction * 100).toInt()}%",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = FluentColors.OneDriveBlueDark
+                                        )
+                                        Text(
+                                            "Mục tiêu",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = FluentColors.TextSecondary
+                                        )
+                                    }
+                                }
+                            }
+
+                            AnimatedVisibility(visible = showTargetPicker) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    listOf(550, 650, 750, 850, 900, 990).forEach { target ->
+                                        FilterChip(
+                                            selected = score.targetScore == target,
+                                            onClick = {
+                                                onUpdateTargetScore(target)
+                                                showTargetPicker = false
+                                            },
+                                            label = { Text("$target", style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // TIER 2A: Primary Tactile 3D CTA Button
+        item {
+            val primaryLabel = when {
+                vocabBookmark != null -> "Học tiếp: Unit ${vocabBookmark.unitIndex + 1}" +
+                    (vocabBookmark.wordLemma?.let { " · $it" } ?: "")
+                dashboard.dueVocabCount > 0 -> "Ôn ngay ${dashboard.dueVocabCount} từ đến hạn FSRS"
+                else -> "Luyện nhanh 10 câu TOEIC hôm nay"
+            }
+            val primaryAction = when {
+                vocabBookmark != null -> onResumeVocab
+                dashboard.dueVocabCount > 0 -> onOpenDueVocab
+                else -> onStartQuick10
+            }
+
+            Tactile3DButton(
+                onClick = primaryAction,
+                topColor = FluentColors.OneDriveBlue,
+                edgeColor = FluentColors.OneDriveBlueDark
+            ) {
+                Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = primaryLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // TIER 2B: 2x2 Bento Action Grid
+        item {
+            val xpTarget = studyGoals.dailyTargetXp.coerceAtLeast(1)
+            val xpGoalProgress = (dailySummary.todayXp.toFloat() / xpTarget).coerceIn(0f, 1f)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BentoTileCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Mục tiêu ngày",
+                        subtitle = "${dailySummary.todayXp}/${studyGoals.dailyTargetXp} XP · ${dailySummary.dueCount} từ ôn",
+                        icon = Icons.Outlined.Flag,
+                        accentColor = FluentColors.SuccessGreen,
+                        tintColor = FluentColors.SuccessTint,
+                        progress = xpGoalProgress,
+                        onClick = onOpenGoalsDialog
+                    )
+                    BentoTileCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Cây Lộ trình",
+                        subtitle = "4 Giai đoạn · Mở khóa kỹ năng",
+                        icon = Icons.Outlined.AccountTree,
+                        accentColor = FluentColors.AccentViolet,
+                        tintColor = FluentColors.AccentVioletTint,
+                        onClick = onOpenLearningTree
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BentoTileCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Sổ tay lỗi sai",
+                        subtitle = if (dashboard.unresolvedMistakesCount > 0) "${dashboard.unresolvedMistakesCount} câu cần sửa" else "Đã sạch lỗi sai",
+                        icon = Icons.Outlined.HistoryEdu,
+                        accentColor = if (dashboard.unresolvedMistakesCount > 0) FluentColors.ErrorRed else FluentColors.SuccessGreen,
+                        tintColor = if (dashboard.unresolvedMistakesCount > 0) FluentColors.ErrorTint else FluentColors.SuccessTint,
+                        onClick = onOpenMistakes
+                    )
+                    BentoTileCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Đo trình độ",
+                        subtitle = "Chẩn đoán nhanh & Lộ trình",
+                        icon = Icons.Outlined.Quiz,
+                        accentColor = FluentColors.AccentCyan,
+                        tintColor = FluentColors.AccentCyanTint,
+                        onClick = onStartDiagnostic
+                    )
+                }
+            }
+        }
+
+        // TIER 3A: Clean 7-Day Streak Strip
+        item {
+            Spatial3DCard {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Mục tiêu hiện tại: ${score.targetScore}/990",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FluentColors.OneDriveBlueDark
+                            "Nhịp học 7 ngày qua",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = FluentColors.TextPrimary
                         )
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { showTargetPicker = true }
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.OneDriveBlueDark)
-                            Text("Đổi mục tiêu", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlueDark, fontWeight = FontWeight.SemiBold)
-                        }
+                        Text(
+                            "${dailySummary.todayXp} XP hôm nay",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FluentColors.OneDriveBlue
+                        )
                     }
-
-                    LinearProgressIndicator(
-                        progress = { (score.totalScore.toFloat() / score.targetScore).coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                            .clip(CircleShape),
-                        color = FluentColors.OneDriveBlue,
-                        trackColor = FluentColors.SurfaceCard
-                    )
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            color = FluentColors.SurfaceCard
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        val today = LocalDate.now()
+                        val activeDates = recentActivities.filter { it.xpEarned > 0 }.map { it.activityDate }.toSet()
+                        for (offset in 6 downTo 0) {
+                            val d = today.minusDays(offset.toLong())
+                            val done = d.toString() in activeDates || (offset == 0 && dailySummary.todayXp > 0)
+                            val dayLabel = d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("vi", "VN")).take(2)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("Listening", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(if (done) FluentColors.SuccessTint else FluentColors.SubtleSurface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (done) {
+                                        Icon(
+                                            Icons.Outlined.CheckCircle,
+                                            contentDescription = null,
+                                            tint = FluentColors.SuccessGreen,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            "${d.dayOfMonth}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = FluentColors.TextSecondary
+                                        )
+                                    }
+                                }
                                 Text(
-                                    text = if (score.listeningScore > 0) "${score.listeningScore}/495" else "--",
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            color = FluentColors.SurfaceCard
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Reading", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                                Text(
-                                    text = if (score.readingScore > 0) "${score.readingScore}/495" else "--",
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.bodySmall
+                                    dayLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (offset == 0) FluentColors.OneDriveBlue else FluentColors.TextSecondary,
+                                    fontWeight = if (offset == 0) FontWeight.Bold else FontWeight.Normal
                                 )
                             }
                         }
                     }
+                }
+            }
+        }
 
-                    Text(
-                        text = dashboard.recommendationHeadline,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FluentColors.TextPrimary
-                    )
-
-                    val primaryMission = dashboard.missions.firstOrNull()
+        // TIER 3B: Collapsible Analytics & Weak Skills
+        item {
+            Spatial3DCard(onClick = { expandInsights = !expandInsights }) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
-                            onClick = {
-                                if (!dashboard.diagnosticCompleted) onStartDiagnostic()
-                                else if (primaryMission != null) onLaunchMission(primaryMission)
-                                else onStartQuick10()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
-                        ) {
-                            Icon(
-                                if (!dashboard.diagnosticCompleted) Icons.Outlined.Assessment else Icons.Outlined.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.size(6.dp))
-                            Text(if (!dashboard.diagnosticCompleted) "Làm Diagnostic Test" else "Học nhiệm vụ ưu tiên")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.AutoGraph, contentDescription = null, tint = FluentColors.OneDriveBlue)
+                            Column {
+                                Text("Phân tích & Điểm yếu từng Part", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    dashboard.recommendationHeadline,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-
-                        OutlinedButton(
-                            onClick = onStartQuick10,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, FluentColors.OneDriveBlue)
-                        ) {
-                            Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(16.dp), tint = FluentColors.OneDriveBlue)
-                            Spacer(Modifier.size(4.dp))
-                            Text("10 câu", color = FluentColors.OneDriveBlue)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Daily / Weekly / Monthly Goals + Reminder Card
-        item {
-            StudyGoalsSummaryCard(
-                dailySummary = dailySummary,
-                recentActivities = recentActivities,
-                studyGoals = studyGoals,
-                onOpenGoalsDialog = onOpenGoalsDialog
-            )
-        }
-
-        item {
-            FluentCard(onClick = onOpenLearningTree) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    FluentIconBadge(
-                        icon = Icons.Outlined.Map,
-                        tint = FluentColors.OneDriveBlueDark,
-                        bg = FluentColors.OneDriveBlueTint
-                    )
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Sơ đồ cây Lộ trình 4 Giai đoạn", fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
-                        Text("14 bài học trọng tâm từ Nền tảng 400 đến Tinh thông 900+", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
-                    }
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = FluentColors.TextSecondary)
-                }
-            }
-        }
-
-        // 2. Clickable Quick Metrics Strip
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(onClick = onOpenDueVocab),
-                    shape = RoundedCornerShape(14.dp),
-                    color = FluentColors.SurfaceCard,
-                    border = BorderStroke(1.dp, FluentColors.SubtleBorder)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("${dailySummary.dueCount}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = FluentColors.OneDriveBlue)
-                        Text("Từ đến hạn", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                    }
-                }
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(onClick = onOpenMistakes),
-                    shape = RoundedCornerShape(14.dp),
-                    color = FluentColors.SurfaceCard,
-                    border = BorderStroke(1.dp, FluentColors.SubtleBorder)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("${dashboard.unresolvedMistakesCount}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = FluentColors.WarningAmber)
-                        Text("Sổ lỗi", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                    }
-                }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = FluentColors.SurfaceCard,
-                    border = BorderStroke(1.dp, FluentColors.SubtleBorder)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("${dailySummary.todayXp}/${dailySummary.dailyGoalXp}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = FluentColors.SuccessGreen)
-                        Text(
-                            text = if (dailySummary.streakDays > 0) "XP · Chuỗi ${dailySummary.streakDays}d" else "XP hôm nay",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FluentColors.TextSecondary
+                        Icon(
+                            if (expandInsights) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = FluentColors.TextSecondary
                         )
                     }
+
+                    AnimatedVisibility(visible = expandInsights) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HorizontalDivider(color = FluentColors.Divider)
+                            val maxXp = (recentActivities.maxOfOrNull { it.xpEarned } ?: 50).coerceAtLeast(30)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                recentActivities.takeLast(14).forEach { act ->
+                                    val ratio = (act.xpEarned.toFloat() / maxXp).coerceIn(0.08f, 1f)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height((60 * ratio).dp)
+                                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                            .background(if (act.xpEarned > 0) FluentColors.OneDriveBlue else FluentColors.SubtleSurface)
+                                    )
+                                }
+                            }
+
+                            if (weakSkills.isNotEmpty()) {
+                                Text("Kỹ năng cần ưu tiên:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                weakSkills.take(3).forEach { skill ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "${skill.skillTag} (${skill.accuracyPercent}%)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(onClick = { onStartSkillDrill(skill.skillTag) }) {
+                                            Text("Luyện ngay")
+                                        }
+                                    }
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = onOpenRoadmap,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Mở Lộ trình chi tiết")
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // 3. Top 3 Priority Missions (Concise, no visual overload)
+        // Today's Missions
         if (dashboard.missions.isNotEmpty()) {
             item {
                 Text(
-                    text = "Đề xuất cho hôm nay",
+                    "Nhiệm vụ đề xuất hôm nay",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = FluentColors.TextPrimary
                 )
             }
             items(dashboard.missions.take(3), key = { it.id }) { mission ->
-                FluentCard(onClick = { onLaunchMission(mission) }) {
+                Spatial3DCard(onClick = { onLaunchMission(mission) }) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FluentIconBadge(icon = Icons.Outlined.PlayArrow)
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                TagPill(mission.priorityTag)
-                                Text(mission.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            }
-                            Text(mission.detail, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary, maxLines = 2)
+                            Text(mission.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(mission.detail, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
                         }
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = FluentColors.TextSecondary)
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = null,
+                            tint = FluentColors.OneDriveBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
         }
 
-        // 4. Collapsible Part 1-7 Mastery Breakdown (Collapsed by default!)
+        // Collapsible System & Backup Footer
         item {
-            FluentCard(onClick = { expandPartStats = !expandPartStats }) {
-                Column(modifier = Modifier.padding(14.dp)) {
+            Spatial3DCard(
+                containerColor = FluentColors.SubtleSurface,
+                onClick = { expandSystemMenu = !expandSystemMenu }
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.AutoGraph, contentDescription = null, tint = FluentColors.OneDriveBlue, modifier = Modifier.size(20.dp))
-                            Column {
-                                Text("Phân tích năng lực 7 Part", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                Text("Chạm để xem độ chính xác & tốc độ từng Part", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                            }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Settings, contentDescription = null, tint = FluentColors.TextSecondary, modifier = Modifier.size(18.dp))
+                            Text("Hệ thống · $currentVersionLabel · $totalQuestionsCount câu", style = MaterialTheme.typography.labelMedium, color = FluentColors.TextSecondary)
                         }
-                        Icon(
-                            if (expandPartStats) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = null,
-                            tint = FluentColors.TextSecondary
-                        )
-                    }
-
-                    AnimatedVisibility(visible = expandPartStats) {
-                        Column(
-                            modifier = Modifier.padding(top = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            HorizontalDivider(color = FluentColors.Divider)
-                            score.partPerformances.forEach { stat ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(stat.part.titleVi, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                                        Text(
-                                            text = if (stat.totalAttempts > 0) "${stat.correctCount}/${stat.totalAttempts} đúng · TB ${stat.avgTimeSec}s/câu" else "Chưa làm",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (stat.isSlowTrap) FluentColors.WarningAmber else FluentColors.TextSecondary
-                                        )
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        if (stat.isSlowTrap) {
-                                            TagPill("Chậm", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
-                                        }
-                                        Text(
-                                            text = if (stat.totalAttempts > 0) "${stat.accuracyPercent}%" else "--",
-                                            fontWeight = FontWeight.Bold,
-                                            color = when {
-                                                stat.totalAttempts == 0 -> FluentColors.TextSecondary
-                                                stat.accuracyPercent >= 80 -> FluentColors.SuccessGreen
-                                                stat.accuracyPercent >= 60 -> FluentColors.OneDriveBlue
-                                                else -> FluentColors.WarningAmber
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            if (recentActivities.isNotEmpty()) {
-                                HorizontalDivider(color = FluentColors.Divider)
-                                Text("Hoạt động gần đây (XP / ngày)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                val maxXp = (recentActivities.maxOfOrNull { it.xpEarned } ?: 50).coerceAtLeast(50)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(64.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.Bottom
-                                ) {
-                                    recentActivities.takeLast(14).forEach { act ->
-                                        val ratio = (act.xpEarned.toFloat() / maxXp).coerceIn(0.08f, 1f)
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Bottom
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height((46f * ratio).dp)
-                                                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                                    .background(
-                                                        if (act.goalCompleted) FluentColors.SuccessGreen
-                                                        else FluentColors.OneDriveBlue.copy(alpha = 0.65f)
-                                                    )
-                                            )
-                                            Spacer(Modifier.height(2.dp))
-                                            Text(
-                                                text = act.activityDate.takeLast(2),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = FluentColors.TextSecondary
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            if (weakSkills.isNotEmpty()) {
-                                HorizontalDivider(color = FluentColors.Divider)
-                                Text("Chủ điểm hay sai cần xử lý ngay", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                weakSkills.forEach { sk ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(sk.skillTag, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                                            Text(
-                                                "Part ${sk.partCode} · Đúng ${sk.accuracyPercent}% (${sk.totalAttempts} câu)",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = FluentColors.WarningAmber
-                                            )
-                                        }
-                                        TextButton(onClick = { onStartSkillDrill(sk.skillTag) }) {
-                                            Text("Luyện")
-                                        }
-                                    }
-                                }
-                            }
-                            Text(
-                                text = "* Điểm số trên app là điểm ước tính thực hành; đề thi chính thức ETS quy đổi theo phương pháp thống kê.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = FluentColors.TextSecondary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 5. Collapsible System, Roadmap, OTA & Licenses (Collapsed by default!)
-        item {
-            FluentCard(onClick = { expandSystemMenu = !expandSystemMenu }) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.Settings, contentDescription = null, tint = FluentColors.TextSecondary, modifier = Modifier.size(20.dp))
-                            Column {
-                                Text("Hệ thống & Cập nhật ($currentVersionLabel)", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                Text("$totalQuestionsCount câu hỏi · Lộ trình 4 giai đoạn · Bản quyền", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                            }
-                        }
-                        Icon(
-                            if (expandSystemMenu) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = null,
-                            tint = FluentColors.TextSecondary
-                        )
+                        Icon(if (expandSystemMenu) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, tint = FluentColors.TextSecondary)
                     }
 
                     AnimatedVisibility(visible = expandSystemMenu) {
-                        Column(
-                            modifier = Modifier.padding(top = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            HorizontalDivider(color = FluentColors.Divider)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = onOpenRoadmap,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Map, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("Lộ trình 900", style = MaterialTheme.typography.labelMedium)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = onExportBackup, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Sao lưu", style = MaterialTheme.typography.labelSmall)
                                 }
-                                OutlinedButton(
-                                    onClick = onOpenLicenses,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("Bản quyền", style = MaterialTheme.typography.labelMedium)
+                                OutlinedButton(onClick = onImportBackup, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Khôi phục", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = onExportBackup,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("Xuất sao lưu", style = MaterialTheme.typography.labelMedium)
-                                }
-                                OutlinedButton(
-                                    onClick = onImportBackup,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("Khôi phục", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                TextButton(
-                                    onClick = if (availableUpdate != null) onOpenUpdateDialog else onCheckForUpdate,
-                                    enabled = !isCheckingUpdate
-                                ) {
-                                    Text(
-                                        when {
-                                            isCheckingUpdate -> "Đang kiểm tra..."
-                                            availableUpdate != null -> "Cập nhật v${availableUpdate.versionName}"
-                                            else -> "Kiểm tra cập nhật OTA"
-                                        }
-                                    )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = onCheckForUpdate, enabled = !isCheckingUpdate, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (isCheckingUpdate) "Đang kiểm..." else "Kiểm tra OTA", style = MaterialTheme.typography.labelSmall)
                                 }
                                 if (pendingSyncCount > 0) {
-                                    TextButton(onClick = onTriggerSync) {
-                                        Icon(Icons.Outlined.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.size(4.dp))
-                                        Text("Đồng bộ ($pendingSyncCount)")
+                                    OutlinedButton(onClick = onTriggerSync, modifier = Modifier.weight(1f)) {
+                                        Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Đồng bộ ($pendingSyncCount)", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                } else {
+                                    OutlinedButton(onClick = onOpenLicenses, modifier = Modifier.weight(1f)) {
+                                        Text("Bản quyền", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -709,179 +654,62 @@ fun DashboardScreen(
             }
         }
     }
-
-    if (showTargetPicker) {
-        val presets = listOf(550, 650, 750, 800, 850, 900, 950, 990)
-        AlertDialog(
-            onDismissRequest = { showTargetPicker = false },
-            title = { Text("Chọn mục tiêu điểm TOEIC", fontWeight = FontWeight.Bold) },
-            text = {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    presets.forEach { pt ->
-                        FilterChip(
-                            selected = score.targetScore == pt,
-                            onClick = {
-                                onUpdateTargetScore(pt)
-                                showTargetPicker = false
-                            },
-                            label = { Text("$pt") }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showTargetPicker = false }) {
-                    Text("Đóng")
-                }
-            }
-        )
-    }
 }
 
 @Composable
-private fun StudyGoalsSummaryCard(
-    dailySummary: DailySummary,
-    recentActivities: List<DailyActivityEntity>,
-    studyGoals: StudyGoalSettings,
-    onOpenGoalsDialog: () -> Unit
+private fun BentoTileCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    tintColor: Color,
+    progress: Float? = null,
+    onClick: () -> Unit
 ) {
-    val today = java.time.LocalDate.now()
-    val weekStart = today.with(java.time.DayOfWeek.MONDAY).toString()
-    val monthStart = today.withDayOfMonth(1).toString()
-
-    val weekItems = remember(recentActivities, weekStart) {
-        recentActivities.filter { it.activityDate >= weekStart }
-    }
-    val monthItems = remember(recentActivities, monthStart) {
-        recentActivities.filter { it.activityDate >= monthStart }
-    }
-
-    val weekXp = maxOf(dailySummary.todayXp, weekItems.sumOf { it.xpEarned })
-    val weekDays = maxOf(if (dailySummary.todayXp > 0) 1 else 0, weekItems.count { it.xpEarned > 0 || it.minutesLearned > 0 })
-    val monthXp = maxOf(weekXp, monthItems.sumOf { it.xpEarned })
-    val monthDays = maxOf(weekDays, monthItems.count { it.xpEarned > 0 || it.minutesLearned > 0 })
-
-    val reminderLabel = if (studyGoals.reminderEnabled) {
-        String.format(java.util.Locale.US, "Nhắc học %02d:%02d hằng ngày", studyGoals.reminderHour, studyGoals.reminderMinute)
-    } else {
-        "Chưa bật nhắc giờ"
-    }
-
-    FluentCard(onClick = onOpenGoalsDialog) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    Spatial3DCard(
+        modifier = modifier,
+        onClick = onClick
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tintColor),
+                contentAlignment = Alignment.Center
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(
-                        Icons.Outlined.NotificationsActive,
-                        contentDescription = null,
-                        tint = if (studyGoals.reminderEnabled) FluentColors.OneDriveBlue else FluentColors.TextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text("Mục tiêu Ngày / Tuần / Tháng", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                }
-                TagPill(
-                    text = reminderLabel,
-                    textColor = if (studyGoals.reminderEnabled) FluentColors.SuccessGreen else FluentColors.TextSecondary,
-                    bgColor = if (studyGoals.reminderEnabled) FluentColors.SuccessTint else FluentColors.SubtleSurface
+                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = FluentColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = FluentColors.TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = accentColor,
+                    trackColor = tintColor
                 )
             }
-
-            GoalProgressRow(
-                label = "Hôm nay",
-                valueText = "${dailySummary.todayXp} / ${studyGoals.dailyTargetXp} XP",
-                progress = dailySummary.todayXp.toFloat() / studyGoals.dailyTargetXp.coerceAtLeast(1)
-            )
-            GoalProgressRow(
-                label = "Tuần này",
-                valueText = "$weekXp / ${studyGoals.weeklyTargetXp} XP · $weekDays/${studyGoals.weeklyTargetDays} ngày",
-                progress = weekXp.toFloat() / studyGoals.weeklyTargetXp.coerceAtLeast(1)
-            )
-            GoalProgressRow(
-                label = "Tháng này",
-                valueText = "$monthXp / ${studyGoals.monthlyTargetXp} XP · $monthDays/${studyGoals.monthlyTargetDays} ngày",
-                progress = monthXp.toFloat() / studyGoals.monthlyTargetXp.coerceAtLeast(1)
-            )
-
-            // 7-Day Streak Calendar Strip (T2..CN)
-            val monday = today.with(java.time.DayOfWeek.MONDAY)
-            val activeDates = remember(recentActivities, dailySummary.todayXp) {
-                val set = recentActivities.filter { it.xpEarned > 0 || it.minutesLearned > 0 }.map { it.activityDate }.toMutableSet()
-                if (dailySummary.todayXp > 0) set.add(today.toString())
-                set
-            }
-            val dayLabels = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                dayLabels.forEachIndexed { idx, lbl ->
-                    val dStr = monday.plusDays(idx.toLong()).toString()
-                    val isDone = dStr in activeDates
-                    val isToday = dStr == today.toString()
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (isToday) FluentColors.OneDriveBlueDark else FluentColors.TextSecondary)
-                        Surface(
-                            modifier = Modifier.size(26.dp),
-                            shape = CircleShape,
-                            color = if (isDone) FluentColors.SuccessGreen else FluentColors.SubtleSurface,
-                            border = BorderStroke(
-                                if (isToday) 1.5.dp else 1.dp,
-                                if (isToday) FluentColors.OneDriveBlue else FluentColors.SubtleBorder
-                            )
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = if (isDone) "✓" else "·",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDone) androidx.compose.ui.graphics.Color.White else FluentColors.TextSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
-    }
-}
-
-@Composable
-private fun GoalProgressRow(
-    label: String,
-    valueText: String,
-    progress: Float
-) {
-    val clamped = progress.coerceIn(0f, 1f)
-    val reached = progress >= 1f
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = if (reached) "$valueText · Đạt!" else valueText,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (reached) FontWeight.Bold else FontWeight.Normal,
-                color = if (reached) FluentColors.SuccessGreen else FluentColors.TextSecondary
-            )
-        }
-        LinearProgressIndicator(
-            progress = { clamped },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(CircleShape),
-            color = if (reached) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
-            trackColor = FluentColors.SubtleSurface
-        )
     }
 }

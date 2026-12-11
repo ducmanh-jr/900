@@ -50,6 +50,7 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.RewardCatalog
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.Holographic3DCard
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.theme.FluentColors
@@ -367,32 +368,42 @@ fun ProfileScreen(
                     }
                     allBadges.forEach { badge ->
                         val earned = badge.id in uiState.unlockedRewardBadges
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (earned) FluentColors.OneDriveBlueTint else FluentColors.SubtleSurface,
-                            border = BorderStroke(1.dp, if (earned) FluentColors.OneDriveBlue.copy(alpha = 0.3f) else FluentColors.SubtleBorder)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        val cardContent: @Composable () -> Unit = {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (earned) FluentColors.OneDriveBlueTint else FluentColors.SubtleSurface,
+                                border = BorderStroke(1.dp, if (earned) FluentColors.OneDriveBlue.copy(alpha = 0.3f) else FluentColors.SubtleBorder),
+                                shadowElevation = if (earned) 2.dp else 0.dp
                             ) {
-                                Icon(
-                                    Icons.Outlined.EmojiEvents,
-                                    contentDescription = null,
-                                    tint = if (earned) Color(0xFFD97706) else FluentColors.TextSecondary.copy(alpha = 0.4f),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(badge.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (earned) FluentColors.TextPrimary else FluentColors.TextSecondary)
-                                    Text(badge.description, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = if (earned) FluentColors.WarningAmber else FluentColors.TextSecondary.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(badge.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (earned) FluentColors.TextPrimary else FluentColors.TextSecondary)
+                                        Text(badge.description, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                    }
+                                    TagPill(
+                                        text = if (earned) badge.tierLabel else "Chưa mở",
+                                        textColor = if (earned) FluentColors.SuccessGreen else FluentColors.TextSecondary,
+                                        bgColor = if (earned) FluentColors.SuccessTint else FluentColors.SurfaceCard
+                                    )
                                 }
-                                TagPill(
-                                    text = if (earned) badge.tierLabel else "Chưa mở",
-                                    textColor = if (earned) FluentColors.SuccessGreen else FluentColors.TextSecondary,
-                                    bgColor = if (earned) FluentColors.SuccessTint else FluentColors.SurfaceCard
-                                )
                             }
+                        }
+                        if (earned) {
+                            Holographic3DCard(modifier = Modifier.fillMaxWidth()) {
+                                cardContent()
+                            }
+                        } else {
+                            cardContent()
                         }
                     }
                 }

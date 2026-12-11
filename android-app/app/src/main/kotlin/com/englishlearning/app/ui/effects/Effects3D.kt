@@ -7,23 +7,36 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,15 +46,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.englishlearning.app.ui.theme.FluentColors
 import nl.dionsegijn.konfetti.compose.KonfettiView
 import nl.dionsegijn.konfetti.core.Angle
 import nl.dionsegijn.konfetti.core.Party
@@ -340,5 +358,171 @@ fun Flip3DCard(
                 back()
             }
         }
+    }
+}
+
+/**
+ * Tactile 3D extruded button with physical press depression and haptic feedback.
+ */
+@Composable
+fun Tactile3DButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    topColor: Color = FluentColors.OneDriveBlue,
+    edgeColor: Color = FluentColors.OneDriveBlueDark,
+    cornerRadius: Dp = 16.dp,
+    depth: Dp = 4.dp,
+    content: @Composable RowScope.() -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val haptic = LocalHapticFeedback.current
+    val topOffset by animateDpAsState(
+        targetValue = if (isPressed) depth else 0.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessHigh),
+        label = "tactileOffset"
+    )
+
+    Box(modifier = modifier.padding(bottom = depth)) {
+        // 3D bottom extruded lip
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .offset(y = depth)
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(edgeColor)
+        )
+        // Top interactive face
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = topOffset)
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(topColor, topColor.copy(alpha = 0.92f))
+                    )
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick()
+                    }
+                )
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
+    }
+}
+
+/**
+ * 3D-shaded circular progress ring with gradient arc and glowing specular tip.
+ */
+@Composable
+fun Progress3DRing(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    size: Dp = 84.dp,
+    strokeWidth: Dp = 9.dp,
+    primaryColor: Color = FluentColors.OneDriveBlue,
+    secondaryColor: Color = FluentColors.AccentViolet,
+    trackColor: Color = FluentColors.OneDriveBlueTint,
+    centerContent: @Composable BoxScope.() -> Unit
+) {
+    val animProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "ring3DProgress"
+    )
+
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = strokeWidth.toPx()
+            val inset = strokePx / 2f + 2f
+            val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
+            val topLeft = Offset(inset, inset)
+
+            // Recessed 3D track
+            drawArc(
+                color = trackColor,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+
+            val sweep = 360f * animProgress
+            if (sweep > 1f) {
+                drawArc(
+                    brush = Brush.sweepGradient(listOf(primaryColor, secondaryColor, primaryColor)),
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+
+                // Specular highlight dot at the tip of the arc
+                val tipRad = Math.toRadians((-90f + sweep).toDouble())
+                val radius = arcSize.width / 2f
+                val cx = this.size.width / 2f + (radius * cos(tipRad)).toFloat()
+                val cy = this.size.height / 2f + (radius * sin(tipRad)).toFloat()
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.88f),
+                    radius = strokePx * 0.28f,
+                    center = Offset(cx, cy)
+                )
+            }
+        }
+        centerContent()
+    }
+}
+
+/**
+ * Elevated Porcelain-White card with subtle press-sink 3D physics.
+ */
+@Composable
+fun Spatial3DCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = FluentColors.SurfaceCard,
+    borderColor: Color = FluentColors.SubtleBorder,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && onClick != null) 0.975f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "spatialCardScale"
+    )
+
+    Surface(
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+        shape = RoundedCornerShape(20.dp),
+        color = containerColor,
+        shadowElevation = if (isPressed) 1.dp else 4.dp,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Box(
+            modifier = if (onClick != null) {
+                Modifier.clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick
+                )
+            } else Modifier,
+            content = content
+        )
     }
 }

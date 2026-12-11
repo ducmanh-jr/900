@@ -16,67 +16,79 @@ import androidx.compose.ui.unit.dp
 object FluentColors {
     var isDark by mutableStateOf(false)
 
-    val OneDriveBlue: Color get() = if (isDark) Color(0xFF4BA0FF) else Color(0xFF0078D4)
-    val OneDriveBlueDark: Color get() = if (isDark) Color(0xFF7CC0FF) else Color(0xFF106EBE)
-    val OneDriveBlueTint: Color get() = if (isDark) Color(0xFF1A2938) else Color(0xFFF3F8FD)
-    val OneDriveBlueIndicator: Color get() = if (isDark) Color(0xFF21374D) else Color(0xFFE5F1FB)
-    val CanvasBackground: Color get() = if (isDark) Color(0xFF0F141A) else Color(0xFFFFFFFF)
-    val SurfaceCard: Color get() = if (isDark) Color(0xFF171E26) else Color(0xFFFFFFFF)
-    val SubtleSurface: Color get() = if (isDark) Color(0xFF1E2630) else Color(0xFFF8F9FA)
-    val SubtleBorder: Color get() = if (isDark) Color(0xFF2B3642) else Color(0xFFE8EAED)
-    val Divider: Color get() = if (isDark) Color(0xFF242E3A) else Color(0xFFF0F2F5)
-    val TextPrimary: Color get() = if (isDark) Color(0xFFEBF1F5) else Color(0xFF1F2328)
-    val TextSecondary: Color get() = if (isDark) Color(0xFF9AA5B1) else Color(0xFF60666F)
-    val SuccessGreen: Color get() = if (isDark) Color(0xFF4ADE80) else Color(0xFF107C10)
-    val SuccessTint: Color get() = if (isDark) Color(0xFF132A1C) else Color(0xFFF1F8F1)
-    val WarningAmber: Color get() = if (isDark) Color(0xFFFB923C) else Color(0xFFD83B01)
-    val WarningTint: Color get() = if (isDark) Color(0xFF2C1E12) else Color(0xFFFFF8E6)
-    val ErrorRed: Color get() = if (isDark) Color(0xFFF87171) else Color(0xFFC5221F)
-    val ErrorTint: Color get() = if (isDark) Color(0xFF311819) else Color(0xFFFCE8E6)
+    // Primary: Royal Indigo & Cobalt (refined, crisp on porcelain white)
+    val OneDriveBlue: Color get() = if (isDark) Color(0xFF818CF8) else Color(0xFF4F46E5)
+    val OneDriveBlueDark: Color get() = if (isDark) Color(0xFFA5B4FC) else Color(0xFF3730A3)
+    val OneDriveBlueTint: Color get() = if (isDark) Color(0xFF1E1B4B) else Color(0xFFEEF2FF)
+    val OneDriveBlueIndicator: Color get() = if (isDark) Color(0xFF28265E) else Color(0xFFE0E7FF)
+
+    // White-dominant Porcelain Canvas + Elevated Pure White Cards
+    val CanvasBackground: Color get() = if (isDark) Color(0xFF0B0F19) else Color(0xFFF7F8FC)
+    val SurfaceCard: Color get() = if (isDark) Color(0xFF131A29) else Color(0xFFFFFFFF)
+    val SubtleSurface: Color get() = if (isDark) Color(0xFF1A2234) else Color(0xFFF1F4F9)
+    val SubtleBorder: Color get() = if (isDark) Color(0xFF232E45) else Color(0xFFE6EAF2)
+    val Divider: Color get() = if (isDark) Color(0xFF1D2638) else Color(0xFFEEF1F7)
+
+    // Typography
+    val TextPrimary: Color get() = if (isDark) Color(0xFFF1F5F9) else Color(0xFF111827)
+    val TextSecondary: Color get() = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    // Semantic Accents (Mint Emerald, Warm Gold Amber, Soft Coral Rose, Soft Violet)
+    val SuccessGreen: Color get() = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    val SuccessTint: Color get() = if (isDark) Color(0xFF0F2922) else Color(0xFFECFDF5)
+    val WarningAmber: Color get() = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+    val WarningTint: Color get() = if (isDark) Color(0xFF2B2110) else Color(0xFFFFFBEB)
+    val ErrorRed: Color get() = if (isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
+    val ErrorTint: Color get() = if (isDark) Color(0xFF2E1520) else Color(0xFFFFF1F2)
+
+    val AccentViolet: Color get() = if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
+    val AccentVioletTint: Color get() = if (isDark) Color(0xFF241B42) else Color(0xFFF5F3FF)
+    val AccentCyan: Color get() = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val AccentCyanTint: Color get() = if (isDark) Color(0xFF112638) else Color(0xFFF0F9FF)
 }
 
 private val FluentLightColorScheme = lightColorScheme(
-    primary = Color(0xFF0078D4),
+    primary = Color(0xFF4F46E5),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFF3F8FD),
-    onPrimaryContainer = Color(0xFF106EBE),
-    secondary = Color(0xFF106EBE),
+    primaryContainer = Color(0xFFEEF2FF),
+    onPrimaryContainer = Color(0xFF3730A3),
+    secondary = Color(0xFF7C3AED),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE5F1FB),
-    onSecondaryContainer = Color(0xFF106EBE),
-    background = Color(0xFFFFFFFF),
-    onBackground = Color(0xFF1F2328),
+    secondaryContainer = Color(0xFFF5F3FF),
+    onSecondaryContainer = Color(0xFF5B21B6),
+    background = Color(0xFFF7F8FC),
+    onBackground = Color(0xFF111827),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1F2328),
-    surfaceVariant = Color(0xFFF3F8FD),
-    onSurfaceVariant = Color(0xFF60666F),
-    outline = Color(0xFFE8EAED),
-    outlineVariant = Color(0xFFF0F2F5)
+    onSurface = Color(0xFF111827),
+    surfaceVariant = Color(0xFFF1F4F9),
+    onSurfaceVariant = Color(0xFF64748B),
+    outline = Color(0xFFE6EAF2),
+    outlineVariant = Color(0xFFEEF1F7)
 )
 
 private val FluentDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF4BA0FF),
-    onPrimary = Color(0xFF0B1929),
-    primaryContainer = Color(0xFF1A2938),
-    onPrimaryContainer = Color(0xFF7CC0FF),
-    secondary = Color(0xFF7CC0FF),
-    onSecondary = Color(0xFF0B1929),
-    secondaryContainer = Color(0xFF21374D),
-    onSecondaryContainer = Color(0xFF7CC0FF),
-    background = Color(0xFF0F141A),
-    onBackground = Color(0xFFEBF1F5),
-    surface = Color(0xFF171E26),
-    onSurface = Color(0xFFEBF1F5),
-    surfaceVariant = Color(0xFF1A2938),
-    onSurfaceVariant = Color(0xFF9AA5B1),
-    outline = Color(0xFF2B3642),
-    outlineVariant = Color(0xFF242E3A)
+    primary = Color(0xFF818CF8),
+    onPrimary = Color(0xFF1E1B4B),
+    primaryContainer = Color(0xFF1E1B4B),
+    onPrimaryContainer = Color(0xFFC7D2FE),
+    secondary = Color(0xFFA78BFA),
+    onSecondary = Color(0xFF1E1B4B),
+    secondaryContainer = Color(0xFF241B42),
+    onSecondaryContainer = Color(0xFFDDD6FE),
+    background = Color(0xFF0B0F19),
+    onBackground = Color(0xFFF1F5F9),
+    surface = Color(0xFF131A29),
+    onSurface = Color(0xFFF1F5F9),
+    surfaceVariant = Color(0xFF1A2234),
+    onSurfaceVariant = Color(0xFF94A3B8),
+    outline = Color(0xFF232E45),
+    outlineVariant = Color(0xFF1D2638)
 )
 
 private val FluentShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 

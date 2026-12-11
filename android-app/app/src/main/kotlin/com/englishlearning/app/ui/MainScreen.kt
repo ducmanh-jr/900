@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -464,11 +465,31 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = { viewModel.openAiTutor() }) {
-                                Icon(Icons.Outlined.AutoAwesome, contentDescription = "Gia sư AI", tint = FluentColors.OneDriveBlue)
+                            Surface(
+                                onClick = { viewModel.openAiTutor() },
+                                shape = CircleShape,
+                                color = FluentColors.AccentVioletTint,
+                                border = BorderStroke(1.dp, FluentColors.AccentViolet.copy(alpha = 0.25f))
+                            ) {
+                                Icon(
+                                    Icons.Outlined.AutoAwesome,
+                                    contentDescription = "Gia sư AI",
+                                    tint = FluentColors.AccentViolet,
+                                    modifier = Modifier.padding(7.dp).size(18.dp)
+                                )
                             }
-                            IconButton(onClick = { viewModel.openGlobalSearch() }) {
-                                Icon(Icons.Outlined.Search, contentDescription = "Tra từ nhanh", tint = FluentColors.TextPrimary)
+                            Surface(
+                                onClick = { viewModel.openGlobalSearch() },
+                                shape = CircleShape,
+                                color = FluentColors.SurfaceCard,
+                                border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Search,
+                                    contentDescription = "Tra từ nhanh",
+                                    tint = FluentColors.TextPrimary,
+                                    modifier = Modifier.padding(7.dp).size(18.dp)
+                                )
                             }
                             Surface(
                                 onClick = { viewModel.togglePreferredAccent() },
@@ -518,6 +539,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                         NavigationBarItem(
                             selected = uiState.selectedTab == idx,
                             onClick = { viewModel.selectTab(idx) },
+                            alwaysShowLabel = false,
                             icon = {
                                 if (badgeCount > 0) {
                                     BadgedBox(badge = {
