@@ -36,6 +36,16 @@ LICENSES: dict[str, LicenseSpec] = {
         source_url="https://creativecommons.org/licenses/by-sa/4.0/",
         notes="Requires attribution and ShareAlike for derivative datasets.",
     ),
+    "cc-by-nc-sa-4.0": LicenseSpec(
+        id="cc-by-nc-sa-4.0",
+        identifier="CC-BY-NC-SA-4.0",
+        name="Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
+        commercial_allowed=False,
+        attribution_required=True,
+        share_alike=True,
+        source_url="https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        notes="Free for educational and non-commercial use with attribution.",
+    ),
     "cc-by-4.0": LicenseSpec(
         id="cc-by-4.0",
         identifier="CC-BY-4.0",
@@ -187,5 +197,21 @@ SOURCES: dict[str, SourceSpec] = {
         version="0.3.0",
         license_id="mit",
         attribution_text="English inflected word_forms and irregular lemma mappings from amirj4m/openjam (MIT License).",
+    ),
+    "arasaac": SourceSpec(
+        id="arasaac",
+        name="ARASAAC Pictographic Dictionary",
+        source_url="https://arasaac.org/",
+        version="2026-api",
+        license_id="cc-by-nc-sa-4.0",
+        attribution_text="Pictograms by ARASAAC (https://arasaac.org/), Sergio Palao / Government of Aragon (CC BY-NC-SA 4.0).",
+    ),
+    "openmoji": SourceSpec(
+        id="openmoji",
+        name="OpenMoji Open-Source Emoji & Icon Library",
+        source_url="https://openmoji.org/",
+        version="15.1.0",
+        license_id="cc-by-sa-4.0",
+        attribution_text="Icons by OpenMoji (https://openmoji.org/), HfG Schwäbisch Gmünd (CC BY-SA 4.0).",
     ),
 }

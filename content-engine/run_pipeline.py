@@ -16,6 +16,7 @@ from ingestion.dump_loader import (
     load_visual_flashcards,
 )
 from ingestion.starter_dataset import STARTER_LESSONS, STARTER_WORDS
+from ingestion.pictograms_importer import enrich_missing_words
 from ingestion.tatoeba_importer import load_tatoeba_pairs
 from ingestion.toeic_curriculum import build_toeic_lessons
 from ingestion.toeic_extras import (
@@ -171,6 +172,23 @@ def main() -> None:
                     nw.image_path = f"atlas:{wid}.webp"
                     enriched_wa += 1
         print(f"Enriched {enriched_wa} additional words with Word Atlas WebP illustrations.")
+
+    # Enrich remaining missing image_path using OpenMoji (CC BY-SA 4.0) & ARASAAC (CC BY-NC-SA 4.0)
+    missing_lemmas = [nw.lemma for nw in normalized_words if not nw.image_path]
+    if missing_lemmas and (Path("raw/pictograms_cache.json").exists() or Path("raw/openmoji.json").exists()):
+        pic_map, a_hits, o_hits = enrich_missing_words(
+            Path("raw"),
+            missing_lemmas,
+            fetch_network=not Path("raw/pictograms_cache.json").exists(),
+        )
+        enriched_pic = 0
+        for nw in normalized_words:
+            if not nw.image_path:
+                hit = pic_map.get(nw.lemma.lower())
+                if hit:
+                    nw.image_path = hit
+                    enriched_pic += 1
+        print(f"Enriched {enriched_pic} additional words with OpenMoji ({o_hits}) & ARASAAC ({a_hits}) pictograms.")
 
     if args.tdict.exists() or args.existing_words_db.exists():
         lessons = build_toeic_lessons(normalized_words, TOEIC_PARAPHRASES, TOEIC_COLLOCATIONS)

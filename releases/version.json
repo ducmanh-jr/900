@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  22,
-    "versionName":  "2.2.0",
+    "versionCode":  23,
+    "versionName":  "2.3.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "69047b7c32b477eb096a27aea1415d993d1351217b4eb3cbe2110931abc95cd1",
-    "releaseNotes":  "Nâng cấp chi tiết UI/UX: Shimmer loading ảnh từ vựng, sóng âm thanh AnimatedAudioWaveform khi nghe, Pulse Halo cho giai đoạn Ngữ pháp đang học, thanh BottomBar bo nổi và Empty State Thi thử với nút 3D.",
-    "publishedAt":  "2026-12-11T23:06:26.9430736+07:00"
+    "apkSha256":  "47ccd068f1fc912c6791d6774f2f1b1290d67c2836965771fde556851159811b",
+    "releaseNotes":  "Bổ sung thêm 259 ảnh minh họa từ vựng mã nguồn mở từ ARASAAC (CC BY-NC-SA 4.0) \u0026 OpenMoji (CC BY-SA 4.0), nâng tổng số từ có hình ảnh lên 3.912/5.000 từ.",
+    "publishedAt":  "2026-12-11T23:53:54.4263687+07:00"
 }

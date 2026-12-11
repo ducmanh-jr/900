@@ -35,16 +35,27 @@ class OfflinePackManager @Inject constructor(
     private val offlineDir: File
         get() = File(context.filesDir, "vocab_images_offline").apply { mkdirs() }
 
-    private fun toLocalFileName(imagePath: String): String =
-        if (imagePath.startsWith("atlas:")) "wa_${imagePath.removePrefix("atlas:")}"
-        else imagePath.substringAfterLast('/')
+    private fun toLocalFileName(imagePath: String): String = when {
+        imagePath.startsWith("atlas:") -> "wa_${imagePath.removePrefix("atlas:")}"
+        imagePath.startsWith("arasaac:") -> "ar_${imagePath.removePrefix("arasaac:")}.png"
+        imagePath.startsWith("openmoji:") -> "om_${imagePath.removePrefix("openmoji:")}.png"
+        else -> imagePath.substringAfterLast('/')
+    }
 
-    private fun toRemoteUrl(imagePath: String): String =
-        if (imagePath.startsWith("atlas:")) {
+    private fun toRemoteUrl(imagePath: String): String = when {
+        imagePath.startsWith("atlas:") ->
             "https://raw.githubusercontent.com/designfuchen/word-atlas/main/public/atlas/img/${imagePath.removePrefix("atlas:")}"
-        } else {
-            "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
+        imagePath.startsWith("arasaac:") -> {
+            val pid = imagePath.removePrefix("arasaac:")
+            "https://static.arasaac.org/pictograms/$pid/${pid}_300.png"
         }
+        imagePath.startsWith("openmoji:") -> {
+            val hex = imagePath.removePrefix("openmoji:")
+            "https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/72x72/$hex.png"
+        }
+        else ->
+            "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
+    }
 
     suspend fun inspectStatus(words: List<WordItem>): OfflinePackStatus = withContext(Dispatchers.IO) {
         val assetNames = try {

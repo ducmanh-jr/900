@@ -53,10 +53,13 @@ fun WordIllustration(
             isLoading = true
             val loaded = withContext(Dispatchers.IO) {
                 val isAtlas = imagePath.startsWith("atlas:")
-                val fileName = if (isAtlas) {
-                    "wa_${imagePath.removePrefix("atlas:")}"
-                } else {
-                    imagePath.substringAfterLast('/')
+                val isArasaac = imagePath.startsWith("arasaac:")
+                val isOpenMoji = imagePath.startsWith("openmoji:")
+                val fileName = when {
+                    isAtlas -> "wa_${imagePath.removePrefix("atlas:")}"
+                    isArasaac -> "ar_${imagePath.removePrefix("arasaac:")}.png"
+                    isOpenMoji -> "om_${imagePath.removePrefix("openmoji:")}.png"
+                    else -> imagePath.substringAfterLast('/')
                 }
                 // 1. Check bundled APK assets
                 try {
@@ -78,10 +81,19 @@ fun WordIllustration(
                     } else {
                         // 3. Download once with strict timeouts & save to permanent offlineDir
                         try {
-                            val url = if (isAtlas) {
-                                "https://raw.githubusercontent.com/designfuchen/word-atlas/main/public/atlas/img/${imagePath.removePrefix("atlas:")}"
-                            } else {
-                                "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
+                            val url = when {
+                                isAtlas ->
+                                    "https://raw.githubusercontent.com/designfuchen/word-atlas/main/public/atlas/img/${imagePath.removePrefix("atlas:")}"
+                                isArasaac -> {
+                                    val pid = imagePath.removePrefix("arasaac:")
+                                    "https://static.arasaac.org/pictograms/$pid/${pid}_300.png"
+                                }
+                                isOpenMoji -> {
+                                    val hex = imagePath.removePrefix("openmoji:")
+                                    "https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/72x72/$hex.png"
+                                }
+                                else ->
+                                    "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
                             }
                             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                                 connectTimeout = 8_000

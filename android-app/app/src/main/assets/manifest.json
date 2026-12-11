@@ -1,0 +1,21 @@
+{
+  "release_version": "2.1.0-toeic990",
+  "generated_at": "2026-12-11T16:53:04.840024+00:00",
+  "db_file": "seed_content.db",
+  "sha256": "fdf713bc51fb81bdccf73861014d23ddaa241b47a6242c0d44e80ab32f816c7a",
+  "size_bytes": 7671808,
+  "counts": {
+    "words": 5000,
+    "lessons": 14,
+    "exercises": 84,
+    "toeic_questions": 1124,
+    "paraphrases": 48,
+    "grammar_guides": 18,
+    "word_forms": 16735,
+    "collocations": 72,
+    "tactical_cards": 48,
+    "sentence_pairs": 5684,
+    "sources": 13,
+    "licenses": 8
+  }
+}
