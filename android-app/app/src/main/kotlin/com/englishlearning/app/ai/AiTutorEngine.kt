@@ -26,7 +26,8 @@ enum class TutorMode(val id: String, val labelVi: String, val hintVi: String) {
 }
 
 enum class AiProviderMode(val id: String, val labelVi: String) {
-    AUTO_FREE("AUTO_FREE", "Tự động (Free AI + Offline)"),
+    AUTO_FREE("AUTO_FREE", "Tức thì (Offline ưu tiên + AI)"),
+    FREE_CLOUD("FREE_CLOUD", "Free Cloud AI (Online)"),
     OFFLINE_ONLY("OFFLINE_ONLY", "Chỉ Offline 100%"),
     GEMINI_KEY("GEMINI_KEY", "Gemini 2.5 Flash (Free Key)"),
     CUSTOM_ENDPOINT("CUSTOM_ENDPOINT", "Kaggle / HuggingFace / Local LLM");
@@ -77,7 +78,8 @@ class AiTutorEngine @Inject constructor(
         grammarGuides: List<GrammarGuide>,
         collocations: List<ToeicCollocation>,
         paraphrases: List<ParaphrasePair>,
-        tacticalCards: List<TacticalCard>
+        tacticalCards: List<TacticalCard>,
+        forceCloudAi: Boolean = false
     ): TutorReply = withContext(Dispatchers.IO) {
         val trimmed = userQuery.trim()
         if (trimmed.isBlank()) {
@@ -87,16 +89,42 @@ class AiTutorEngine @Inject constructor(
             )
         }
 
-        // Quiz mode generates interactive A/B/C/D cards directly in chat using local TOEIC bank
-        if (mode == TutorMode.QUIZ_GEN) {
+        // Quiz mode always generates interactive A/B/C/D cards instantly from local TOEIC bank
+        if (mode == TutorMode.QUIZ_GEN && !forceCloudAi) {
             return@withContext generateInteractiveQuiz(trimmed, words, grammarGuides, collocations)
+        }
+
+        // Instant Local-First in AUTO_FREE / OFFLINE_ONLY so common lookups & modes have ~0ms latency
+        if (!forceCloudAi && (providerMode == AiProviderMode.OFFLINE_ONLY || providerMode == AiProviderMode.AUTO_FREE)) {
+            val instant = tryAnswerInstantOffline(
+                query = trimmed,
+                mode = mode,
+                dashboard = dashboard,
+                words = words,
+                grammarGuides = grammarGuides,
+                collocations = collocations,
+                paraphrases = paraphrases,
+                tacticalCards = tacticalCards
+            )
+            if (instant != null || providerMode == AiProviderMode.OFFLINE_ONLY) {
+                return@withContext instant ?: answerOffline(
+                    query = trimmed,
+                    mode = mode,
+                    dashboard = dashboard,
+                    words = words,
+                    grammarGuides = grammarGuides,
+                    collocations = collocations,
+                    paraphrases = paraphrases,
+                    tacticalCards = tacticalCards
+                )
+            }
         }
 
         val systemPrompt = buildSystemPrompt(mode, dashboard)
         val recentHistory = history.takeLast(6)
 
         if (providerMode == AiProviderMode.CUSTOM_ENDPOINT ||
-            (providerMode == AiProviderMode.AUTO_FREE && customEndpoint.isNotBlank())
+            ((providerMode == AiProviderMode.AUTO_FREE || forceCloudAi) && customEndpoint.isNotBlank())
         ) {
             callCustomEndpoint(trimmed, systemPrompt, recentHistory, customEndpoint)?.let { reply ->
                 return@withContext TutorReply(
@@ -108,7 +136,7 @@ class AiTutorEngine @Inject constructor(
         }
 
         if (providerMode == AiProviderMode.GEMINI_KEY ||
-            (providerMode == AiProviderMode.AUTO_FREE && geminiApiKey.isNotBlank())
+            ((providerMode == AiProviderMode.AUTO_FREE || forceCloudAi) && geminiApiKey.isNotBlank())
         ) {
             callGeminiFreeApi(trimmed, systemPrompt, recentHistory, geminiApiKey)?.let { reply ->
                 return@withContext TutorReply(
@@ -119,7 +147,7 @@ class AiTutorEngine @Inject constructor(
             }
         }
 
-        if (providerMode == AiProviderMode.AUTO_FREE) {
+        if (providerMode == AiProviderMode.FREE_CLOUD || providerMode == AiProviderMode.AUTO_FREE || forceCloudAi) {
             callPollinationsFreeAi(trimmed, systemPrompt, recentHistory)?.let { reply ->
                 return@withContext TutorReply(
                     text = reply,
@@ -139,6 +167,35 @@ class AiTutorEngine @Inject constructor(
             paraphrases = paraphrases,
             tacticalCards = tacticalCards
         )
+    }
+
+    private fun tryAnswerInstantOffline(
+        query: String,
+        mode: TutorMode,
+        dashboard: AdaptiveDashboard,
+        words: List<WordItem>,
+        grammarGuides: List<GrammarGuide>,
+        collocations: List<ToeicCollocation>,
+        paraphrases: List<ParaphrasePair>,
+        tacticalCards: List<TacticalCard>
+    ): TutorReply? {
+        if (mode != TutorMode.CHAT) {
+            return answerOffline(query, mode, dashboard, words, grammarGuides, collocations, paraphrases, tacticalCards)
+        }
+        val q = query.lowercase()
+        val isRoadmap = q.contains("học gì") || q.contains("lộ trình") || q.contains("điểm yếu") || q.contains("bao nhiêu điểm") || q.contains("900")
+        val hasGrammar = grammarGuides.any { g ->
+            q.contains(g.title.lowercase().substringBefore("(").trim()) ||
+                g.tags.any { tag -> q.contains(tag.lowercase()) }
+        }
+        val hasTactical = tacticalCards.any { c ->
+            c.title.split("/", ",", " ").any { tok -> tok.length >= 4 && q.contains(tok.lowercase()) }
+        }
+        val englishTokens = Regex("[A-Za-z']{3,}").findAll(query).map { it.value.lowercase() }.toList()
+        val hasWord = englishTokens.size >= 4 || englishTokens.any { repository.lookupWordBySurface(it) != null }
+        return if (isRoadmap || hasGrammar || hasTactical || hasWord) {
+            answerGeneralChatOffline(query, dashboard, grammarGuides, collocations, paraphrases, tacticalCards)
+        } else null
     }
 
     private fun buildSystemPrompt(mode: TutorMode, dashboard: AdaptiveDashboard): String {
@@ -173,8 +230,8 @@ class AiTutorEngine @Inject constructor(
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Content-Type", "application/json")
-            connectTimeout = 7_000
-            readTimeout = 14_000
+            connectTimeout = 3_500
+            readTimeout = 7_000
             doOutput = true
         }
         val messages = JSONArray().apply {

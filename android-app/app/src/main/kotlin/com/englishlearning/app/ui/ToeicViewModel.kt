@@ -3277,7 +3277,7 @@ class ToeicViewModel @Inject constructor(
         }
     }
 
-    fun sendTutorMessage(text: String) {
+    fun sendTutorMessage(text: String, forceCloudAi: Boolean = false) {
         val current = _uiState.value.aiTutorState ?: return
         val trimmed = text.trim()
         if (trimmed.isEmpty() || current.isThinking) return
@@ -3303,7 +3303,8 @@ class ToeicViewModel @Inject constructor(
                 grammarGuides = _uiState.value.grammarGuides,
                 collocations = _uiState.value.collocations,
                 paraphrases = _uiState.value.paraphrases,
-                tacticalCards = _uiState.value.tacticalCards
+                tacticalCards = _uiState.value.tacticalCards,
+                forceCloudAi = forceCloudAi
             )
             val botMsg = TutorChatMessage(
                 id = UUID.randomUUID().toString(),

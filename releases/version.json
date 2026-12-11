@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  17,
-    "versionName":  "1.8.0",
+    "versionCode":  18,
+    "versionName":  "1.8.1",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "a82b74f17e525a4bbf07938e30b152b2efb187e977ab5805421c6ca7ec369b3a",
-    "releaseNotes":  "Nâng cấp Gia sư AI v2.0 (6 chế độ học Tiếng Anh, Free Cloud AI + Offline NLP, Voice, Quiz tương tác) \u0026 Notebook Kaggle Qwen2.5-TOEIC.",
-    "publishedAt":  "2026-12-11T20:44:05.2436530+07:00"
+    "apkSha256":  "c7348b006cb89ba521fa5f8ffcb10cede296f55802a7fd636f3a64e1302928f5",
+    "releaseNotes":  "Tối ưu Gia sư AI trả lời tức thì (\u003c10ms) ưu tiên Offline + nút Hỏi sâu AI Cloud khi cần.",
+    "publishedAt":  "2026-12-11T21:03:06.2238729+07:00"
 }

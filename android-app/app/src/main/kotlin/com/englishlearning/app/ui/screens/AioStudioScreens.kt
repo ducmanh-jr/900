@@ -1613,6 +1613,24 @@ fun AiTutorDialog(
                                         color = if (msg.isUser) Color.White else FluentColors.TextPrimary
                                     )
 
+                                    if (!msg.isUser && msg.id != "welcome" && (msg.badge?.contains("Offline", ignoreCase = true) == true)) {
+                                        val lastUserPrompt = state.messages
+                                            .takeWhile { it.id != msg.id }
+                                            .lastOrNull { it.isUser }
+                                            ?.text
+                                        if (!lastUserPrompt.isNullOrBlank()) {
+                                            TextButton(
+                                                onClick = { viewModel.sendTutorMessage(lastUserPrompt, forceCloudAi = true) },
+                                                enabled = !state.isThinking,
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                            ) {
+                                                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Hỏi sâu hơn bằng AI Cloud", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+
                                     msg.quiz?.let { quiz ->
                                         HorizontalDivider(color = FluentColors.SubtleBorder)
                                         Text(quiz.question, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
