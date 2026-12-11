@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  18,
-    "versionName":  "1.8.1",
+    "versionCode":  19,
+    "versionName":  "1.9.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "c7348b006cb89ba521fa5f8ffcb10cede296f55802a7fd636f3a64e1302928f5",
-    "releaseNotes":  "Tối ưu Gia sư AI trả lời tức thì (\u003c10ms) ưu tiên Offline + nút Hỏi sâu AI Cloud khi cần.",
-    "publishedAt":  "2026-12-11T21:03:06.2238729+07:00"
+    "apkSha256":  "0b8654ad23096cf506ee1331d6ba3af01fe397ed7050f66da9a39224c980ea76",
+    "releaseNotes":  "Nâng cấp hiệu ứng 3D thật: Konfetti 3D pháo hoa vật lý, Huy chương vàng 3D xoay đa lớp + AGSL Holographic Shader (Android 13+), Thẻ thưởng 3D nghiêng theo tay \u0026 Lật thẻ Flashcard 3D 180 độ.",
+    "publishedAt":  "2026-12-11T21:55:33.5481876+07:00"
 }

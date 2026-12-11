@@ -1029,11 +1029,13 @@ private fun FlashcardStudyCard(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "cardSwipeX"
     )
-    val flipScale by animateFloatAsState(
-        targetValue = if (isFlipped) 1.0f else 0.99f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "flipBounce"
+    val flipAngle by animateFloatAsState(
+        targetValue = if (isFlipped) 180f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "flip3DAngle"
     )
+    val visualRotY = if (flipAngle <= 90f) flipAngle else flipAngle - 180f
+    val showBackContent = flipAngle > 90f
 
     AnimatedContent(
         targetState = activeWord,
@@ -1075,8 +1077,8 @@ private fun FlashcardStudyCard(
             .graphicsLayer {
                 translationX = animatedDragX * 0.45f
                 rotationZ = (animatedDragX / 55f).coerceIn(-3.5f, 3.5f)
-                scaleX = flipScale
-                scaleY = flipScale
+                rotationY = visualRotY + (animatedDragX / 22f).coerceIn(-8f, 8f)
+                cameraDistance = 15f * density
             }
     ) {
         Column(
@@ -1159,7 +1161,7 @@ private fun FlashcardStudyCard(
 
             HorizontalDivider(color = FluentColors.Divider)
 
-            if (!isFlipped) {
+            if (!showBackContent) {
                 OutlinedButton(
                     onClick = onFlip,
                     modifier = Modifier.fillMaxWidth(),

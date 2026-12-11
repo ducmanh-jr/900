@@ -12,6 +12,7 @@ hiltNavigationCompose = "1.2.0"
 room = "2.6.1"
 work = "2.9.1"
 coroutines = "1.9.0"
+konfetti = "2.0.5"
 junit = "4.13.2"
 
 [libraries]
@@ -38,6 +39,7 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+konfetti-compose = { group = "nl.dionsegijn", name = "konfetti-compose", version.ref = "konfetti" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

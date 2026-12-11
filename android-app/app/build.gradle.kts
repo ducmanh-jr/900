@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.konfetti.compose)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.compose.ui.tooling)

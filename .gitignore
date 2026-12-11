@@ -23,3 +23,5 @@ content-engine/raw/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+*.hprof

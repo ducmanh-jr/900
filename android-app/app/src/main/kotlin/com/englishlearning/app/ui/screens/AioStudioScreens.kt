@@ -101,6 +101,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.englishlearning.app.ai.AiProviderMode
 import com.englishlearning.app.ai.TutorMode
+import com.englishlearning.app.ui.effects.CelebrationConfetti3DOverlay
+import com.englishlearning.app.ui.effects.Holographic3DCard
+import com.englishlearning.app.ui.effects.Trophy3DCoin
 import com.englishlearning.app.ui.AiTutorState
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.HandsFreeAudioState
@@ -1138,145 +1141,110 @@ fun RewardCelebrationDialog(
     onDismiss: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val confettiProgress = remember { Animatable(0f) }
     var trophyVisible by remember { mutableStateOf(false) }
     val trophyScale by animateFloatAsState(
         targetValue = if (trophyVisible) 1f else 0.3f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "trophyBounce"
+        label = "trophyBounce3D"
     )
-
-    val particles = remember {
-        val colors = listOf(
-            Color(0xFF0078D4),
-            Color(0xFF107C10),
-            Color(0xFFF59E0B),
-            Color(0xFFEC4899),
-            Color(0xFF8B5CF6)
-        )
-        List(36) { idx ->
-            Triple(
-                (idx * 37 % 100) / 100f,
-                0.3f + ((idx * 19 % 70) / 100f),
-                colors[idx % colors.size]
-            )
-        }
-    }
 
     LaunchedEffect(celebration) {
         trophyVisible = true
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        confettiProgress.snapTo(0f)
-        confettiProgress.animateTo(1f, animationSpec = tween(durationMillis = 2200, easing = LinearEasing))
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-            FluentCard {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFFFEF3C7),
-                        modifier = Modifier
-                            .size(76.dp)
-                            .graphicsLayer {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            // Real Physics 3D Konfetti Cannons & Fireworks
+            CelebrationConfetti3DOverlay()
+
+            Holographic3DCard(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .fillMaxWidth()
+            ) {
+                FluentCard {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Trophy3DCoin(
+                            size = 96.dp,
+                            modifier = Modifier.graphicsLayer {
                                 scaleX = trophyScale
                                 scaleY = trophyScale
                             }
-                    ) {
-                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Outlined.EmojiEvents,
-                                contentDescription = null,
-                                tint = Color(0xFFD97706),
-                                modifier = Modifier.size(42.dp)
+                        )
+
+                        Text(
+                            text = celebration.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = FluentColors.OneDriveBlueDark
+                        )
+                        Text(
+                            text = celebration.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FluentColors.TextSecondary
+                        )
+
+                        if (celebration.unlockedNextLabel.isNotBlank()) {
+                            TagPill(
+                                text = celebration.unlockedNextLabel,
+                                textColor = FluentColors.SuccessGreen,
+                                bgColor = FluentColors.SuccessTint
                             )
                         }
-                    }
 
-                    Text(
-                        text = celebration.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = FluentColors.OneDriveBlueDark
-                    )
-                    Text(
-                        text = celebration.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FluentColors.TextSecondary
-                    )
-
-                    if (celebration.unlockedNextLabel.isNotBlank()) {
-                        TagPill(
-                            text = celebration.unlockedNextLabel,
-                            textColor = FluentColors.SuccessGreen,
-                            bgColor = FluentColors.SuccessTint
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = FluentColors.OneDriveBlueTint,
-                        border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.3f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = FluentColors.OneDriveBlueTint,
+                            border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.3f)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                "+${celebration.xpBonus} XP Thưởng",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = FluentColors.OneDriveBlue
-                            )
-                            celebration.unlockedBadge?.let { badge ->
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
-                                    "Huy hiệu mới (${badge.tierLabel}): ${badge.title}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = FluentColors.TextPrimary
+                                    "+${celebration.xpBonus} XP Thưởng",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FluentColors.OneDriveBlue
                                 )
-                                Text(
-                                    badge.description,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = FluentColors.TextSecondary
-                                )
+                                celebration.unlockedBadge?.let { badge ->
+                                    Text(
+                                        "Huy hiệu mới (${badge.tierLabel}): ${badge.title}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = FluentColors.TextPrimary
+                                    )
+                                    Text(
+                                        badge.description,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = FluentColors.TextSecondary
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Tuyệt vời! Tiếp tục học")
+                        Button(
+                            onClick = onDismiss,
+                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Tuyệt vời! Tiếp tục học")
+                        }
                     }
-                }
-            }
-
-            // Confetti Particle Overlay
-            Canvas(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = (1f - confettiProgress.value).coerceIn(0f, 1f) }
-            ) {
-                val p = confettiProgress.value
-                particles.forEach { (xNorm, speed, color) ->
-                    val x = size.width * xNorm
-                    val y = (size.height * p * speed * 1.4f) % size.height
-                    drawRect(
-                        color = color,
-                        topLeft = Offset(x, y),
-                        size = Size(12f, 12f)
-                    )
                 }
             }
         }
