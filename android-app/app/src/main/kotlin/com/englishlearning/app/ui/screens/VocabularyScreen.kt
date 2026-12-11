@@ -40,6 +40,8 @@ import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -599,50 +601,91 @@ private fun VocabResumeAndUnitsSection(
                     displayUnits.forEach { (uIdx, unitWords) ->
                         val doneInUnit = unitWords.count { it.id in learnedWordIds }
                         val isDone = doneInUnit >= unitWords.size
-                        val isCurrent = uIdx == currentUnitIdx
+                        val isLocked = uiState.strictUnlockEnabled && uIdx > uiState.unlockedVocabUnitMax
+                        val isFrontier = uIdx == uiState.unlockedVocabUnitMax && uIdx + 1 < units.size
+                        val isCurrent = uIdx == currentUnitIdx && !isLocked
                         val previewWords = unitWords.take(3).joinToString(", ") { it.lemma }
 
                         Surface(
                             onClick = {
-                                viewModel.openVocabUnit(
-                                    topic = uiState.selectedTopic,
-                                    cefr = uiState.selectedCefrFilter,
-                                    pos = uiState.selectedPosFilter,
-                                    unitIndex = uIdx
-                                )
+                                if (isLocked) {
+                                    viewModel.showToast("Hãy vượt qua bài Thi 4 Kỹ năng ở Unit ${uiState.unlockedVocabUnitMax + 1} để mở khóa Unit ${uIdx + 1}!")
+                                } else {
+                                    viewModel.openVocabUnit(
+                                        topic = uiState.selectedTopic,
+                                        cefr = uiState.selectedCefrFilter,
+                                        pos = uiState.selectedPosFilter,
+                                        unitIndex = uIdx
+                                    )
+                                }
                             },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isCurrent) FluentColors.OneDriveBlueTint else FluentColors.SubtleSurface,
+                            color = when {
+                                isLocked -> FluentColors.SubtleSurface.copy(alpha = 0.65f)
+                                isCurrent -> FluentColors.OneDriveBlueTint
+                                else -> FluentColors.SubtleSurface
+                            },
                             border = BorderStroke(
                                 1.dp,
                                 if (isCurrent) FluentColors.OneDriveBlue else FluentColors.SubtleBorder
                             )
                         ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        "Unit ${uIdx + 1} · $previewWords...",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isCurrent) FluentColors.OneDriveBlueDark else FluentColors.TextPrimary,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         modifier = Modifier.weight(1f)
-                                    )
+                                    ) {
+                                        if (isLocked) {
+                                            Icon(Icons.Outlined.Lock, contentDescription = "Đã khóa", modifier = Modifier.size(15.dp), tint = FluentColors.TextSecondary)
+                                        }
+                                        Text(
+                                            "Unit ${uIdx + 1} · $previewWords...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isLocked) FluentColors.TextSecondary else if (isCurrent) FluentColors.OneDriveBlueDark else FluentColors.TextPrimary
+                                        )
+                                    }
                                     TagPill(
-                                        text = if (isDone) "Hoàn thành" else "$doneInUnit/${unitWords.size} từ",
-                                        textColor = if (isDone) FluentColors.SuccessGreen else FluentColors.OneDriveBlueDark,
-                                        bgColor = if (isDone) FluentColors.SuccessTint else Color.White
+                                        text = when {
+                                            isLocked -> "Khóa"
+                                            isDone -> "Hoàn thành"
+                                            else -> "$doneInUnit/${unitWords.size} từ"
+                                        },
+                                        textColor = when {
+                                            isLocked -> FluentColors.TextSecondary
+                                            isDone -> FluentColors.SuccessGreen
+                                            else -> FluentColors.OneDriveBlueDark
+                                        },
+                                        bgColor = when {
+                                            isLocked -> FluentColors.SubtleSurface
+                                            isDone -> FluentColors.SuccessTint
+                                            else -> FluentColors.SurfaceCard
+                                        }
                                     )
                                 }
                                 LinearProgressIndicator(
                                     progress = { (doneInUnit.toFloat() / unitWords.size.coerceAtLeast(1)).coerceIn(0f, 1f) },
                                     modifier = Modifier.fillMaxWidth(),
                                     color = if (isDone) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
-                                    trackColor = Color.White
+                                    trackColor = FluentColors.SurfaceCard
                                 )
+                                if (isFrontier && uiState.strictUnlockEnabled) {
+                                    OutlinedButton(
+                                        onClick = { viewModel.startVocabUnitGateExam(uIdx) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.size(4.dp))
+                                        Text("Thi 4 Kỹ năng (Nghe·Nói·Đọc·Viết) để mở Unit ${uIdx + 2}", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
                         }
                     }

@@ -201,6 +201,66 @@ class LearningRepository @Inject constructor(
         return current
     }
 
+    // 4-Skill Mastery Unlock & Reward Badges
+    fun isStrictUnlockEnabled(): Boolean = goalPrefs.getBoolean("strict_unlock_enabled", true)
+    fun setStrictUnlockEnabled(enabled: Boolean) {
+        goalPrefs.edit().putBoolean("strict_unlock_enabled", enabled).apply()
+    }
+
+    fun getUnlockedVocabUnitMax(): Int = goalPrefs.getInt("unlocked_vocab_unit_max", 0).coerceAtLeast(0)
+    fun unlockVocabUnitUpTo(unitIndex: Int): Int {
+        val next = maxOf(getUnlockedVocabUnitMax(), unitIndex)
+        goalPrefs.edit().putInt("unlocked_vocab_unit_max", next).apply()
+        return next
+    }
+
+    fun getUnlockedGrammarStageMax(): Int = goalPrefs.getInt("unlocked_grammar_stage_max", 0).coerceAtLeast(0)
+    fun unlockGrammarStageUpTo(stageIndex: Int): Int {
+        val next = maxOf(getUnlockedGrammarStageMax(), stageIndex)
+        goalPrefs.edit().putInt("unlocked_grammar_stage_max", next).apply()
+        return next
+    }
+
+    fun getUnlockedRewardBadges(): Set<String> =
+        goalPrefs.getStringSet("unlocked_reward_badges", emptySet())?.toSet() ?: emptySet()
+
+    fun addRewardBadge(badgeId: String): Set<String> {
+        val current = getUnlockedRewardBadges().toMutableSet()
+        current.add(badgeId)
+        goalPrefs.edit().putStringSet("unlocked_reward_badges", current).apply()
+        return current
+    }
+
+    suspend fun awardBonusXp(xpAmount: Int, reason: String) {
+        if (xpAmount <= 0) return
+        val today = LocalDate.now().toString()
+        val existing = dao.getRecentActivity(localUserId).firstOrNull { it.activityDate == today }
+        val updated = if (existing != null) {
+            existing.copy(xpEarned = existing.xpEarned + xpAmount)
+        } else {
+            DailyActivityEntity(
+                userId = localUserId,
+                activityDate = today,
+                minutesLearned = 5,
+                wordsReviewed = 0,
+                wordsLearned = 0,
+                xpEarned = xpAmount,
+                goalCompleted = true
+            )
+        }
+        dao.upsertDailyActivity(updated)
+        dao.insertXpTransaction(
+            XpTransactionEntity(
+                id = UUID.randomUUID().toString(),
+                userId = localUserId,
+                amount = xpAmount,
+                reason = reason,
+                idempotencyKey = "$reason-$today-${System.currentTimeMillis()}",
+                createdAt = System.currentTimeMillis()
+            )
+        )
+    }
+
     /**
      * Local-first safeguard: never discards pending Outbox events while Cloud sync is offline.
      * Returns the count of preserved queued events.

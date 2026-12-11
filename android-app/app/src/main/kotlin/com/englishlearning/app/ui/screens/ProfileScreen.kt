@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Person
@@ -34,6 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.FluentIconBadge
+import com.englishlearning.app.ui.RewardCatalog
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
@@ -321,6 +325,72 @@ fun ProfileScreen(
                                     selected = kotlin.math.abs(uiState.readingFontScale - sc) < 0.05f,
                                     onClick = { viewModel.setReadingFontScale(sc) },
                                     label = { Text(lbl) }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Khóa lộ trình theo 4 Kỹ năng", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                            Text("Đạt Nghe·Nói·Đọc·Viết để mở khóa chặng tiếp", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        }
+                        Switch(
+                            checked = uiState.strictUnlockEnabled,
+                            onCheckedChange = { viewModel.toggleStrictUnlock() }
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3b. Trophy & Reward Badges Showcase
+        item {
+            val allBadges = RewardCatalog.badges
+            val earnedCount = allBadges.count { it.id in uiState.unlockedRewardBadges }
+            FluentCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = Color(0xFFD97706))
+                            Text("Bộ sưu tập Cúp & Huy hiệu", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                        TagPill("$earnedCount / ${allBadges.size}")
+                    }
+                    allBadges.forEach { badge ->
+                        val earned = badge.id in uiState.unlockedRewardBadges
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (earned) FluentColors.OneDriveBlueTint else FluentColors.SubtleSurface,
+                            border = BorderStroke(1.dp, if (earned) FluentColors.OneDriveBlue.copy(alpha = 0.3f) else FluentColors.SubtleBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.EmojiEvents,
+                                    contentDescription = null,
+                                    tint = if (earned) Color(0xFFD97706) else FluentColors.TextSecondary.copy(alpha = 0.4f),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(badge.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (earned) FluentColors.TextPrimary else FluentColors.TextSecondary)
+                                    Text(badge.description, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                }
+                                TagPill(
+                                    text = if (earned) badge.tierLabel else "Chưa mở",
+                                    textColor = if (earned) FluentColors.SuccessGreen else FluentColors.TextSecondary,
+                                    bgColor = if (earned) FluentColors.SuccessTint else FluentColors.SurfaceCard
                                 )
                             }
                         }

@@ -102,7 +102,35 @@ data class SectionCheckState(
     val pronunciationResult: WordMatcher.MatchResult? = null,
     val spokenInput: String = "",
     val passedCount: Int = 0,
-    val finished: Boolean = false
+    val finished: Boolean = false,
+    val gateTargetId: String? = null // e.g. "vocab_unit_0" or "grammar_stage_0"
+)
+
+data class RewardBadgeSpec(
+    val id: String,
+    val title: String,
+    val description: String,
+    val tierLabel: String
+)
+
+object RewardCatalog {
+    val badges = listOf(
+        RewardBadgeSpec("unit_1_master", "Khởi hành Thần tốc", "Vượt qua bài thi 4 kỹ năng mở khóa Unit 2 Từ vựng", "Đồng"),
+        RewardBadgeSpec("unit_3_master", "Chiến binh Từ vựng", "Vượt qua 3 chặng đầu (45 từ) với 4 kỹ năng", "Bạc"),
+        RewardBadgeSpec("unit_5_master", "Cao thủ Công sở", "Mở khóa tới Unit 6+ trong lộ trình Từ vựng", "Vàng"),
+        RewardBadgeSpec("grammar_stage_1", "Nền tảng Vững chắc", "Mở khóa Giai đoạn 2 Ngữ pháp TOEIC", "Đồng"),
+        RewardBadgeSpec("grammar_stage_2", "Chinh phục Trung cấp", "Mở khóa Giai đoạn 3 Ngữ pháp TOEIC", "Bạc"),
+        RewardBadgeSpec("grammar_stage_3", "Bậc thầy 900+", "Mở khóa Giai đoạn 4 Tinh thông Ngữ pháp", "Vàng"),
+        RewardBadgeSpec("four_skill_ace", "Toàn diện Nghe·Nói·Đọc·Viết", "Đạt điểm tuyệt đối 100% trong bài thi mở khóa 4 kỹ năng", "Kim cương")
+    )
+}
+
+data class RewardCelebrationState(
+    val title: String,
+    val subtitle: String,
+    val xpBonus: Int,
+    val unlockedBadge: RewardBadgeSpec?,
+    val unlockedNextLabel: String
 )
 
 data class ActiveMockState(
@@ -234,6 +262,11 @@ data class ToeicUiState(
     val grammarSubTab: Int = 0, // 0: Cây Lộ trình, 1: Thẻ học Ngữ pháp
     val selectedGrammarIndex: Int = 0,
     val completedGrammarIds: Set<String> = emptySet(),
+    val strictUnlockEnabled: Boolean = true,
+    val unlockedVocabUnitMax: Int = 0,
+    val unlockedGrammarStageMax: Int = 0,
+    val unlockedRewardBadges: Set<String> = emptySet(),
+    val rewardCelebration: RewardCelebrationState? = null,
     val availableUpdate: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
     val isCheckingUpdate: Boolean = false,
@@ -464,7 +497,11 @@ class ToeicViewModel @Inject constructor(
                     autoPlayVocabAudio = repository.getAutoPlayVocabAudio(),
                     readingFontScale = repository.getReadingFontScale(),
                     showOnboarding = !repository.isOnboardingCompleted(),
-                    completedGrammarIds = repository.getCompletedGrammarIds()
+                    completedGrammarIds = repository.getCompletedGrammarIds(),
+                    strictUnlockEnabled = repository.isStrictUnlockEnabled(),
+                    unlockedVocabUnitMax = repository.getUnlockedVocabUnitMax(),
+                    unlockedGrammarStageMax = repository.getUnlockedGrammarStageMax(),
+                    unlockedRewardBadges = repository.getUnlockedRewardBadges()
                 )
             }
         }
@@ -2023,12 +2060,75 @@ class ToeicViewModel @Inject constructor(
         ttsManager.stop()
         val nextIdx = check.currentIndex + 1
         if (nextIdx >= check.items.size) {
-            if (check.passedCount > 0) {
-                viewModelScope.launch(Dispatchers.IO) {
+            val gateId = check.gateTargetId
+            val passThreshold = (check.items.size * 0.75).toInt().coerceAtLeast(3).coerceAtMost(check.items.size)
+            val gatePassed = gateId != null && check.passedCount >= passThreshold
+
+            viewModelScope.launch(Dispatchers.IO) {
+                if (check.passedCount > 0) {
                     repository.recordListeningPractice("section-check-${System.currentTimeMillis()}")
                 }
+                if (gatePassed && gateId != null) {
+                    val isPerfect = check.passedCount == check.items.size
+                    val bonusXp = if (isPerfect) 150 else 100
+                    repository.awardBonusXp(bonusXp, "gate-unlock-$gateId")
+
+                    var nextLabel = ""
+                    var earnedBadgeId: String? = null
+                    var newVocabMax = _uiState.value.unlockedVocabUnitMax
+                    var newGrammarMax = _uiState.value.unlockedGrammarStageMax
+
+                    if (gateId.startsWith("vocab_unit_")) {
+                        val uIdx = gateId.removePrefix("vocab_unit_").toIntOrNull() ?: 0
+                        newVocabMax = repository.unlockVocabUnitUpTo(uIdx + 1)
+                        nextLabel = "Đã mở khóa Unit ${uIdx + 2} Từ vựng!"
+                        earnedBadgeId = when (uIdx) {
+                            0 -> "unit_1_master"
+                            2 -> "unit_3_master"
+                            4 -> "unit_5_master"
+                            else -> null
+                        }
+                    } else if (gateId.startsWith("grammar_stage_")) {
+                        val sIdx = gateId.removePrefix("grammar_stage_").toIntOrNull() ?: 0
+                        newGrammarMax = repository.unlockGrammarStageUpTo(sIdx + 1)
+                        nextLabel = "Đã mở khóa Giai đoạn ${sIdx + 2} Ngữ pháp!"
+                        earnedBadgeId = when (sIdx) {
+                            0 -> "grammar_stage_1"
+                            1 -> "grammar_stage_2"
+                            2 -> "grammar_stage_3"
+                            else -> null
+                        }
+                    }
+
+                    var badges = _uiState.value.unlockedRewardBadges
+                    if (earnedBadgeId != null) {
+                        badges = repository.addRewardBadge(earnedBadgeId)
+                    }
+                    if (isPerfect) {
+                        badges = repository.addRewardBadge("four_skill_ace")
+                        if (earnedBadgeId == null) earnedBadgeId = "four_skill_ace"
+                    }
+                    val badgeSpec = RewardCatalog.badges.firstOrNull { it.id == earnedBadgeId }
+
+                    _uiState.update {
+                        it.copy(
+                            activeSectionCheck = check.copy(finished = true),
+                            unlockedVocabUnitMax = newVocabMax,
+                            unlockedGrammarStageMax = newGrammarMax,
+                            unlockedRewardBadges = badges,
+                            rewardCelebration = RewardCelebrationState(
+                                title = if (isPerfect) "Tuyệt đối 100%! Mở khóa thành công" else "Vượt ải 4 Kỹ năng thành công!",
+                                subtitle = "Bạn đạt ${check.passedCount}/${check.items.size} kỹ năng Nghe · Nói · Đọc · Viết.",
+                                xpBonus = bonusXp,
+                                unlockedBadge = badgeSpec,
+                                unlockedNextLabel = nextLabel
+                            )
+                        )
+                    }
+                } else {
+                    _uiState.update { it.copy(activeSectionCheck = check.copy(finished = true)) }
+                }
             }
-            _uiState.update { it.copy(activeSectionCheck = check.copy(finished = true)) }
         } else {
             _uiState.update {
                 it.copy(
@@ -2734,6 +2834,183 @@ class ToeicViewModel @Inject constructor(
                 repository.saveWordToFsrsQueue(word.id)
                 _uiState.update { it.copy(toastMessage = "Đã lưu nhanh '${word.lemma}' vào FSRS!") }
             }
+        }
+    }
+
+    fun toggleStrictUnlock() {
+        val next = !_uiState.value.strictUnlockEnabled
+        repository.setStrictUnlockEnabled(next)
+        _uiState.update {
+            it.copy(
+                strictUnlockEnabled = next,
+                toastMessage = if (next) "Đã bật chế độ Mở khóa theo 4 kỹ năng" else "Đã tắt khóa lộ trình (mở tự do)"
+            )
+        }
+    }
+
+    fun dismissRewardCelebration() {
+        _uiState.update { it.copy(rewardCelebration = null) }
+    }
+
+    fun startVocabUnitGateExam(unitIndex: Int) {
+        val state = _uiState.value
+        val filtered = filterWords(
+            words = state.words,
+            topic = state.selectedTopic,
+            cefr = state.selectedCefrFilter,
+            pos = state.selectedPosFilter,
+            query = ""
+        )
+        val fromIdx = unitIndex * VOCAB_UNIT_SIZE
+        val toIdx = minOf(filtered.size, fromIdx + VOCAB_UNIT_SIZE)
+        if (fromIdx >= toIdx) {
+            showToast("Không đủ từ trong Unit ${unitIndex + 1} để thi mở khóa.")
+            return
+        }
+        val unitWords = filtered.subList(fromIdx, toIdx).shuffled()
+        val distractorPool = (unitWords + state.words.take(60)).distinctBy { it.id }
+
+        val wListen = unitWords[0]
+        val wSpeak = unitWords.getOrElse(1) { wListen }
+        val wRead = unitWords.getOrElse(2) { wListen }
+        val wWrite = unitWords.getOrElse(3) { wListen }
+
+        val listenDistractors = distractorPool.filter { it.id != wListen.id && it.viMeaning.isNotBlank() }.shuffled().take(3).map { it.viMeaning }
+        val listenOpts = (listOf(wListen.viMeaning) + listenDistractors).shuffled()
+
+        val readDistractors = distractorPool.filter { it.id != wRead.id && it.lemma.isNotBlank() }.shuffled().take(3).map { it.lemma }
+        val readOpts = (listOf(wRead.lemma) + readDistractors).shuffled()
+
+        val items = listOf(
+            SectionCheckItem(
+                id = "gate_l_${wListen.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Kỹ năng 1/4 · Nghe (Listening)",
+                promptTitle = "Nghe phát âm và chọn nghĩa đúng:",
+                subtitleHint = "Bấm nút Nghe ở trên để kiểm tra phản xạ nghe",
+                ipaHint = "",
+                audioText = wListen.lemma,
+                options = listenOpts,
+                correctOptionIndex = listenOpts.indexOf(wListen.viMeaning).coerceAtLeast(0),
+                expectedText = wListen.viMeaning
+            ),
+            SectionCheckItem(
+                id = "gate_s_${wSpeak.id}",
+                type = SectionCheckType.PRONUNCIATION,
+                badge = "Kỹ năng 2/4 · Nói (Speaking)",
+                promptTitle = "Đọc to từ: ${wSpeak.lemma}",
+                subtitleHint = wSpeak.viMeaning,
+                ipaHint = wSpeak.ipaUs.ifBlank { wSpeak.ipaUk },
+                audioText = wSpeak.lemma,
+                expectedText = wSpeak.lemma
+            ),
+            SectionCheckItem(
+                id = "gate_r_${wRead.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Kỹ năng 3/4 · Đọc (Reading)",
+                promptTitle = "Từ nào có nghĩa là: \"${wRead.viMeaning}\"?",
+                subtitleHint = wRead.enMeaning.ifBlank { wRead.exampleEn },
+                ipaHint = "${wRead.pos} · ${wRead.cefrLevel}",
+                audioText = wRead.lemma,
+                options = readOpts,
+                correctOptionIndex = readOpts.indexOf(wRead.lemma).coerceAtLeast(0),
+                expectedText = wRead.lemma
+            ),
+            SectionCheckItem(
+                id = "gate_w_${wWrite.id}",
+                type = SectionCheckType.WRITING_SPELLING,
+                badge = "Kỹ năng 4/4 · Viết (Writing)",
+                promptTitle = "Gõ đúng từ tiếng Anh cho nghĩa: ${wWrite.viMeaning}",
+                subtitleHint = "Từ loại: ${wWrite.pos} · Gợi ý chữ đầu: ${wWrite.lemma.take(2)}...",
+                ipaHint = wWrite.ipaUs.ifBlank { wWrite.ipaUk },
+                audioText = wWrite.lemma,
+                expectedText = wWrite.lemma,
+                acceptedAnswers = listOf(wWrite.lemma)
+            )
+        )
+
+        ttsManager.stop()
+        _uiState.update {
+            it.copy(
+                activeSectionCheck = SectionCheckState(
+                    title = "Thi 4 Kỹ năng · Mở khóa Unit ${unitIndex + 2}",
+                    items = items,
+                    gateTargetId = "vocab_unit_$unitIndex"
+                )
+            )
+        }
+    }
+
+    fun startGrammarStageGateExam(stageIndex: Int, stageTitle: String, guidesInStage: List<GrammarGuide>) {
+        val state = _uiState.value
+        val g1 = guidesInStage.firstOrNull() ?: state.grammarGuides.firstOrNull() ?: return
+        val g2 = guidesInStage.getOrElse(1) { g1 }
+        val p5 = state.allQuestions.filter { it.part == ToeicPart.PART_5 || it.part == ToeicPart.PART_6 }.shuffled()
+        val qRead = p5.firstOrNull()
+        val wWrite = state.words.filter { it.pos.contains("verb", true) || it.pos.contains("noun", true) }.shuffled().firstOrNull()
+
+        val items = mutableListOf<SectionCheckItem>()
+        // 1. Listening: hear grammar example sentence & pick matching Vietnamese meaning
+        val otherVi = state.grammarGuides.filter { it.id != g1.id }.shuffled().take(3).map { it.exampleVi }
+        val listenOpts = (listOf(g1.exampleVi) + otherVi).shuffled()
+        items += SectionCheckItem(
+            id = "gg_l_${g1.id}",
+            type = SectionCheckType.MEANING_MCQ,
+            badge = "Kỹ năng 1/4 · Nghe câu mẫu",
+            promptTitle = "Nghe câu ví dụ và chọn ý nghĩa đúng:",
+            subtitleHint = "Chủ đề: ${g1.title}",
+            audioText = g1.exampleEn,
+            options = listenOpts,
+            correctOptionIndex = listenOpts.indexOf(g1.exampleVi).coerceAtLeast(0),
+            expectedText = g1.exampleVi
+        )
+        // 2. Speaking: read grammar example sentence aloud
+        items += SectionCheckItem(
+            id = "gg_s_${g2.id}",
+            type = SectionCheckType.PRONUNCIATION,
+            badge = "Kỹ năng 2/4 · Nói chuẩn ngữ pháp",
+            promptTitle = "Đọc to câu: ${g2.exampleEn}",
+            subtitleHint = g2.exampleVi,
+            audioText = g2.exampleEn,
+            expectedText = g2.exampleEn
+        )
+        // 3. Reading: Part 5 grammar question
+        if (qRead != null) {
+            items += SectionCheckItem(
+                id = "gg_r_${qRead.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Kỹ năng 3/4 · Đọc hiểu Part 5",
+                promptTitle = qRead.prompt,
+                subtitleHint = qRead.skillTag,
+                options = qRead.options,
+                correctOptionIndex = qRead.correctIndex,
+                expectedText = qRead.options.getOrElse(qRead.correctIndex) { "" }
+            )
+        }
+        // 4. Writing: type keyword or example word
+        if (wWrite != null) {
+            items += SectionCheckItem(
+                id = "gg_w_${wWrite.id}",
+                type = SectionCheckType.WRITING_SPELLING,
+                badge = "Kỹ năng 4/4 · Viết chính tả",
+                promptTitle = "Gõ đúng từ tiếng Anh: ${wWrite.viMeaning}",
+                subtitleHint = "Từ loại: ${wWrite.pos}",
+                ipaHint = wWrite.ipaUs.ifBlank { wWrite.ipaUk },
+                audioText = wWrite.lemma,
+                expectedText = wWrite.lemma,
+                acceptedAnswers = listOf(wWrite.lemma)
+            )
+        }
+
+        ttsManager.stop()
+        _uiState.update {
+            it.copy(
+                activeSectionCheck = SectionCheckState(
+                    title = "Thi 4 Kỹ năng · $stageTitle",
+                    items = items,
+                    gateTargetId = "grammar_stage_$stageIndex"
+                )
+            )
         }
     }
 }

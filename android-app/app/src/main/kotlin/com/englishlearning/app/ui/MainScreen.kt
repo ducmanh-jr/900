@@ -83,6 +83,7 @@ import com.englishlearning.app.ui.screens.PracticeHubScreen
 import com.englishlearning.app.ui.screens.PracticeRunnerScreen
 import com.englishlearning.app.ui.screens.ProfileScreen
 import com.englishlearning.app.ui.screens.ReadingTranslationStudioScreen
+import com.englishlearning.app.ui.screens.RewardCelebrationDialog
 import com.englishlearning.app.ui.screens.RoadmapDialog
 import com.englishlearning.app.ui.screens.SectionCheckRunnerScreen
 import com.englishlearning.app.ui.screens.SentenceDictationRunnerScreen
@@ -408,6 +409,13 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                 viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28)
             },
             onDismiss = { viewModel.completeOnboarding() }
+        )
+    }
+
+    uiState.rewardCelebration?.let { celebration ->
+        RewardCelebrationDialog(
+            celebration = celebration,
+            onDismiss = { viewModel.dismissRewardCelebration() }
         )
     }
 

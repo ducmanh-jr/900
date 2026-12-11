@@ -4,7 +4,14 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -33,6 +40,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -61,6 +69,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +77,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -76,6 +90,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.Part1AssetImage
 import com.englishlearning.app.ui.ReadingTranslationState
+import com.englishlearning.app.ui.RewardCelebrationState
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.TextVocabExtractorState
 import com.englishlearning.app.ui.ToeicUiState
@@ -1095,6 +1110,157 @@ fun OnboardingWelcomeDialog(
                     ) {
                         Text(if (step < 2) "Tiếp theo" else "Vào học ngay")
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RewardCelebrationDialog(
+    celebration: RewardCelebrationState,
+    onDismiss: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val confettiProgress = remember { Animatable(0f) }
+    var trophyVisible by remember { mutableStateOf(false) }
+    val trophyScale by animateFloatAsState(
+        targetValue = if (trophyVisible) 1f else 0.3f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "trophyBounce"
+    )
+
+    val particles = remember {
+        val colors = listOf(
+            Color(0xFF0078D4),
+            Color(0xFF107C10),
+            Color(0xFFF59E0B),
+            Color(0xFFEC4899),
+            Color(0xFF8B5CF6)
+        )
+        List(36) { idx ->
+            Triple(
+                (idx * 37 % 100) / 100f,
+                0.3f + ((idx * 19 % 70) / 100f),
+                colors[idx % colors.size]
+            )
+        }
+    }
+
+    LaunchedEffect(celebration) {
+        trophyVisible = true
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        confettiProgress.snapTo(0f)
+        confettiProgress.animateTo(1f, animationSpec = tween(durationMillis = 2200, easing = LinearEasing))
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            FluentCard {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFFFEF3C7),
+                        modifier = Modifier
+                            .size(76.dp)
+                            .graphicsLayer {
+                                scaleX = trophyScale
+                                scaleY = trophyScale
+                            }
+                    ) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.EmojiEvents,
+                                contentDescription = null,
+                                tint = Color(0xFFD97706),
+                                modifier = Modifier.size(42.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = celebration.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = FluentColors.OneDriveBlueDark
+                    )
+                    Text(
+                        text = celebration.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FluentColors.TextSecondary
+                    )
+
+                    if (celebration.unlockedNextLabel.isNotBlank()) {
+                        TagPill(
+                            text = celebration.unlockedNextLabel,
+                            textColor = FluentColors.SuccessGreen,
+                            bgColor = FluentColors.SuccessTint
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = FluentColors.OneDriveBlueTint,
+                        border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.3f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                "+${celebration.xpBonus} XP Thưởng",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = FluentColors.OneDriveBlue
+                            )
+                            celebration.unlockedBadge?.let { badge ->
+                                Text(
+                                    "Huy hiệu mới (${badge.tierLabel}): ${badge.title}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = FluentColors.TextPrimary
+                                )
+                                Text(
+                                    badge.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.TextSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Tuyệt vời! Tiếp tục học")
+                    }
+                }
+            }
+
+            // Confetti Particle Overlay
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = (1f - confettiProgress.value).coerceIn(0f, 1f) }
+            ) {
+                val p = confettiProgress.value
+                particles.forEach { (xNorm, speed, color) ->
+                    val x = size.width * xNorm
+                    val y = (size.height * p * speed * 1.4f) % size.height
+                    drawRect(
+                        color = color,
+                        topLeft = Offset(x, y),
+                        size = Size(12f, 12f)
+                    )
                 }
             }
         }

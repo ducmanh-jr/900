@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.School
@@ -143,7 +144,15 @@ fun GrammarScreen(
                 guides = guides,
                 completedIds = uiState.completedGrammarIds,
                 selectedIndex = uiState.selectedGrammarIndex,
-                onOpenLesson = { idx -> viewModel.openGrammarLessonByIndex(idx) }
+                strictUnlockEnabled = uiState.strictUnlockEnabled,
+                unlockedStageMax = uiState.unlockedGrammarStageMax,
+                onOpenLesson = { idx -> viewModel.openGrammarLessonByIndex(idx) },
+                onStartStageGateExam = { sIdx, sTitle, sGuides ->
+                    viewModel.startGrammarStageGateExam(sIdx, sTitle, sGuides)
+                },
+                onLockedClick = { reqStage ->
+                    viewModel.showToast("Hãy vượt qua bài Thi 4 Kỹ năng ở Giai đoạn $reqStage để mở khóa!")
+                }
             )
         } else {
             GrammarSwipePagerSection(
@@ -160,7 +169,11 @@ private fun GrammarTreeRoadmapSection(
     guides: List<GrammarGuide>,
     completedIds: Set<String>,
     selectedIndex: Int,
-    onOpenLesson: (Int) -> Unit
+    strictUnlockEnabled: Boolean,
+    unlockedStageMax: Int,
+    onOpenLesson: (Int) -> Unit,
+    onStartStageGateExam: (Int, String, List<GrammarGuide>) -> Unit,
+    onLockedClick: (Int) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     val expanded = remember {
@@ -254,39 +267,50 @@ private fun GrammarTreeRoadmapSection(
             )
         }
 
-        filteredStages.forEach { stage ->
+        filteredStages.forEachIndexed { stageIdx, stage ->
             item(key = stage.id) {
                 val isExpanded = q.isNotBlank() || (expanded[stage.id] == true)
                 val stageDone = stage.items.count { (_, g) -> g.id in completedIds }
+                val isStageLocked = strictUnlockEnabled && stageIdx > unlockedStageMax
+                val isFrontierStage = strictUnlockEnabled && stageIdx == unlockedStageMax && stageIdx + 1 < filteredStages.size
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { expanded[stage.id] = !(expanded[stage.id] ?: false) },
+                            .clickable {
+                                if (isStageLocked) onLockedClick(unlockedStageMax + 1)
+                                else expanded[stage.id] = !(expanded[stage.id] ?: false)
+                            },
                         shape = RoundedCornerShape(14.dp),
-                        color = FluentColors.SurfaceCard,
-                        border = BorderStroke(1.dp, stage.accentColor.copy(alpha = 0.4f))
+                        color = if (isStageLocked) FluentColors.SubtleSurface else FluentColors.SurfaceCard,
+                        border = BorderStroke(1.dp, if (isStageLocked) FluentColors.SubtleBorder else stage.accentColor.copy(alpha = 0.4f))
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(stage.accentColor))
+                            if (isStageLocked) {
+                                Icon(Icons.Outlined.Lock, contentDescription = "Đã khóa", tint = FluentColors.TextSecondary, modifier = Modifier.size(16.dp))
+                            } else {
+                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(stage.accentColor))
+                            }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(stage.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                Text(stage.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, color = if (isStageLocked) FluentColors.TextSecondary else FluentColors.TextPrimary)
                                 Text(stage.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                             }
-                            TagPill("$stageDone/${stage.items.size}")
-                            Icon(
-                                if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = null,
-                                tint = FluentColors.TextSecondary
-                            )
+                            TagPill(if (isStageLocked) "Khóa" else "$stageDone/${stage.items.size}")
+                            if (!isStageLocked) {
+                                Icon(
+                                    if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    tint = FluentColors.TextSecondary
+                                )
+                            }
                         }
                     }
 
-                    AnimatedVisibility(visible = isExpanded) {
+                    AnimatedVisibility(visible = isExpanded && !isStageLocked) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -295,7 +319,7 @@ private fun GrammarTreeRoadmapSection(
                                 val isDone = guide.id in completedIds
                                 TreeConnectorRow(
                                     lineColor = stage.accentColor.copy(alpha = 0.35f),
-                                    isLast = idx == stage.items.lastIndex,
+                                    isLast = idx == stage.items.lastIndex && !isFrontierStage,
                                     isGroupHeader = false
                                 ) {
                                     Surface(
@@ -341,6 +365,19 @@ private fun GrammarTreeRoadmapSection(
                                             )
                                         }
                                     }
+                                }
+                            }
+                            if (isFrontierStage) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onStartStageGateExam(stageIdx, stage.title, stage.items.map { it.second })
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Thi 4 Kỹ năng để mở khóa Giai đoạn ${stageIdx + 2}")
                                 }
                             }
                         }
