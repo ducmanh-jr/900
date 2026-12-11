@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  16,
-    "versionName":  "1.7.0",
+    "versionCode":  17,
+    "versionName":  "1.8.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "d5403538fa9d052e0027c6bcb95decbcc8c201362854f26a3b11947150329ec4",
-    "releaseNotes":  "Nang cap 5 tinh nang lon: Che do Nghe Ranh Tay (Podcast Mode), Part 1 Mo rong 3.653 Tranh Ngu canh, Widget Man hinh chinh Android, Gia su AI Mien phi (Offline + Gemini Free Key), Bieu do Tien bo Mock Test \u0026 Thi lai Cau sai.",
-    "publishedAt":  "2026-12-11T19:51:24.4351727+07:00"
+    "apkSha256":  "a82b74f17e525a4bbf07938e30b152b2efb187e977ab5805421c6ca7ec369b3a",
+    "releaseNotes":  "Nâng cấp Gia sư AI v2.0 (6 chế độ học Tiếng Anh, Free Cloud AI + Offline NLP, Voice, Quiz tương tác) \u0026 Notebook Kaggle Qwen2.5-TOEIC.",
+    "publishedAt":  "2026-12-11T20:44:05.2436530+07:00"
 }

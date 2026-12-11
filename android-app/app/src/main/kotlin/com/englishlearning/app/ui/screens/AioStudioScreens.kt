@@ -1,7 +1,10 @@
 package com.englishlearning.app.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.os.Build
+import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +49,7 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -94,6 +99,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.englishlearning.app.ai.AiProviderMode
+import com.englishlearning.app.ai.TutorMode
 import com.englishlearning.app.ui.AiTutorState
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.HandsFreeAudioState
@@ -1381,6 +1388,51 @@ fun AiTutorDialog(
     var input by remember { mutableStateOf("") }
     var showKeyConfig by remember { mutableStateOf(false) }
     var keyDraft by remember(state.geminiApiKey) { mutableStateOf(state.geminiApiKey) }
+    var endpointDraft by remember(state.customEndpoint) { mutableStateOf(state.customEndpoint) }
+    var providerDraft by remember(state.providerMode) { mutableStateOf(state.providerMode) }
+    val listState = rememberLazyListState()
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val spoken = res.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrBlank()) {
+                viewModel.sendTutorMessage(spoken)
+            }
+        }
+    }
+
+    LaunchedEffect(state.messages.size) {
+        if (state.messages.isNotEmpty()) {
+            listState.animateScrollToItem(state.messages.lastIndex)
+        }
+    }
+
+    val quickPrompts = remember(state.selectedMode) {
+        when (state.selectedMode) {
+            TutorMode.CHAT -> listOf("Hôm nay học gì?", "Ngữ pháp bị động", "postpone", "despite vs although")
+            TutorMode.GRAMMAR_CHECK -> listOf(
+                "i look forward to meet you tomorrow",
+                "we enjoy to buy new equipments despite of the cost",
+                "every employees need to submit the report"
+            )
+            TutorMode.SENTENCE_ANALYZER -> listOf(
+                "The quarterly budget report must be submitted by Friday.",
+                "Despite the delay, the shipment arrived ahead of schedule."
+            )
+            TutorMode.ROLEPLAY -> listOf(
+                "Hello, I would like to confirm my hotel reservation.",
+                "In my previous job, I managed a marketing campaign.",
+                "My order arrived damaged and I need a replacement."
+            )
+            TutorMode.QUIZ_GEN -> listOf("postpone", "invoice", "Ngữ pháp bị động", "Ngẫu nhiên TOEIC")
+            TutorMode.ROADMAP -> listOf("Lộ trình 7 ngày", "Điểm yếu của tôi", "Mục tiêu 900")
+        }
+    }
 
     Dialog(
         onDismissRequest = { viewModel.closeAiTutor() },
@@ -1400,7 +1452,7 @@ fun AiTutorDialog(
                         Column {
                             Text("Gia sư AI TOEIC 990", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (state.geminiApiKey.isNotBlank()) "Gemini Free Key + Offline" else "Chế độ Offline Miễn phí 100%",
+                                "${state.providerMode.labelVi} · Tiếng Anh",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = FluentColors.OneDriveBlueDark
                             )
@@ -1408,7 +1460,7 @@ fun AiTutorDialog(
                     },
                     actions = {
                         IconButton(onClick = { showKeyConfig = !showKeyConfig }) {
-                            Icon(Icons.Outlined.Settings, contentDescription = "Cài Gemini Key")
+                            Icon(Icons.Outlined.Settings, contentDescription = "Cấu hình AI")
                         }
                     }
                 )
@@ -1424,38 +1476,99 @@ fun AiTutorDialog(
                 if (showKeyConfig) {
                     FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Tùy chọn: Dán Gemini API Key miễn phí (Google AI Studio)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text("Nguồn AI Miễn phí (Phạm vi Tiếng Anh / TOEIC)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                AiProviderMode.entries.forEach { mode ->
+                                    FilterChip(
+                                        selected = providerDraft == mode,
+                                        onClick = { providerDraft = mode },
+                                        label = { Text(mode.labelVi, style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
                             OutlinedTextField(
                                 value = keyDraft,
                                 onValueChange = { keyDraft = it },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("AIza... (để trống nếu dùng Offline 100%)") }
+                                label = { Text("Gemini API Key (Miễn phí Google AI Studio - tùy chọn)") },
+                                placeholder = { Text("AIza... (để trống nếu dùng Free AI / Offline)") }
+                            )
+                            OutlinedTextField(
+                                value = endpointDraft,
+                                onValueChange = { endpointDraft = it },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Kaggle / HuggingFace / Local LLM URL (tùy chọn)") },
+                                placeholder = { Text("https://.../v1/chat/completions") }
+                            )
+                            Text(
+                                "Mẹo: Bạn có thể chạy file kaggle/toeic_ai_tutor_finetune.ipynb miễn phí trên Kaggle GPU để tự train model Qwen2.5-TOEIC và dán link API vào đây.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FluentColors.OneDriveBlueDark
                             )
                             Button(
                                 onClick = {
-                                    viewModel.saveGeminiApiKey(keyDraft)
+                                    viewModel.saveAiProviderConfig(providerDraft, keyDraft, endpointDraft)
                                     showKeyConfig = false
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
                             ) {
-                                Text("Lưu cấu hình")
+                                Text("Lưu cấu hình AI")
                             }
                         }
                     }
                 }
 
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Hôm nay học gì?", "Điểm yếu của tôi", "Ngữ pháp bị động", "postpone").forEach { quick ->
+                // 6 Tutor Modes
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TutorMode.entries.forEach { mode ->
                         FilterChip(
-                            selected = false,
-                            onClick = { viewModel.sendTutorMessage(quick) },
-                            label = { Text(quick, style = MaterialTheme.typography.labelSmall) }
+                            selected = state.selectedMode == mode,
+                            onClick = { viewModel.setTutorMode(mode) },
+                            label = {
+                                Text(
+                                    mode.labelVi,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (state.selectedMode == mode) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
                         )
                     }
                 }
 
+                // Quick prompts for current mode
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    quickPrompts.forEach { quick ->
+                        Surface(
+                            onClick = { viewModel.sendTutorMessage(quick) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = FluentColors.SubtleSurface,
+                            border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                        ) {
+                            Text(
+                                text = quick,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FluentColors.TextSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1468,17 +1581,78 @@ fun AiTutorDialog(
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (msg.isUser) FluentColors.OneDriveBlue else FluentColors.SubtleSurface,
                                 border = if (msg.isUser) null else BorderStroke(1.dp, FluentColors.SubtleBorder),
-                                modifier = Modifier.fillMaxWidth(0.88f)
+                                modifier = Modifier.fillMaxWidth(0.90f)
                             ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    msg.badge?.let { b ->
-                                        Text(b, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        msg.badge?.let { b ->
+                                            Text(b, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                                        } ?: Spacer(Modifier.width(1.dp))
+                                        msg.englishAudioText?.takeIf { it.isNotBlank() && !msg.isUser }?.let { audioText ->
+                                            IconButton(
+                                                onClick = { viewModel.speak(audioText) },
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Outlined.VolumeUp,
+                                                    contentDescription = "Nghe phát âm",
+                                                    tint = FluentColors.OneDriveBlue,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
                                     }
+
                                     Text(
                                         text = msg.text,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (msg.isUser) Color.White else FluentColors.TextPrimary
                                     )
+
+                                    msg.quiz?.let { quiz ->
+                                        HorizontalDivider(color = FluentColors.SubtleBorder)
+                                        Text(quiz.question, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                        quiz.options.forEachIndexed { idx, opt ->
+                                            val isSelected = quiz.selectedIndex == idx
+                                            val isCorrect = idx == quiz.correctIndex
+                                            val answered = quiz.selectedIndex != null
+                                            val bg = when {
+                                                answered && isCorrect -> FluentColors.SuccessGreen.copy(alpha = 0.16f)
+                                                answered && isSelected && !isCorrect -> FluentColors.ErrorRed.copy(alpha = 0.16f)
+                                                else -> FluentColors.CanvasBackground
+                                            }
+                                            val borderColor = when {
+                                                answered && isCorrect -> FluentColors.SuccessGreen
+                                                answered && isSelected && !isCorrect -> FluentColors.ErrorRed
+                                                else -> FluentColors.SubtleBorder
+                                            }
+                                            Surface(
+                                                onClick = { viewModel.answerTutorQuiz(msg.id, idx) },
+                                                enabled = !answered,
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = bg,
+                                                border = BorderStroke(1.dp, borderColor),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = "${'A' + idx}. $opt",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                                )
+                                            }
+                                        }
+                                        if (quiz.selectedIndex != null) {
+                                            Text(
+                                                text = (if (quiz.selectedIndex == quiz.correctIndex) "✅ Chính xác! (+10 XP) " else "❌ Chưa đúng. ") + quiz.explanationVi,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (quiz.selectedIndex == quiz.correctIndex) FluentColors.SuccessGreen else FluentColors.ErrorRed
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1491,15 +1665,28 @@ fun AiTutorDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Nói tiếng Anh với Gia sư AI...")
+                            }
+                            runCatching { voiceLauncher.launch(intent) }
+                        },
+                        enabled = !state.isThinking
+                    ) {
+                        Icon(Icons.Outlined.Mic, contentDescription = "Nói tiếng Anh", tint = FluentColors.OneDriveBlue)
+                    }
                     OutlinedTextField(
                         value = input,
                         onValueChange = { input = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        placeholder = { Text("Hỏi từ vựng, ngữ pháp, lộ trình...") },
+                        placeholder = { Text(state.selectedMode.hintVi, maxLines = 1) },
                         shape = CircleShape
                     )
                     IconButton(

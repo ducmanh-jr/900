@@ -3,8 +3,10 @@ package com.englishlearning.app.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.englishlearning.app.ai.AiProviderMode
 import com.englishlearning.app.ai.AiTutorEngine
 import com.englishlearning.app.ai.TutorChatMessage
+import com.englishlearning.app.ai.TutorMode
 import com.englishlearning.app.audio.TtsManager
 import com.englishlearning.app.audio.TtsPlaybackState
 import com.englishlearning.app.notification.StudyReminderScheduler
@@ -148,7 +150,10 @@ data class HandsFreeAudioState(
 data class AiTutorState(
     val messages: List<TutorChatMessage> = emptyList(),
     val isThinking: Boolean = false,
-    val geminiApiKey: String = ""
+    val geminiApiKey: String = "",
+    val providerMode: AiProviderMode = AiProviderMode.AUTO_FREE,
+    val customEndpoint: String = "",
+    val selectedMode: TutorMode = TutorMode.CHAT
 )
 
 data class ActiveMockState(
@@ -3194,20 +3199,25 @@ class ToeicViewModel @Inject constructor(
     // ==========================
     fun openAiTutor() {
         val savedKey = repository.getGeminiApiKey()
+        val savedProvider = AiProviderMode.fromId(repository.getAiProviderMode())
+        val savedEndpoint = repository.getCustomAiEndpoint()
         val existing = _uiState.value.aiTutorState
         val initialMessages = existing?.messages?.ifEmpty { null } ?: listOf(
             TutorChatMessage(
                 id = "welcome",
                 isUser = false,
-                text = "Xin chào! Tôi là Gia sư TOEIC 990 miễn phí. Bạn có thể hỏi nghĩa từ vựng, ngữ pháp TOEIC, hoặc gõ \"hôm nay học gì\" để tôi phân tích lộ trình cho bạn!",
-                badge = "Gia sư Offline"
+                text = "Xin chào! Tôi là Gia sư AI TOEIC 990 miễn phí (hỗ trợ Tiếng Anh thực chiến).\nHãy chọn chế độ phía trên: Gia sư, Sửa câu, Phân tích, Hội thoại, Tạo Quiz hoặc Lộ trình 7 ngày!",
+                badge = savedProvider.labelVi
             )
         )
         _uiState.update {
             it.copy(
                 aiTutorState = AiTutorState(
                     messages = initialMessages,
-                    geminiApiKey = savedKey
+                    geminiApiKey = savedKey,
+                    providerMode = savedProvider,
+                    customEndpoint = savedEndpoint,
+                    selectedMode = existing?.selectedMode ?: TutorMode.CHAT
                 )
             )
         }
@@ -3217,6 +3227,12 @@ class ToeicViewModel @Inject constructor(
         _uiState.update { it.copy(aiTutorState = null) }
     }
 
+    fun setTutorMode(mode: TutorMode) {
+        _uiState.update { state ->
+            state.copy(aiTutorState = state.aiTutorState?.copy(selectedMode = mode))
+        }
+    }
+
     fun saveGeminiApiKey(key: String) {
         repository.saveGeminiApiKey(key)
         _uiState.update { state ->
@@ -3224,6 +3240,40 @@ class ToeicViewModel @Inject constructor(
                 aiTutorState = state.aiTutorState?.copy(geminiApiKey = key.trim()),
                 toastMessage = if (key.isBlank()) "Đã chuyển về chế độ Gia sư Offline 100%" else "Đã lưu Gemini Free Key!"
             )
+        }
+    }
+
+    fun saveAiProviderConfig(providerMode: AiProviderMode, geminiKey: String, customEndpoint: String) {
+        repository.saveAiProviderMode(providerMode.id)
+        repository.saveGeminiApiKey(geminiKey)
+        repository.saveCustomAiEndpoint(customEndpoint)
+        _uiState.update { state ->
+            state.copy(
+                aiTutorState = state.aiTutorState?.copy(
+                    providerMode = providerMode,
+                    geminiApiKey = geminiKey.trim(),
+                    customEndpoint = customEndpoint.trim()
+                ),
+                toastMessage = "Đã lưu cấu hình AI: ${providerMode.labelVi}"
+            )
+        }
+    }
+
+    fun answerTutorQuiz(messageId: String, optionIndex: Int) {
+        val current = _uiState.value.aiTutorState ?: return
+        var gainedXp = false
+        val updatedMessages = current.messages.map { msg ->
+            if (msg.id == messageId && msg.quiz != null && msg.quiz.selectedIndex == null) {
+                if (optionIndex == msg.quiz.correctIndex) gainedXp = true
+                msg.copy(quiz = msg.quiz.copy(selectedIndex = optionIndex))
+            } else msg
+        }
+        _uiState.update { it.copy(aiTutorState = current.copy(messages = updatedMessages)) }
+        if (gainedXp) {
+            viewModelScope.launch {
+                repository.awardBonusXp(10, "AI Tutor Quiz")
+                _uiState.update { it.copy(toastMessage = "+10 XP từ Quiz Gia sư AI!") }
+            }
         }
     }
 
@@ -3241,9 +3291,13 @@ class ToeicViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            val (replyText, badge) = aiTutorEngine.reply(
+            val reply = aiTutorEngine.reply(
                 userQuery = trimmed,
+                mode = current.selectedMode,
+                providerMode = current.providerMode,
                 geminiApiKey = current.geminiApiKey,
+                customEndpoint = current.customEndpoint,
+                history = current.messages,
                 dashboard = adaptiveDashboard.value,
                 words = _uiState.value.words,
                 grammarGuides = _uiState.value.grammarGuides,
@@ -3254,8 +3308,10 @@ class ToeicViewModel @Inject constructor(
             val botMsg = TutorChatMessage(
                 id = UUID.randomUUID().toString(),
                 isUser = false,
-                text = replyText,
-                badge = badge
+                text = reply.text,
+                badge = reply.badge,
+                englishAudioText = reply.englishAudioText,
+                quiz = reply.quiz
             )
             _uiState.update { state ->
                 val latest = state.aiTutorState ?: return@update state

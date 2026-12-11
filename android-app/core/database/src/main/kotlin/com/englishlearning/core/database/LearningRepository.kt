@@ -236,6 +236,16 @@ class LearningRepository @Inject constructor(
         goalPrefs.edit().putString("gemini_api_key", key.trim()).apply()
     }
 
+    fun getAiProviderMode(): String = goalPrefs.getString("ai_provider_mode", "AUTO_FREE") ?: "AUTO_FREE"
+    fun saveAiProviderMode(mode: String) {
+        goalPrefs.edit().putString("ai_provider_mode", mode).apply()
+    }
+
+    fun getCustomAiEndpoint(): String = goalPrefs.getString("custom_ai_endpoint", "") ?: ""
+    fun saveCustomAiEndpoint(endpoint: String) {
+        goalPrefs.edit().putString("custom_ai_endpoint", endpoint.trim()).apply()
+    }
+
     suspend fun awardBonusXp(xpAmount: Int, reason: String) {
         if (xpAmount <= 0) return
         val today = LocalDate.now().toString()
