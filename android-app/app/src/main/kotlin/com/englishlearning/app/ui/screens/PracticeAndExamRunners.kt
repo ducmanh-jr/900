@@ -980,14 +980,69 @@ fun TapWordLookupDialog(
                 Text("Chưa tìm thấy '${lookup.query}' trong từ điển offline 5.000 từ.")
             } else {
                 val w = lookup.word
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${w.ipaUs.ifBlank { w.ipaUk }} · ${w.pos} · ${w.cefrLevel}", color = FluentColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (w.imagePath.isNotBlank()) {
+                        com.englishlearning.app.ui.WordIllustration(
+                            imagePath = w.imagePath,
+                            contentDescription = w.lemma,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(130.dp),
+                            cornerRadiusDp = 10
+                        )
+                    }
+                    val ipaLine = buildString {
+                        if (w.ipaUs.isNotBlank()) append("US ${w.ipaUs}")
+                        if (w.ipaUk.isNotBlank() && w.ipaUk != w.ipaUs) {
+                            if (isNotEmpty()) append(" · ")
+                            append("UK ${w.ipaUk}")
+                        }
+                        if (isEmpty()) append("—")
+                        append(" · ${w.pos} · ${w.cefrLevel}")
+                    }
+                    Text(ipaLine, color = FluentColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     Text(w.viMeaning, fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
                     if (w.enMeaning.isNotBlank()) {
                         Text(w.enMeaning, style = MaterialTheme.typography.bodySmall)
                     }
                     if (w.exampleEn.isNotBlank()) {
-                        Text("VD: ${w.exampleEn}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = FluentColors.SubtleSurface
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("VD: ${w.exampleEn}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextPrimary)
+                                if (w.exampleVi.isNotBlank()) {
+                                    Text(w.exampleVi, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                }
+                            }
+                        }
+                    }
+
+                    if (lookup.wordFamily.isNotEmpty()) {
+                        Text("Gia đình từ (Word Family):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
+                        Text(
+                            lookup.wordFamily.joinToString(" · ") { (form, pos) -> if (pos.isNotBlank()) "$form ($pos)" else form },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FluentColors.OneDriveBlueDark
+                        )
+                    }
+
+                    if (lookup.relatedCollocations.isNotEmpty()) {
+                        Text("Collocations liên quan:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
+                        lookup.relatedCollocations.forEach { col ->
+                            Text("• ${col.phrase}: ${col.viMeaning}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        }
+                    }
+
+                    if (lookup.relatedParaphrases.isNotEmpty()) {
+                        Text("Từ đồng nghĩa / Paraphrase:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
+                        lookup.relatedParaphrases.forEach { p ->
+                            Text("• ${p.termA} ↔ ${p.termB}", style = MaterialTheme.typography.labelSmall, color = FluentColors.SuccessGreen)
+                        }
                     }
                 }
             }

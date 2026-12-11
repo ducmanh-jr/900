@@ -133,6 +133,15 @@ fun ReadingScreen(
                                 Text("Speed Drill", color = FluentColors.OneDriveBlue)
                             }
                         }
+                        if (selectedPart == ToeicPart.PART_7) {
+                            OutlinedButton(
+                                onClick = { viewModel.openReadingTranslationStudio() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Đọc sâu & Dịch từng câu (Part 7 Studio)")
+                            }
+                        }
                     }
                 }
             }

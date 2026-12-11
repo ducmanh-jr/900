@@ -185,7 +185,7 @@ interface UserLearningDao {
     @Query("SELECT * FROM daily_activity WHERE userId = :userId AND activityDate = :date LIMIT 1")
     fun observeDailyActivity(userId: String, date: String): Flow<DailyActivityEntity?>
 
-    @Query("SELECT * FROM daily_activity WHERE userId = :userId ORDER BY activityDate DESC LIMIT 14")
+    @Query("SELECT * FROM daily_activity WHERE userId = :userId ORDER BY activityDate DESC LIMIT 31")
     fun observeRecentActivity(userId: String): Flow<List<DailyActivityEntity>>
 
     @Query("SELECT * FROM daily_activity WHERE userId = :userId ORDER BY activityDate DESC LIMIT 30")

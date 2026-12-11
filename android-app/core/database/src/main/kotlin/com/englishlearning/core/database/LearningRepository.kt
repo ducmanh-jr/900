@@ -1,6 +1,8 @@
 package com.englishlearning.core.database
 
+import android.content.Context
 import androidx.room.withTransaction
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.englishlearning.core.adaptive.AdaptiveStudyPlanner
 import com.englishlearning.core.adaptive.MockExamBuilder
 import com.englishlearning.core.adaptive.ToeicScoreEstimator
@@ -48,11 +50,39 @@ data class BackupRestoreSummary(
     val mocksRestored: Int
 )
 
+data class VocabBookmark(
+    val topicTag: String = "all",
+    val cefrFilter: String? = null,
+    val posFilter: String? = null,
+    val unitIndex: Int = 0,
+    val wordId: String? = null,
+    val wordLemma: String? = null,
+    val updatedAtMs: Long = 0L
+)
+
+data class StudyGoalSettings(
+    val dailyTargetXp: Int = 50,
+    val weeklyTargetXp: Int = 300,
+    val weeklyTargetDays: Int = 5,
+    val monthlyTargetXp: Int = 1200,
+    val monthlyTargetDays: Int = 20,
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 20,
+    val reminderMinute: Int = 0
+)
+
 @Singleton
 class LearningRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val userDb: UserDatabase,
     private val seedReader: SeedContentReader
 ) {
+    private val prefs by lazy {
+        context.getSharedPreferences("toeic990_vocab_roadmap", Context.MODE_PRIVATE)
+    }
+    private val goalPrefs by lazy {
+        context.getSharedPreferences("toeic990_study_goals", Context.MODE_PRIVATE)
+    }
     private val dao = userDb.learningDao()
     private val scheduler = FsrsScheduler()
     private val localUserId = "local-toeic-user"
@@ -82,6 +112,64 @@ class LearningRepository @Inject constructor(
     fun getExercisesForLesson(lessonId: String) = seedReader.getExercisesForLesson(lessonId)
 
     fun getAttributions(): List<LicenseAttribution> = seedReader.getOpenDataAttributions()
+
+    fun getRandomSentencePairs(difficulty: String? = null, limit: Int = 10): List<SentencePairItem> =
+        seedReader.getRandomSentencePairs(difficulty, limit)
+
+    fun observeLearnedWordIds(): Flow<Set<String>> =
+        dao.observeAllVocabulary(localUserId).map { list ->
+            list.filter { it.reps > 0 }.map { it.contentWordId }.toSet()
+        }
+
+    fun saveVocabBookmark(bookmark: VocabBookmark) {
+        prefs.edit()
+            .putString("topic_tag", bookmark.topicTag)
+            .putString("cefr_filter", bookmark.cefrFilter)
+            .putString("pos_filter", bookmark.posFilter)
+            .putInt("unit_index", bookmark.unitIndex)
+            .putString("word_id", bookmark.wordId)
+            .putString("word_lemma", bookmark.wordLemma)
+            .putLong("updated_at_ms", bookmark.updatedAtMs)
+            .apply()
+    }
+
+    fun getVocabBookmark(): VocabBookmark? {
+        val wordId = prefs.getString("word_id", null) ?: return null
+        if (wordId.isBlank()) return null
+        return VocabBookmark(
+            topicTag = prefs.getString("topic_tag", "all") ?: "all",
+            cefrFilter = prefs.getString("cefr_filter", null),
+            posFilter = prefs.getString("pos_filter", null),
+            unitIndex = prefs.getInt("unit_index", 0).coerceAtLeast(0),
+            wordId = wordId,
+            wordLemma = prefs.getString("word_lemma", null),
+            updatedAtMs = prefs.getLong("updated_at_ms", 0L)
+        )
+    }
+
+    fun getStudyGoalSettings(): StudyGoalSettings = StudyGoalSettings(
+        dailyTargetXp = goalPrefs.getInt("daily_target_xp", 50).coerceAtLeast(10),
+        weeklyTargetXp = goalPrefs.getInt("weekly_target_xp", 300).coerceAtLeast(50),
+        weeklyTargetDays = goalPrefs.getInt("weekly_target_days", 5).coerceIn(1, 7),
+        monthlyTargetXp = goalPrefs.getInt("monthly_target_xp", 1200).coerceAtLeast(100),
+        monthlyTargetDays = goalPrefs.getInt("monthly_target_days", 20).coerceIn(1, 31),
+        reminderEnabled = goalPrefs.getBoolean("reminder_enabled", false),
+        reminderHour = goalPrefs.getInt("reminder_hour", 20).coerceIn(0, 23),
+        reminderMinute = goalPrefs.getInt("reminder_minute", 0).coerceIn(0, 59)
+    )
+
+    fun saveStudyGoalSettings(settings: StudyGoalSettings) {
+        goalPrefs.edit()
+            .putInt("daily_target_xp", settings.dailyTargetXp)
+            .putInt("weekly_target_xp", settings.weeklyTargetXp)
+            .putInt("weekly_target_days", settings.weeklyTargetDays)
+            .putInt("monthly_target_xp", settings.monthlyTargetXp)
+            .putInt("monthly_target_days", settings.monthlyTargetDays)
+            .putBoolean("reminder_enabled", settings.reminderEnabled)
+            .putInt("reminder_hour", settings.reminderHour)
+            .putInt("reminder_minute", settings.reminderMinute)
+            .apply()
+    }
 
     /**
      * Local-first safeguard: never discards pending Outbox events while Cloud sync is offline.

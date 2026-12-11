@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Settings
@@ -66,6 +67,8 @@ import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.core.database.DailyActivityEntity
 import com.englishlearning.core.database.SkillWeakness
+import com.englishlearning.core.database.StudyGoalSettings
+import com.englishlearning.core.database.VocabBookmark
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.DailySummary
 import com.englishlearning.core.model.StudyMission
@@ -95,7 +98,11 @@ fun DashboardScreen(
     onUpdateTargetScore: (Int) -> Unit,
     onStartSkillDrill: (String) -> Unit,
     onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit
+    onImportBackup: () -> Unit,
+    vocabBookmark: VocabBookmark? = null,
+    onResumeVocab: () -> Unit = {},
+    studyGoals: StudyGoalSettings = StudyGoalSettings(),
+    onOpenGoalsDialog: () -> Unit = {}
 ) {
     val score = dashboard.estimatedScore
     var expandPartStats by remember { mutableStateOf(false) }
@@ -136,6 +143,44 @@ fun DashboardScreen(
                                 color = FluentColors.TextPrimary
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        if (vocabBookmark != null && !vocabBookmark.wordLemma.isNullOrBlank()) {
+            item {
+                FluentCard(
+                    containerColor = FluentColors.OneDriveBlueTint,
+                    onClick = onResumeVocab
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        FluentIconBadge(
+                            icon = Icons.Outlined.PlayArrow,
+                            tint = FluentColors.OneDriveBlue,
+                            bg = FluentColors.SurfaceCard
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Tiếp tục Từ vựng · Unit ${vocabBookmark.unitIndex + 1}",
+                                fontWeight = FontWeight.Bold,
+                                color = FluentColors.OneDriveBlueDark
+                            )
+                            Text(
+                                text = "Buổi trước bạn đang dừng ở từ \"${vocabBookmark.wordLemma}\". Chạm để học tiếp ngay.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FluentColors.TextPrimary
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = FluentColors.OneDriveBlueDark
+                        )
                     }
                 }
             }
@@ -302,6 +347,16 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
+
+        // Daily / Weekly / Monthly Goals + Reminder Card
+        item {
+            StudyGoalsSummaryCard(
+                dailySummary = dailySummary,
+                recentActivities = recentActivities,
+                studyGoals = studyGoals,
+                onOpenGoalsDialog = onOpenGoalsDialog
+            )
         }
 
         // 2. Clickable Quick Metrics Strip
@@ -660,6 +715,111 @@ fun DashboardScreen(
                     Text("Đóng")
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun StudyGoalsSummaryCard(
+    dailySummary: DailySummary,
+    recentActivities: List<DailyActivityEntity>,
+    studyGoals: StudyGoalSettings,
+    onOpenGoalsDialog: () -> Unit
+) {
+    val today = java.time.LocalDate.now()
+    val weekStart = today.with(java.time.DayOfWeek.MONDAY).toString()
+    val monthStart = today.withDayOfMonth(1).toString()
+
+    val weekItems = remember(recentActivities, weekStart) {
+        recentActivities.filter { it.activityDate >= weekStart }
+    }
+    val monthItems = remember(recentActivities, monthStart) {
+        recentActivities.filter { it.activityDate >= monthStart }
+    }
+
+    val weekXp = maxOf(dailySummary.todayXp, weekItems.sumOf { it.xpEarned })
+    val weekDays = maxOf(if (dailySummary.todayXp > 0) 1 else 0, weekItems.count { it.xpEarned > 0 || it.minutesLearned > 0 })
+    val monthXp = maxOf(weekXp, monthItems.sumOf { it.xpEarned })
+    val monthDays = maxOf(weekDays, monthItems.count { it.xpEarned > 0 || it.minutesLearned > 0 })
+
+    val reminderLabel = if (studyGoals.reminderEnabled) {
+        String.format(java.util.Locale.US, "Nhắc học %02d:%02d hằng ngày", studyGoals.reminderHour, studyGoals.reminderMinute)
+    } else {
+        "Chưa bật nhắc giờ"
+    }
+
+    FluentCard(onClick = onOpenGoalsDialog) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(
+                        Icons.Outlined.NotificationsActive,
+                        contentDescription = null,
+                        tint = if (studyGoals.reminderEnabled) FluentColors.OneDriveBlue else FluentColors.TextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text("Mục tiêu Ngày / Tuần / Tháng", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                }
+                TagPill(
+                    text = reminderLabel,
+                    textColor = if (studyGoals.reminderEnabled) FluentColors.SuccessGreen else FluentColors.TextSecondary,
+                    bgColor = if (studyGoals.reminderEnabled) FluentColors.SuccessTint else FluentColors.SubtleSurface
+                )
+            }
+
+            GoalProgressRow(
+                label = "Hôm nay",
+                valueText = "${dailySummary.todayXp} / ${studyGoals.dailyTargetXp} XP",
+                progress = dailySummary.todayXp.toFloat() / studyGoals.dailyTargetXp.coerceAtLeast(1)
+            )
+            GoalProgressRow(
+                label = "Tuần này",
+                valueText = "$weekXp / ${studyGoals.weeklyTargetXp} XP · $weekDays/${studyGoals.weeklyTargetDays} ngày",
+                progress = weekXp.toFloat() / studyGoals.weeklyTargetXp.coerceAtLeast(1)
+            )
+            GoalProgressRow(
+                label = "Tháng này",
+                valueText = "$monthXp / ${studyGoals.monthlyTargetXp} XP · $monthDays/${studyGoals.monthlyTargetDays} ngày",
+                progress = monthXp.toFloat() / studyGoals.monthlyTargetXp.coerceAtLeast(1)
+            )
+        }
+    }
+}
+
+@Composable
+private fun GoalProgressRow(
+    label: String,
+    valueText: String,
+    progress: Float
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val reached = progress >= 1f
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = if (reached) "$valueText · Đạt!" else valueText,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (reached) FontWeight.Bold else FontWeight.Normal,
+                color = if (reached) FluentColors.SuccessGreen else FluentColors.TextSecondary
+            )
+        }
+        LinearProgressIndicator(
+            progress = { clamped },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(CircleShape),
+            color = if (reached) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
+            trackColor = FluentColors.SubtleSurface
         )
     }
 }

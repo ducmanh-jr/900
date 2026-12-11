@@ -24,6 +24,8 @@ object FluentColors {
     val SuccessTint = Color(0xFFF1F8F1)
     val WarningAmber = Color(0xFFD83B01)
     val WarningTint = Color(0xFFFFF8E6)
+    val ErrorRed = Color(0xFFC5221F)
+    val ErrorTint = Color(0xFFFCE8E6)
 }
 
 private val FluentLightColorScheme = lightColorScheme(

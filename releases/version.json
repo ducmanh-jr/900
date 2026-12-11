@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  10,
-    "versionName":  "1.3.0",
+    "versionCode":  11,
+    "versionName":  "1.4.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "38494534c4e5968b33c5ba002006f130422af3bc87980cf876504aaf97b3950c",
-    "releaseNotes":  "Hoan thien Chang 3: Sao luu/Khoi phuc JSON toan bo tien do, doi muc tieu diem TOEIC, bieu do XP 14 ngay \u0026 luyen ky nang yeu, Zoom anh Part 1 va Highlight cho trong Part 6.",
-    "publishedAt":  "2026-12-11T02:21:50.0409895+07:00"
+    "apkSha256":  "d19688cac6748871c8bbd7cd711f3b8c7f9bbf87c24b9991963de20d35822053",
+    "releaseNotes":  "Nang cap toan dien: AIO English (Go cau/Dictation, IPA 44 am \u0026 Minimal Pairs, Tu dien chuyen sau, Trich xuat tu vung, Doc dich Part 7), 550 anh ngu canh offline + 5.684 cau Tatoeba, Lo trinh Unit 15 tu \u0026 Luu vi tri hoc, Muc tieu Ngay/Tuan/Thang \u0026 Nhac gio hoc.",
+    "publishedAt":  "2026-12-11T18:32:43.5263356+07:00"
 }

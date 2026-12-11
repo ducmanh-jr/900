@@ -60,6 +60,7 @@ import com.englishlearning.app.ui.screens.AppUpdateDialog
 import com.englishlearning.app.ui.screens.CreditsLicensesDialog
 import com.englishlearning.app.ui.screens.DashboardScreen
 import com.englishlearning.app.ui.screens.GrammarStudyDialog
+import com.englishlearning.app.ui.screens.IpaStudioDialog
 import com.englishlearning.app.ui.screens.LearningTreeScreen
 import com.englishlearning.app.ui.screens.MicroLessonRunnerScreen
 import com.englishlearning.app.ui.screens.MockExamRunnerScreen
@@ -67,10 +68,15 @@ import com.englishlearning.app.ui.screens.MockResultScreen
 import com.englishlearning.app.ui.screens.MockTestScreen
 import com.englishlearning.app.ui.screens.PracticeHubScreen
 import com.englishlearning.app.ui.screens.PracticeRunnerScreen
+import com.englishlearning.app.ui.screens.ReadingTranslationStudioScreen
 import com.englishlearning.app.ui.screens.RoadmapDialog
 import com.englishlearning.app.ui.screens.SectionCheckRunnerScreen
+import com.englishlearning.app.ui.screens.SentenceDictationRunnerScreen
+import com.englishlearning.app.ui.screens.StudyGoalsAndReminderDialog
 import com.englishlearning.app.ui.screens.TacticalCardsDialog
 import com.englishlearning.app.ui.screens.TapWordLookupDialog
+import com.englishlearning.app.ui.screens.TextVocabExtractorDialog
+import com.englishlearning.app.ui.screens.VisualContextStudioDialog
 import com.englishlearning.app.ui.screens.VocabularyScreen
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.MockTestMode
@@ -179,6 +185,43 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         return
     }
 
+    val activeDictation = uiState.activeDictation
+    if (activeDictation != null) {
+        SentenceDictationRunnerScreen(
+            state = activeDictation,
+            ttsSpeed = uiState.ttsSpeed,
+            preferredAccentIndex = uiState.preferredAccentIndex,
+            viewModel = viewModel
+        )
+        uiState.tappedWordLookup?.let { lookup ->
+            TapWordLookupDialog(
+                lookup = lookup,
+                onSpeak = { viewModel.speak(it) },
+                onSaveToFsrs = { viewModel.saveTappedWordToFsrs() },
+                onDismiss = { viewModel.dismissWordLookup() }
+            )
+        }
+        return
+    }
+
+    val activeReadingTranslation = uiState.readingTranslation
+    if (activeReadingTranslation != null) {
+        ReadingTranslationStudioScreen(
+            state = activeReadingTranslation,
+            preferredAccentIndex = uiState.preferredAccentIndex,
+            viewModel = viewModel
+        )
+        uiState.tappedWordLookup?.let { lookup ->
+            TapWordLookupDialog(
+                lookup = lookup,
+                onSpeak = { viewModel.speak(it) },
+                onSaveToFsrs = { viewModel.saveTappedWordToFsrs() },
+                onDismiss = { viewModel.dismissWordLookup() }
+            )
+        }
+        return
+    }
+
     val activeMicro = uiState.activeMicroLesson
     if (activeMicro != null) {
         MicroLessonRunnerScreen(
@@ -234,6 +277,62 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         "Thi & Kiểm tra"
     )
 
+    if (uiState.showIpaStudio) {
+        IpaStudioDialog(
+            preferredAccentIndex = uiState.preferredAccentIndex,
+            viewModel = viewModel,
+            onDismiss = { viewModel.closeIpaStudio() }
+        )
+        uiState.tappedWordLookup?.let { lookup ->
+            TapWordLookupDialog(
+                lookup = lookup,
+                onSpeak = { viewModel.speak(it) },
+                onSaveToFsrs = { viewModel.saveTappedWordToFsrs() },
+                onDismiss = { viewModel.dismissWordLookup() }
+            )
+        }
+    }
+
+    uiState.textVocabExtractor?.let { extractorState ->
+        TextVocabExtractorDialog(
+            state = extractorState,
+            viewModel = viewModel
+        )
+        uiState.tappedWordLookup?.let { lookup ->
+            TapWordLookupDialog(
+                lookup = lookup,
+                onSpeak = { viewModel.speak(it) },
+                onSaveToFsrs = { viewModel.saveTappedWordToFsrs() },
+                onDismiss = { viewModel.dismissWordLookup() }
+            )
+        }
+    }
+
+    if (uiState.showVisualContextStudio) {
+        VisualContextStudioDialog(
+            uiState = uiState,
+            viewModel = viewModel,
+            onDismiss = { viewModel.closeVisualContextStudio() }
+        )
+        uiState.tappedWordLookup?.let { lookup ->
+            TapWordLookupDialog(
+                lookup = lookup,
+                onSpeak = { viewModel.speak(it) },
+                onSaveToFsrs = { viewModel.saveTappedWordToFsrs() },
+                onDismiss = { viewModel.dismissWordLookup() }
+            )
+        }
+    }
+
+    if (uiState.showGoalsDialog) {
+        StudyGoalsAndReminderDialog(
+            initialGoals = uiState.studyGoals,
+            onSave = { viewModel.saveStudyGoalsAndReminder(it) },
+            onSendTestNotification = { viewModel.sendTestStudyReminder() },
+            onDismiss = { viewModel.closeGoalsDialog() }
+        )
+    }
+
     Scaffold(
         containerColor = FluentColors.CanvasBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -258,18 +357,37 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Surface(
-                            shape = CircleShape,
-                            color = FluentColors.OneDriveBlueTint,
-                            border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${summary.todayXp} XP",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = FluentColors.OneDriveBlueDark,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Surface(
+                                onClick = { viewModel.togglePreferredAccent() },
+                                shape = CircleShape,
+                                color = FluentColors.SurfaceCard,
+                                border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                            ) {
+                                Text(
+                                    text = if (uiState.preferredAccentIndex == 0) "US" else "UK",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = FluentColors.TextPrimary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = FluentColors.OneDriveBlueTint,
+                                border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                            ) {
+                                Text(
+                                    text = "${summary.todayXp} XP",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = FluentColors.OneDriveBlueDark,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
@@ -342,6 +460,10 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) },
                     onUpdateTargetScore = { viewModel.updateTargetScore(it) },
                     onStartSkillDrill = { viewModel.startSkillTagPractice(it) },
+                    vocabBookmark = uiState.vocabBookmark,
+                    onResumeVocab = { viewModel.resumeLastVocabSession() },
+                    studyGoals = uiState.studyGoals,
+                    onOpenGoalsDialog = { viewModel.openGoalsDialog() },
                     onExportBackup = {
                         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
                         exportBackupLauncher.launch("toeic990-backup-$stamp.json")

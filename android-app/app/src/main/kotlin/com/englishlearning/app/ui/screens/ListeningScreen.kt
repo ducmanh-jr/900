@@ -112,6 +112,14 @@ fun ListeningScreen(
                         Spacer(Modifier.size(6.dp))
                         Text("Luyện 10 câu ${selectedPart.titleEn} (Transcript & Shadowing)")
                     }
+
+                    OutlinedButton(
+                        onClick = { viewModel.startListeningDictation(part = selectedPart, count = 8) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Nghe chép chính tả từng từ (Dictation · Part ${selectedPart.code})")
+                    }
                 }
             }
         }

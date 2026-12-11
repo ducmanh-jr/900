@@ -148,6 +148,15 @@ CREATE TABLE tactical_cards (
     example_en TEXT NOT NULL
 );
 
+CREATE TABLE sentence_pairs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    en_text TEXT NOT NULL,
+    vi_text TEXT NOT NULL,
+    word_count INTEGER NOT NULL,
+    difficulty TEXT NOT NULL,
+    source_id TEXT NOT NULL REFERENCES content_sources(id)
+);
+
 CREATE TABLE content_provenance (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     content_type TEXT NOT NULL,
@@ -166,6 +175,7 @@ CREATE INDEX idx_examples_word ON examples(word_id);
 CREATE INDEX idx_exercises_lesson ON exercises(lesson_id);
 CREATE INDEX idx_toeic_part_diff ON toeic_questions(part, difficulty);
 CREATE INDEX idx_toeic_group ON toeic_questions(group_id);
+CREATE INDEX idx_sentence_pairs_diff ON sentence_pairs(difficulty);
 
 CREATE VIRTUAL TABLE words_fts USING fts5(
     word_id UNINDEXED,
@@ -194,6 +204,7 @@ def export_sqlite_bundle(
     word_forms: list[tuple[str, str, str]] | None = None,
     collocations: list[dict] | None = None,
     tactical_cards: list[dict] | None = None,
+    sentence_pairs: list | None = None,
 ) -> dict:
     """Write seed_content.db and manifest.json into `output_dir`."""
     toeic_questions = toeic_questions or []
@@ -202,6 +213,7 @@ def export_sqlite_bundle(
     word_forms = word_forms or []
     collocations = collocations or []
     tactical_cards = tactical_cards or []
+    sentence_pairs = sentence_pairs or []
 
     output_dir.mkdir(parents=True, exist_ok=True)
     db_path = output_dir / "seed_content.db"
@@ -431,6 +443,21 @@ def export_sqlite_bundle(
                 ),
             )
 
+        for sp in sentence_pairs:
+            conn.execute(
+                """
+                INSERT INTO sentence_pairs (en_text, vi_text, word_count, difficulty, source_id)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    sp.en_text,
+                    sp.vi_text,
+                    sp.word_count,
+                    sp.difficulty,
+                    sp.source_id,
+                ),
+            )
+
         conn.commit()
     finally:
         conn.close()
@@ -451,6 +478,7 @@ def export_sqlite_bundle(
             "word_forms": len(word_forms),
             "collocations": len(collocations),
             "tactical_cards": len(tactical_cards),
+            "sentence_pairs": len(sentence_pairs),
             "sources": len(SOURCES),
             "licenses": len(LICENSES),
         },

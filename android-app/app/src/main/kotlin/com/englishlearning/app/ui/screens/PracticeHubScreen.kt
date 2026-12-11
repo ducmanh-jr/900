@@ -287,6 +287,46 @@ private fun PracticeTreeSection(
                         subtitle = "affect/effect, complimentary/complementary, stationery...",
                         badgeText = "${uiState.tacticalCards.size} thẻ",
                         onOpen = { viewModel.openReadingHub(subMode = 2) }
+                    ),
+                    PracticeLeaf(
+                        id = "ps_dictation",
+                        title = "Nghe chép chính tả (Dictation P1–4)",
+                        subtitle = "Nghe & gõ lại từng từ câu TOEIC, chấm lỗi & tra IPA tại chỗ",
+                        badgeText = "AIO Mode",
+                        onOpen = { viewModel.startListeningDictation(part = null, count = 8) }
+                    ),
+                    PracticeLeaf(
+                        id = "ps_ipa",
+                        title = "IPA Studio · 44 Âm & Minimal Pairs",
+                        subtitle = "Khắc phục lỗi nghe âm (LISTENING_SOUND) & luyện phát âm",
+                        badgeText = "44 âm",
+                        onOpen = { viewModel.openIpaStudio() }
+                    ),
+                    PracticeLeaf(
+                        id = "ps_read_trans",
+                        title = "Đọc sâu & Dịch từng câu (Part 7)",
+                        subtitle = "Nghe từng câu bài đọc Part 7, tự dịch & đối chiếu từ khóa TOEIC",
+                        badgeText = "AIO Mode",
+                        onOpen = { viewModel.openReadingTranslationStudio() }
+                    ),
+                    PracticeLeaf(
+                        id = "ps_visual",
+                        title = "Học qua Hình ảnh Ngữ cảnh",
+                        subtitle = "25 ảnh công sở Part 1 (nghe & gõ mô tả) + 2.373 từ có ảnh minh họa",
+                        badgeText = "Visual",
+                        onOpen = { viewModel.openVisualContextStudio() }
+                    ),
+                    PracticeLeaf(
+                        id = "ps_tatoeba",
+                        title = "Kho 5.684 câu song ngữ Tatoeba",
+                        subtitle = "Nghe chép chính tả & gõ câu đa cấp độ (Cơ bản / Trung bình / Nâng cao)",
+                        badgeText = "5.684 câu",
+                        subActions = listOf(
+                            "Cơ bản" to { viewModel.startTatoebaDictation("400", 10) },
+                            "Trung bình" to { viewModel.startTatoebaDictation("600", 10) },
+                            "Nâng cao" to { viewModel.startTatoebaDictation("800", 10) }
+                        ),
+                        onOpen = { viewModel.startTatoebaDictation(null, 10) }
                     )
                 )
             ),

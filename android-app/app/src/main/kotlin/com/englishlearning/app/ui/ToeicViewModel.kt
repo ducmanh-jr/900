@@ -4,16 +4,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.englishlearning.app.audio.TtsManager
 import com.englishlearning.app.audio.TtsPlaybackState
+import com.englishlearning.app.notification.StudyReminderScheduler
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.app.update.AppUpdateManager
 import com.englishlearning.app.update.UpdateCheckResult
 import com.englishlearning.core.adaptive.MockExamBuilder
+import com.englishlearning.core.adaptive.SentenceTypingEvaluator
 import com.englishlearning.core.adaptive.ToeicScoreEstimator
 import com.englishlearning.core.adaptive.WordMatcher
 import com.englishlearning.core.database.DailyActivityEntity
 import com.englishlearning.core.database.LearningRepository
 import com.englishlearning.core.database.LicenseAttribution
 import com.englishlearning.core.database.SkillWeakness
+import com.englishlearning.core.database.StudyGoalSettings
+import com.englishlearning.core.database.VocabBookmark
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.DailySummary
 import com.englishlearning.core.model.ErrorCategory
@@ -48,6 +52,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+
+private const val VOCAB_UNIT_SIZE = 15
 
 data class PracticeSessionState(
     val sessionId: String,
@@ -120,7 +126,10 @@ data class MockResultSummary(
 data class TappedWordLookupState(
     val query: String,
     val word: WordItem?,
-    val savedToFsrs: Boolean = false
+    val savedToFsrs: Boolean = false,
+    val wordFamily: List<Pair<String, String>> = emptyList(),
+    val relatedCollocations: List<ToeicCollocation> = emptyList(),
+    val relatedParaphrases: List<ParaphrasePair> = emptyList()
 )
 
 data class ActiveMicroLessonState(
@@ -131,6 +140,42 @@ data class ActiveMicroLessonState(
     val correctCount: Int = 0,
     val lastAnswerCorrect: Boolean? = null,
     val finished: Boolean = false
+)
+
+data class SentenceDictationItem(
+    val id: String,
+    val badge: String,
+    val englishSentence: String,
+    val vietnameseHint: String,
+    val ipaOrNote: String = ""
+)
+
+data class SentenceDictationState(
+    val title: String,
+    val items: List<SentenceDictationItem>,
+    val currentIndex: Int = 0,
+    val isDictationMode: Boolean = true, // true = Nghe & Gõ, false = Nhìn & Gõ
+    val showVietnameseHint: Boolean = false,
+    val typedInput: String = "",
+    val evaluation: SentenceTypingEvaluator.TypingEvaluation? = null,
+    val passedCount: Int = 0,
+    val finished: Boolean = false
+)
+
+data class TextVocabExtractorState(
+    val sourceText: String = "",
+    val extractedWords: List<WordItem> = emptyList(),
+    val savedWordIds: Set<String> = emptySet(),
+    val isProcessing: Boolean = false
+)
+
+data class ReadingTranslationState(
+    val passages: List<ToeicQuestion> = emptyList(),
+    val passageIndex: Int = 0,
+    val sentences: List<String> = emptyList(),
+    val userTranslations: Map<Int, String> = emptyMap(),
+    val revealedSentences: Set<Int> = emptySet(),
+    val sentenceKeywords: Map<Int, List<WordItem>> = emptyMap()
 )
 
 data class ToeicUiState(
@@ -145,6 +190,9 @@ data class ToeicUiState(
     val selectedTopic: ToeicTopic = ToeicTopic.ALL,
     val selectedCefrFilter: String? = null,
     val selectedPosFilter: String? = null,
+    val selectedVocabUnitIndex: Int? = null,
+    val skipLearnedWords: Boolean = false,
+    val vocabBookmark: VocabBookmark? = null,
     val vocabSearchQuery: String = "",
     val selectedWordId: String? = null,
     val isCardFlipped: Boolean = false,
@@ -156,16 +204,24 @@ data class ToeicUiState(
     val tacticalCards: List<TacticalCard> = emptyList(),
     val attributions: List<LicenseAttribution> = emptyList(),
     val ttsSpeed: Float = 1.0f,
+    val preferredAccentIndex: Int = 0, // 0 = US, 1 = UK
     val activePractice: PracticeSessionState? = null,
     val activeSectionCheck: SectionCheckState? = null,
     val activeMicroLesson: ActiveMicroLessonState? = null,
     val activeGrammarLesson: GrammarGuide? = null,
     val activeTacticalCategory: String? = null,
+    val activeDictation: SentenceDictationState? = null,
+    val showIpaStudio: Boolean = false,
+    val textVocabExtractor: TextVocabExtractorState? = null,
+    val readingTranslation: ReadingTranslationState? = null,
+    val showVisualContextStudio: Boolean = false,
     val activeMock: ActiveMockState? = null,
     val mockResult: MockResultSummary? = null,
     val tappedWordLookup: TappedWordLookupState? = null,
     val showRoadmapDialog: Boolean = false,
     val showLicensesDialog: Boolean = false,
+    val studyGoals: StudyGoalSettings = StudyGoalSettings(),
+    val showGoalsDialog: Boolean = false,
     val availableUpdate: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
     val isCheckingUpdate: Boolean = false,
@@ -180,7 +236,8 @@ data class ToeicUiState(
 class ToeicViewModel @Inject constructor(
     private val repository: LearningRepository,
     private val ttsManager: TtsManager,
-    private val appUpdateManager: AppUpdateManager
+    private val appUpdateManager: AppUpdateManager,
+    private val studyReminderScheduler: StudyReminderScheduler
 ) : ViewModel() {
 
     val dailySummary: StateFlow<DailySummary> = repository.observeDailySummary()
@@ -210,6 +267,9 @@ class ToeicViewModel @Inject constructor(
         )
 
     val dueWordIds: StateFlow<Set<String>> = repository.observeDueWordIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    val learnedWordIds: StateFlow<Set<String>> = repository.observeLearnedWordIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     val ttsPlaybackState: StateFlow<TtsPlaybackState> = ttsManager.playbackState
@@ -354,19 +414,39 @@ class ToeicViewModel @Inject constructor(
             val collocations = repository.getCollocations()
             val tacticalCards = repository.getTacticalCards()
             val attributions = repository.getAttributions()
-            val firstId = words.firstOrNull()?.id
+            val goals = repository.getStudyGoalSettings()
+            if (goals.reminderEnabled) {
+                studyReminderScheduler.scheduleDailyReminder(goals.reminderHour, goals.reminderMinute)
+            }
+            val bookmark = repository.getVocabBookmark()
+            val restoredTopic = if (bookmark != null) {
+                ToeicTopic.entries.firstOrNull { it.tag == bookmark.topicTag } ?: ToeicTopic.ALL
+            } else ToeicTopic.ALL
+            val restoredWord = if (bookmark?.wordId != null) {
+                words.firstOrNull { it.id == bookmark.wordId }
+            } else null
+            val initialWord = restoredWord ?: words.firstOrNull()
+            val firstId = initialWord?.id
             val previews = if (firstId != null) repository.getFsrsIntervalPreviews(firstId) else emptyMap()
+            val family = if (initialWord != null) repository.getWordFamily(initialWord.lemma) else emptyList()
             _uiState.update {
                 it.copy(
                     words = words,
+                    selectedTopic = if (restoredWord != null) restoredTopic else ToeicTopic.ALL,
+                    selectedCefrFilter = if (restoredWord != null) bookmark?.cefrFilter else null,
+                    selectedPosFilter = if (restoredWord != null) bookmark?.posFilter else null,
+                    selectedVocabUnitIndex = if (restoredWord != null) bookmark?.unitIndex else 0,
+                    vocabBookmark = bookmark,
                     selectedWordId = firstId,
                     fsrsPreviews = previews,
+                    selectedWordFamily = family,
                     allQuestions = questions,
                     paraphrases = paraphrases,
                     grammarGuides = grammar,
                     collocations = collocations,
                     tacticalCards = tacticalCards,
-                    attributions = attributions
+                    attributions = attributions,
+                    studyGoals = goals
                 )
             }
         }
@@ -442,29 +522,44 @@ class ToeicViewModel @Inject constructor(
         _uiState.update { it.copy(ttsSpeed = speed) }
     }
 
+    fun togglePreferredAccent() {
+        val next = if (_uiState.value.preferredAccentIndex == 0) 1 else 0
+        val label = if (next == 0) "Anh - Mỹ (US)" else "Anh - Anh (UK)"
+        _uiState.update { it.copy(preferredAccentIndex = next, toastMessage = "Giọng đọc: $label") }
+    }
+
     fun speak(text: String) {
-        ttsManager.speak(text, speed = _uiState.value.ttsSpeed)
+        ttsManager.speak(
+            text = text,
+            speed = _uiState.value.ttsSpeed,
+            accentIndex = _uiState.value.preferredAccentIndex
+        )
     }
 
     fun speakDialogue(audioText: String) {
-        ttsManager.speakDialogue(audioText, speed = _uiState.value.ttsSpeed)
+        ttsManager.speakDialogue(
+            rawAudioText = audioText,
+            speed = _uiState.value.ttsSpeed,
+            preferredAccentIndex = _uiState.value.preferredAccentIndex
+        )
     }
 
     fun speakQuestionAudio(q: ToeicQuestion) {
         val speed = _uiState.value.ttsSpeed
+        val accent = _uiState.value.preferredAccentIndex
         when (q.part) {
-            ToeicPart.PART_3, ToeicPart.PART_4 -> ttsManager.speakDialogue(q.audioText, speed = speed)
+            ToeicPart.PART_3, ToeicPart.PART_4 -> ttsManager.speakDialogue(q.audioText, speed = speed, preferredAccentIndex = accent)
             ToeicPart.PART_1 -> {
                 val segments = ttsManager.parseDialogueLines(q.audioText)
-                if (segments.size > 1) ttsManager.speakWithPauses(segments, speed = speed, pauseMs = 380L)
-                else ttsManager.speak(q.audioText, speed = speed)
+                if (segments.size > 1) ttsManager.speakWithPauses(segments, speed = speed, pauseMs = 380L, accentIndex = accent)
+                else ttsManager.speak(q.audioText, speed = speed, accentIndex = accent)
             }
             ToeicPart.PART_2 -> {
                 val cleanPrompt = q.audioText.ifBlank { q.prompt }
                 val optSegments = q.options.mapIndexed { idx, opt -> "${'A' + idx}. $opt" }
-                ttsManager.speakWithPauses(listOf(cleanPrompt) + optSegments, speed = speed, pauseMs = 420L)
+                ttsManager.speakWithPauses(listOf(cleanPrompt) + optSegments, speed = speed, pauseMs = 420L, accentIndex = accent)
             }
-            else -> ttsManager.speak(q.audioText.ifBlank { q.prompt }, speed = speed)
+            else -> ttsManager.speak(q.audioText.ifBlank { q.prompt }, speed = speed, accentIndex = accent)
         }
     }
 
@@ -561,21 +656,130 @@ class ToeicViewModel @Inject constructor(
         cefr: String? = null,
         pos: String? = null
     ) {
-        _uiState.update { state ->
-            val filtered = filterWords(state.words, topic, cefr, pos, "")
-            state.copy(
+        val learned = learnedWordIds.value
+        val state = _uiState.value
+        val filtered = filterWords(state.words, topic, cefr, pos, "")
+        val bookmark = state.vocabBookmark
+        val bookmarkMatches = bookmark != null &&
+            bookmark.topicTag == topic.tag &&
+            bookmark.cefrFilter == cefr &&
+            bookmark.posFilter == pos &&
+            filtered.any { it.id == bookmark.wordId }
+
+        val targetWord = if (bookmarkMatches) {
+            filtered.firstOrNull { it.id == bookmark!!.wordId }
+        } else {
+            filtered.firstOrNull { it.id !in learned } ?: filtered.firstOrNull()
+        }
+        val targetIdx = if (targetWord != null) filtered.indexOfFirst { it.id == targetWord.id }.coerceAtLeast(0) else 0
+        val unitIdx = targetIdx / VOCAB_UNIT_SIZE
+
+        _uiState.update {
+            it.copy(
                 selectedTab = 2,
                 vocabSubTab = 1,
                 onlyDueWordsFilter = false,
                 selectedTopic = topic,
                 selectedCefrFilter = cefr,
                 selectedPosFilter = pos,
+                selectedVocabUnitIndex = unitIdx,
                 vocabSearchQuery = "",
-                selectedWordId = filtered.firstOrNull()?.id ?: state.selectedWordId,
+                selectedWordId = targetWord?.id ?: it.selectedWordId,
+                isCardFlipped = false
+            )
+        }
+        if (targetWord != null) {
+            persistVocabBookmark(topic, cefr, pos, unitIdx, targetWord)
+        }
+        refreshSelectedWordPreviews()
+    }
+
+    fun openVocabUnit(
+        topic: ToeicTopic = _uiState.value.selectedTopic,
+        cefr: String? = _uiState.value.selectedCefrFilter,
+        pos: String? = _uiState.value.selectedPosFilter,
+        unitIndex: Int
+    ) {
+        val learned = learnedWordIds.value
+        val state = _uiState.value
+        val filtered = filterWords(state.words, topic, cefr, pos, "")
+        if (filtered.isEmpty()) return
+        val safeUnit = unitIndex.coerceIn(0, ((filtered.size - 1) / VOCAB_UNIT_SIZE).coerceAtLeast(0))
+        val fromIdx = safeUnit * VOCAB_UNIT_SIZE
+        val toIdx = minOf(filtered.size, fromIdx + VOCAB_UNIT_SIZE)
+        val unitWords = filtered.subList(fromIdx, toIdx)
+        val targetWord = unitWords.firstOrNull { it.id !in learned } ?: unitWords.firstOrNull()
+
+        _uiState.update {
+            it.copy(
+                selectedTab = 2,
+                vocabSubTab = 1,
+                onlyDueWordsFilter = false,
+                selectedTopic = topic,
+                selectedCefrFilter = cefr,
+                selectedPosFilter = pos,
+                selectedVocabUnitIndex = safeUnit,
+                vocabSearchQuery = "",
+                selectedWordId = targetWord?.id ?: it.selectedWordId,
+                isCardFlipped = false
+            )
+        }
+        if (targetWord != null) {
+            persistVocabBookmark(topic, cefr, pos, safeUnit, targetWord)
+        }
+        refreshSelectedWordPreviews()
+    }
+
+    fun resumeLastVocabSession() {
+        val bookmark = _uiState.value.vocabBookmark ?: repository.getVocabBookmark()
+        if (bookmark == null) {
+            openVocabUnit(ToeicTopic.ALL, null, null, 0)
+            return
+        }
+        val topic = ToeicTopic.entries.firstOrNull { it.tag == bookmark.topicTag } ?: ToeicTopic.ALL
+        _uiState.update { state ->
+            val exists = state.words.any { it.id == bookmark.wordId }
+            val fallback = state.words.firstOrNull()
+            state.copy(
+                selectedTab = 2,
+                vocabSubTab = 1,
+                onlyDueWordsFilter = false,
+                selectedTopic = topic,
+                selectedCefrFilter = bookmark.cefrFilter,
+                selectedPosFilter = bookmark.posFilter,
+                selectedVocabUnitIndex = bookmark.unitIndex,
+                vocabSearchQuery = "",
+                selectedWordId = if (exists) bookmark.wordId else fallback?.id,
                 isCardFlipped = false
             )
         }
         refreshSelectedWordPreviews()
+    }
+
+    fun toggleSkipLearnedWords() {
+        _uiState.update { it.copy(skipLearnedWords = !it.skipLearnedWords) }
+    }
+
+    private fun persistVocabBookmark(
+        topic: ToeicTopic,
+        cefr: String?,
+        pos: String?,
+        unitIndex: Int,
+        word: WordItem
+    ) {
+        val bm = VocabBookmark(
+            topicTag = topic.tag,
+            cefrFilter = cefr,
+            posFilter = pos,
+            unitIndex = unitIndex,
+            wordId = word.id,
+            wordLemma = word.lemma,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        _uiState.update { it.copy(vocabBookmark = bm) }
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.saveVocabBookmark(bm)
+        }
     }
 
     fun updateVocabSearch(query: String) {
@@ -600,7 +804,29 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun selectWord(wordId: String) {
-        _uiState.update { it.copy(selectedWordId = wordId, isCardFlipped = false) }
+        val state = _uiState.value
+        val filtered = filterWords(
+            words = state.words,
+            topic = state.selectedTopic,
+            cefr = state.selectedCefrFilter,
+            pos = state.selectedPosFilter,
+            query = state.vocabSearchQuery,
+            onlyDue = state.onlyDueWordsFilter,
+            dueWordIds = dueWordIds.value
+        )
+        val idx = filtered.indexOfFirst { it.id == wordId }
+        val unitIdx = if (idx >= 0) idx / VOCAB_UNIT_SIZE else (state.selectedVocabUnitIndex ?: 0)
+        _uiState.update {
+            it.copy(
+                selectedWordId = wordId,
+                selectedVocabUnitIndex = unitIdx,
+                isCardFlipped = false
+            )
+        }
+        val word = state.words.firstOrNull { it.id == wordId }
+        if (word != null && !state.onlyDueWordsFilter && state.vocabSearchQuery.isBlank()) {
+            persistVocabBookmark(state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, unitIdx, word)
+        }
         refreshSelectedWordPreviews()
     }
 
@@ -684,11 +910,26 @@ class ToeicViewModel @Inject constructor(
             } else {
                 filtered.getOrNull((idx + 1) % filtered.size.coerceAtLeast(1))
             }
+            val nextIdx = if (nextWord != null) filtered.indexOfFirst { it.id == nextWord.id }.coerceAtLeast(0) else 0
+            val nextUnitIdx = nextIdx / VOCAB_UNIT_SIZE
             val nextPreviews = if (nextWord != null) repository.getFsrsIntervalPreviews(nextWord.id) else emptyMap()
             val nextFamily = if (nextWord != null) repository.getWordFamily(nextWord.lemma) else emptyList()
+            val updatedBookmark = if (nextWord != null && !state.onlyDueWordsFilter && state.vocabSearchQuery.isBlank()) {
+                VocabBookmark(
+                    topicTag = state.selectedTopic.tag,
+                    cefrFilter = state.selectedCefrFilter,
+                    posFilter = state.selectedPosFilter,
+                    unitIndex = nextUnitIdx,
+                    wordId = nextWord.id,
+                    wordLemma = nextWord.lemma,
+                    updatedAtMs = System.currentTimeMillis()
+                ).also { repository.saveVocabBookmark(it) }
+            } else state.vocabBookmark
             _uiState.update {
                 it.copy(
                     selectedWordId = nextWord?.id,
+                    selectedVocabUnitIndex = if (!state.onlyDueWordsFilter) nextUnitIdx else it.selectedVocabUnitIndex,
+                    vocabBookmark = updatedBookmark,
                     isCardFlipped = false,
                     fsrsPreviews = nextPreviews,
                     selectedWordFamily = nextFamily
@@ -731,8 +972,29 @@ class ToeicViewModel @Inject constructor(
     fun lookupTappedWord(surface: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val word = repository.lookupWordBySurface(surface)
+            val family = if (word != null) repository.getWordFamily(word.id) else emptyList()
+            val lemmaLower = (word?.lemma ?: surface).trim().lowercase()
+            val cols = if (lemmaLower.length >= 3) {
+                _uiState.value.collocations.filter {
+                    it.phrase.contains(lemmaLower, ignoreCase = true)
+                }.take(3)
+            } else emptyList()
+            val paras = if (lemmaLower.length >= 3) {
+                _uiState.value.paraphrases.filter {
+                    it.termA.contains(lemmaLower, ignoreCase = true) ||
+                        it.termB.contains(lemmaLower, ignoreCase = true)
+                }.take(3)
+            } else emptyList()
             _uiState.update {
-                it.copy(tappedWordLookup = TappedWordLookupState(query = surface, word = word))
+                it.copy(
+                    tappedWordLookup = TappedWordLookupState(
+                        query = surface,
+                        word = word,
+                        wordFamily = family,
+                        relatedCollocations = cols,
+                        relatedParaphrases = paras
+                    )
+                )
             }
         }
     }
@@ -1768,5 +2030,519 @@ class ToeicViewModel @Inject constructor(
     fun closeSectionCheck() {
         ttsManager.stop()
         _uiState.update { it.copy(activeSectionCheck = null) }
+    }
+
+    // ==========================
+    // AIO FEATURES: SENTENCE TYPING & DICTATION + IPA STUDIO
+    // ==========================
+    fun startListeningDictation(part: ToeicPart? = null, count: Int = 8) {
+        val listeningParts = setOf(ToeicPart.PART_1, ToeicPart.PART_2, ToeicPart.PART_3, ToeicPart.PART_4)
+        val pool = _uiState.value.allQuestions.filter { q ->
+            (if (part != null) q.part == part else q.part in listeningParts) && q.audioText.isNotBlank()
+        }
+        val items = mutableListOf<SentenceDictationItem>()
+        for (q in pool.shuffled()) {
+            val rawLines = ttsManager.parseDialogueLines(q.audioText)
+                .map { it.replace(Regex("^[MW][12]?:\\s*", RegexOption.IGNORE_CASE), "").trim() }
+                .filter { it.length in 18..140 }
+            val pickedLine = rawLines.firstOrNull() ?: continue
+            items += SentenceDictationItem(
+                id = "dict_${q.id}",
+                badge = "Part ${q.part.code} · Mức ${q.difficulty}",
+                englishSentence = pickedLine,
+                vietnameseHint = q.explanationVi.ifBlank { q.prompt },
+                ipaOrNote = q.skillTag.ifBlank { q.part.titleVi }
+            )
+            if (items.size >= count) break
+        }
+        if (items.isEmpty()) {
+            showToast("Chưa tìm thấy câu nghe phù hợp để chép chính tả.")
+            return
+        }
+        val title = if (part != null) "Dictation · Part ${part.code}" else "Nghe chép chính tả (Dictation)"
+        _uiState.update {
+            it.copy(
+                activeDictation = SentenceDictationState(
+                    title = title,
+                    items = items,
+                    isDictationMode = true
+                )
+            )
+        }
+    }
+
+    fun startVocabSentenceTyping(topic: ToeicTopic = ToeicTopic.ALL, count: Int = 8) {
+        val wordPool = _uiState.value.words.filter { w ->
+            w.exampleEn.isNotBlank() &&
+                w.exampleEn.length in 16..130 &&
+                (topic == ToeicTopic.ALL || topic.tag in w.topicTags)
+        }
+        val colPool = if (topic == ToeicTopic.ALL) _uiState.value.collocations.filter { it.exampleEn.isNotBlank() } else emptyList()
+
+        val items = mutableListOf<SentenceDictationItem>()
+        wordPool.shuffled().take(count).forEach { w ->
+            items += SentenceDictationItem(
+                id = "typing_w_${w.id}",
+                badge = "${w.lemma} (${w.pos})",
+                englishSentence = w.exampleEn.trim(),
+                vietnameseHint = w.exampleVi.ifBlank { "${w.lemma}: ${w.viMeaning}" },
+                ipaOrNote = "US ${w.ipaUs.ifBlank { w.ipaUk }}"
+            )
+        }
+        if (items.size < count && colPool.isNotEmpty()) {
+            colPool.shuffled().take(count - items.size).forEach { col ->
+                items += SentenceDictationItem(
+                    id = "typing_c_${col.id}",
+                    badge = "Collocation · ${col.phrase}",
+                    englishSentence = col.exampleEn.trim(),
+                    vietnameseHint = col.viMeaning,
+                    ipaOrNote = col.phrase
+                )
+            }
+        }
+        if (items.isEmpty()) {
+            showToast("Chưa có câu mẫu cho chủ đề này.")
+            return
+        }
+        _uiState.update {
+            it.copy(
+                activeDictation = SentenceDictationState(
+                    title = "Luyện gõ câu · ${topic.labelVi}",
+                    items = items.shuffled().take(count),
+                    isDictationMode = false,
+                    showVietnameseHint = true
+                )
+            )
+        }
+    }
+
+    fun toggleDictationMode() {
+        val state = _uiState.value.activeDictation ?: return
+        _uiState.update {
+            it.copy(activeDictation = state.copy(isDictationMode = !state.isDictationMode))
+        }
+    }
+
+    fun toggleDictationVietnameseHint() {
+        val state = _uiState.value.activeDictation ?: return
+        _uiState.update {
+            it.copy(activeDictation = state.copy(showVietnameseHint = !state.showVietnameseHint))
+        }
+    }
+
+    fun updateDictationInput(input: String) {
+        val state = _uiState.value.activeDictation ?: return
+        _uiState.update {
+            it.copy(activeDictation = state.copy(typedInput = input))
+        }
+    }
+
+    fun revealDictationHint() {
+        val state = _uiState.value.activeDictation ?: return
+        val item = state.items.getOrNull(state.currentIndex) ?: return
+        val hinted = SentenceTypingEvaluator.revealNextWordHint(item.englishSentence, state.typedInput)
+        _uiState.update {
+            it.copy(activeDictation = state.copy(typedInput = hinted))
+        }
+    }
+
+    fun checkDictationAnswer() {
+        val state = _uiState.value.activeDictation ?: return
+        val item = state.items.getOrNull(state.currentIndex) ?: return
+        val eval = SentenceTypingEvaluator.evaluate(item.englishSentence, state.typedInput)
+        val alreadyEvaluated = state.evaluation != null
+        val newPassed = if (!alreadyEvaluated && eval.passed) state.passedCount + 1 else state.passedCount
+        _uiState.update {
+            it.copy(
+                activeDictation = state.copy(
+                    evaluation = eval,
+                    passedCount = newPassed
+                )
+            )
+        }
+        if (eval.passed) {
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.recordListeningPractice("dict-${item.id}")
+            }
+        }
+    }
+
+    fun retryDictationItem() {
+        val state = _uiState.value.activeDictation ?: return
+        _uiState.update {
+            it.copy(
+                activeDictation = state.copy(
+                    typedInput = "",
+                    evaluation = null
+                )
+            )
+        }
+    }
+
+    fun nextDictationItem() {
+        val state = _uiState.value.activeDictation ?: return
+        ttsManager.stop()
+        val nextIdx = state.currentIndex + 1
+        if (nextIdx >= state.items.size) {
+            _uiState.update { it.copy(activeDictation = state.copy(finished = true)) }
+        } else {
+            _uiState.update {
+                it.copy(
+                    activeDictation = state.copy(
+                        currentIndex = nextIdx,
+                        typedInput = "",
+                        evaluation = null
+                    )
+                )
+            }
+        }
+    }
+
+    fun closeDictation() {
+        ttsManager.stop()
+        _uiState.update { it.copy(activeDictation = null) }
+    }
+
+    fun openIpaStudio() {
+        _uiState.update { it.copy(showIpaStudio = true) }
+    }
+
+    fun closeIpaStudio() {
+        ttsManager.stop()
+        _uiState.update { it.copy(showIpaStudio = false) }
+    }
+
+    // ==========================
+    // TEXT-TO-VOCAB EXTRACTOR (OFFLINE)
+    // ==========================
+    private val extractorStopWords = setOf(
+        "the", "and", "for", "with", "this", "that", "from", "have", "has", "had",
+        "been", "will", "would", "could", "should", "your", "their", "there", "here",
+        "into", "about", "which", "where", "when", "what", "who", "whom", "whose",
+        "are", "was", "were", "not", "but", "you", "they", "them", "our", "his", "her",
+        "she", "him", "its", "can", "may", "might", "also", "more", "most", "some",
+        "any", "all", "each", "than", "then", "very", "just", "only", "please"
+    )
+
+    fun openTextVocabExtractor() {
+        _uiState.update {
+            it.copy(
+                textVocabExtractor = TextVocabExtractorState(
+                    sourceText = "Dear Valued Clients,\nPlease be advised that our quarterly budget meeting has been postponed until next Friday. All department managers must submit their revised proposals before the deadline."
+                )
+            )
+        }
+    }
+
+    fun closeTextVocabExtractor() {
+        _uiState.update { it.copy(textVocabExtractor = null) }
+    }
+
+    fun updateExtractorText(text: String) {
+        val current = _uiState.value.textVocabExtractor ?: return
+        _uiState.update { it.copy(textVocabExtractor = current.copy(sourceText = text)) }
+    }
+
+    fun extractVocabFromText() {
+        val current = _uiState.value.textVocabExtractor ?: return
+        val raw = current.sourceText
+        if (raw.isBlank()) {
+            showToast("Vui lòng dán hoặc nhập đoạn văn bản tiếng Anh.")
+            return
+        }
+        _uiState.update { it.copy(textVocabExtractor = current.copy(isProcessing = true)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val tokens = Regex("[A-Za-z']{3,}")
+                .findAll(raw)
+                .map { it.value.trim('\'').lowercase() }
+                .filter { it.length >= 3 && it !in extractorStopWords }
+                .distinct()
+                .take(80)
+                .toList()
+
+            val cefrOrder = mapOf("C1" to 0, "B2" to 1, "B1" to 2, "A2" to 3, "A1" to 4)
+            val found = mutableMapOf<String, WordItem>()
+            for (tok in tokens) {
+                val w = repository.lookupWordBySurface(tok)
+                if (w != null && w.lemma.lowercase() !in extractorStopWords) {
+                    found[w.id] = w
+                }
+            }
+            val sorted = found.values.sortedWith(
+                compareBy<WordItem> { cefrOrder[it.cefrLevel.uppercase()] ?: 5 }
+                    .thenBy { it.lemma }
+            )
+            _uiState.update { state ->
+                val latest = state.textVocabExtractor ?: return@update state
+                state.copy(
+                    textVocabExtractor = latest.copy(
+                        extractedWords = sorted,
+                        isProcessing = false
+                    ),
+                    toastMessage = if (sorted.isEmpty()) "Không tìm thấy từ vựng TOEIC phù hợp trong đoạn văn." else "Đã trích xuất ${sorted.size} từ vựng TOEIC!"
+                )
+            }
+        }
+    }
+
+    fun saveExtractedWordToFsrs(wordId: String) {
+        val current = _uiState.value.textVocabExtractor ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.saveWordToFsrsQueue(wordId)
+            _uiState.update { state ->
+                val latest = state.textVocabExtractor ?: return@update state
+                state.copy(
+                    textVocabExtractor = latest.copy(savedWordIds = latest.savedWordIds + wordId),
+                    toastMessage = "Đã lưu từ vào hàng đợi ôn tập FSRS!"
+                )
+            }
+        }
+    }
+
+    fun saveAllExtractedWordsToFsrs() {
+        val current = _uiState.value.textVocabExtractor ?: return
+        val toSave = current.extractedWords.map { it.id }.filter { it !in current.savedWordIds }
+        if (toSave.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            toSave.forEach { repository.saveWordToFsrsQueue(it) }
+            _uiState.update { state ->
+                val latest = state.textVocabExtractor ?: return@update state
+                state.copy(
+                    textVocabExtractor = latest.copy(savedWordIds = latest.savedWordIds + toSave),
+                    toastMessage = "Đã lưu ${toSave.size} từ vào hàng đợi FSRS!"
+                )
+            }
+        }
+    }
+
+    fun startTypingFromExtractedText() {
+        val current = _uiState.value.textVocabExtractor ?: return
+        val sentences = current.sourceText
+            .split(Regex("(?<=[.!?])\\s+|\\n+"))
+            .map { it.trim() }
+            .filter { it.length >= 12 && it.contains(' ') }
+            .take(10)
+        if (sentences.isEmpty()) {
+            showToast("Đoạn văn chưa có câu hoàn chỉnh (≥12 ký tự) để luyện gõ.")
+            return
+        }
+        val items = sentences.mapIndexed { idx, s ->
+            SentenceDictationItem(
+                id = "custom_txt_$idx",
+                badge = "Câu ${idx + 1} · Văn bản tự nhập",
+                englishSentence = s,
+                vietnameseHint = "Đoạn văn bạn đã nhập ở Trình trích xuất từ vựng.",
+                ipaOrNote = ""
+            )
+        }
+        _uiState.update {
+            it.copy(
+                textVocabExtractor = null,
+                activeDictation = SentenceDictationState(
+                    title = "Gõ câu từ Văn bản của bạn",
+                    items = items,
+                    isDictationMode = false,
+                    showVietnameseHint = false
+                )
+            )
+        }
+    }
+
+    // ==========================
+    // PART 7 BILINGUAL READING & TRANSLATION STUDIO
+    // ==========================
+    fun openReadingTranslationStudio(questionId: String? = null) {
+        val passages = _uiState.value.allQuestions
+            .filter { it.part == ToeicPart.PART_7 && it.passage.isNotBlank() }
+            .distinctBy { it.groupId.ifBlank { it.id } }
+            .take(40)
+        if (passages.isEmpty()) {
+            showToast("Chưa có bài đọc Part 7 sẵn sàng.")
+            return
+        }
+        val startIdx = if (questionId != null) {
+            passages.indexOfFirst { it.id == questionId }.takeIf { it >= 0 } ?: 0
+        } else 0
+        loadReadingTranslationPassage(passages, startIdx)
+    }
+
+    fun selectReadingTranslationPassage(index: Int) {
+        val current = _uiState.value.readingTranslation ?: return
+        if (index !in current.passages.indices) return
+        loadReadingTranslationPassage(current.passages, index)
+    }
+
+    private fun loadReadingTranslationPassage(passages: List<ToeicQuestion>, index: Int) {
+        val q = passages[index]
+        val sentences = q.passage
+            .replace("\r\n", "\n")
+            .split(Regex("(?<=[.!?])\\s+|\\n+"))
+            .map { it.trim() }
+            .filter { it.length >= 10 }
+            .take(16)
+
+        _uiState.update {
+            it.copy(
+                readingTranslation = ReadingTranslationState(
+                    passages = passages,
+                    passageIndex = index,
+                    sentences = sentences
+                )
+            )
+        }
+        // Extract TOEIC keywords per sentence in background
+        viewModelScope.launch(Dispatchers.IO) {
+            val kwMap = mutableMapOf<Int, List<WordItem>>()
+            sentences.forEachIndexed { sIdx, sentence ->
+                val tokens = Regex("[A-Za-z']{4,}")
+                    .findAll(sentence)
+                    .map { it.value.trim('\'').lowercase() }
+                    .filter { it !in extractorStopWords }
+                    .distinct()
+                    .take(12)
+                val words = tokens.toList().mapNotNull { repository.lookupWordBySurface(it) }
+                    .distinctBy { it.id }
+                    .take(5)
+                if (words.isNotEmpty()) {
+                    kwMap[sIdx] = words
+                }
+            }
+            _uiState.update { state ->
+                val latest = state.readingTranslation ?: return@update state
+                if (latest.passageIndex != index) return@update state
+                state.copy(readingTranslation = latest.copy(sentenceKeywords = kwMap))
+            }
+        }
+    }
+
+    fun updateSentenceTranslation(sentenceIdx: Int, text: String) {
+        val current = _uiState.value.readingTranslation ?: return
+        _uiState.update {
+            it.copy(
+                readingTranslation = current.copy(
+                    userTranslations = current.userTranslations + (sentenceIdx to text)
+                )
+            )
+        }
+    }
+
+    fun toggleRevealSentenceAnalysis(sentenceIdx: Int) {
+        val current = _uiState.value.readingTranslation ?: return
+        val nextSet = if (sentenceIdx in current.revealedSentences) {
+            current.revealedSentences - sentenceIdx
+        } else {
+            current.revealedSentences + sentenceIdx
+        }
+        _uiState.update {
+            it.copy(readingTranslation = current.copy(revealedSentences = nextSet))
+        }
+    }
+
+    fun closeReadingTranslationStudio() {
+        ttsManager.stop()
+        _uiState.update { it.copy(readingTranslation = null) }
+    }
+
+    // ==========================
+    // VISUAL CONTEXT STUDIO (CONTEXTUAL IMAGES & SCENES)
+    // ==========================
+    fun openVisualContextStudio() {
+        _uiState.update { it.copy(showVisualContextStudio = true) }
+    }
+
+    fun closeVisualContextStudio() {
+        ttsManager.stop()
+        _uiState.update { it.copy(showVisualContextStudio = false) }
+    }
+
+    fun startPart1SceneDictation(part1Question: ToeicQuestion) {
+        val correctText = part1Question.options.getOrNull(part1Question.correctIndex)?.trim()
+            ?: part1Question.audioText.trim()
+        if (correctText.isBlank()) return
+        val item = SentenceDictationItem(
+            id = "p1_scene_${part1Question.id}",
+            badge = "Ảnh ngữ cảnh Part 1 · ${part1Question.id}",
+            englishSentence = correctText,
+            vietnameseHint = part1Question.explanationVi.ifBlank { "Mô tả bức ảnh ngữ cảnh công sở TOEIC Part 1." },
+            ipaOrNote = part1Question.skillTag
+        )
+        _uiState.update {
+            it.copy(
+                showVisualContextStudio = false,
+                activeDictation = SentenceDictationState(
+                    title = "Gõ câu mô tả Ảnh Ngữ cảnh",
+                    items = listOf(item),
+                    isDictationMode = true,
+                    showVietnameseHint = false
+                )
+            )
+        }
+    }
+
+    fun startTatoebaDictation(difficulty: String? = null, count: Int = 10) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val pairs = repository.getRandomSentencePairs(difficulty = difficulty, limit = count)
+            if (pairs.isEmpty()) {
+                _uiState.update { it.copy(toastMessage = "Chưa có dữ liệu câu song ngữ Tatoeba.") }
+                return@launch
+            }
+            val items = pairs.map { sp ->
+                SentenceDictationItem(
+                    id = "tat_${sp.id}",
+                    badge = "Tatoeba · Mức ${sp.difficulty} (${sp.wordCount} từ)",
+                    englishSentence = sp.enText,
+                    vietnameseHint = sp.viText,
+                    ipaOrNote = "CC-BY 2.0"
+                )
+            }
+            val diffLabel = when (difficulty) {
+                "400" -> "Cơ bản"
+                "600" -> "Trung bình"
+                "800" -> "Nâng cao"
+                else -> "Ngẫu nhiên"
+            }
+            _uiState.update {
+                it.copy(
+                    activeDictation = SentenceDictationState(
+                        title = "Tatoeba Dictation · $diffLabel",
+                        items = items,
+                        isDictationMode = true,
+                        showVietnameseHint = false
+                    )
+                )
+            }
+        }
+    }
+    fun openGoalsDialog() {
+        _uiState.update { it.copy(showGoalsDialog = true) }
+    }
+
+    fun closeGoalsDialog() {
+        _uiState.update { it.copy(showGoalsDialog = false) }
+    }
+
+    fun saveStudyGoalsAndReminder(settings: StudyGoalSettings) {
+        repository.saveStudyGoalSettings(settings)
+        if (settings.reminderEnabled) {
+            studyReminderScheduler.scheduleDailyReminder(settings.reminderHour, settings.reminderMinute)
+        } else {
+            studyReminderScheduler.cancelDailyReminder()
+        }
+        val timeText = String.format(java.util.Locale.US, "%02d:%02d", settings.reminderHour, settings.reminderMinute)
+        val msg = if (settings.reminderEnabled) {
+            "Đã lưu mục tiêu & bật nhắc học lúc $timeText hằng ngày!"
+        } else {
+            "Đã lưu mục tiêu Ngày / Tuần / Tháng!"
+        }
+        _uiState.update { it.copy(studyGoals = settings, showGoalsDialog = false, toastMessage = msg) }
+    }
+
+    fun sendTestStudyReminder() {
+        if (!studyReminderScheduler.hasNotificationPermission()) {
+            showToast("Vui lòng cấp quyền Thông báo để nhận nhắc nhở giờ học.")
+            return
+        }
+        studyReminderScheduler.sendReminderNotificationNow(isTest = true)
+        showToast("Đã gửi thông báo thử — kiểm tra thanh thông báo của bạn!")
     }
 }

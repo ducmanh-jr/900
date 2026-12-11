@@ -1,6 +1,7 @@
 """CLI entrypoint for the TOEIC 990 Content Engine."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import shutil
 import urllib.request
@@ -15,6 +16,7 @@ from ingestion.dump_loader import (
     load_visual_flashcards,
 )
 from ingestion.starter_dataset import STARTER_LESSONS, STARTER_WORDS
+from ingestion.tatoeba_importer import load_tatoeba_pairs
 from ingestion.toeic_curriculum import build_toeic_lessons
 from ingestion.toeic_extras import (
     TOEIC_COLLOCATIONS,
@@ -31,24 +33,43 @@ from normalization.normalizer import normalize_words
 
 
 def download_top_images(words: list, dest_dir: Path, count: int = 40) -> int:
-    """Download top `count` contextual WebP images into `dest_dir` for offline Android bundling."""
+    """Download top `count` contextual WebP images into `dest_dir` in parallel for offline Android bundling."""
     dest_dir.mkdir(parents=True, exist_ok=True)
-    downloaded = 0
+    candidates: list[tuple[str, Path]] = []
+    seen_files: set[str] = set()
     for w in words:
-        if downloaded >= count:
+        if len(candidates) >= count:
             break
         if not w.image_path:
             continue
         filename = Path(w.image_path).name
+        if filename in seen_files:
+            continue
+        seen_files.add(filename)
         target = dest_dir / filename
-        if not target.exists():
-            url = f"https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/{w.image_path}"
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                target.write_bytes(urllib.request.urlopen(req, timeout=15).read())
-            except Exception:
-                continue
-        downloaded += 1
+        candidates.append((w.image_path, target))
+
+    def _fetch(item: tuple[str, Path]) -> bool:
+        img_path, target = item
+        if target.exists() and target.stat().st_size > 500:
+            return True
+        url = f"https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/{img_path}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            data = urllib.request.urlopen(req, timeout=12).read()
+            if len(data) > 500:
+                target.write_bytes(data)
+                return True
+        except Exception:
+            return False
+        return False
+
+    downloaded = 0
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        futures = [pool.submit(_fetch, c) for c in candidates]
+        for fut in as_completed(futures):
+            if fut.result():
+                downloaded += 1
     return downloaded
 
 
@@ -146,6 +167,11 @@ def main() -> None:
 
     toeic_questions = load_toeic_questions(args.toeic_json, part1_assets_dir=args.part1_assets)
     word_forms = load_openjam_word_forms(args.openjam_words, args.openjam_forms)
+    sentence_pairs = load_tatoeba_pairs(
+        Path("raw/tatoeba_en_vi/Tatoeba.en-vi.en"),
+        Path("raw/tatoeba_en_vi/Tatoeba.en-vi.vi"),
+        max_pairs=6000,
+    )
 
     manifest = export_sqlite_bundle(
         words=normalized_words,
@@ -158,6 +184,7 @@ def main() -> None:
         word_forms=word_forms,
         collocations=TOEIC_COLLOCATIONS,
         tactical_cards=TOEIC_TACTICAL_CARDS,
+        sentence_pairs=sentence_pairs,
     )
 
     if args.sync_android:

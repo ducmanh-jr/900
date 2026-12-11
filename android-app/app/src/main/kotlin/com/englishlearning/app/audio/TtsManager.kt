@@ -138,23 +138,24 @@ class TtsManager @Inject constructor(
      * Plays multi-line TOEIC Part 3/4 transcripts with distinct pitch + TOEIC accent per speaker role
      * (M:/M1:, W:/W1:, M2:, W2:) and brief turn pauses.
      */
-    fun speakDialogue(rawAudioText: String, speed: Float = 1.0f) {
+    fun speakDialogue(rawAudioText: String, speed: Float = 1.0f, preferredAccentIndex: Int = 0) {
         if (rawAudioText.isBlank()) return
         if (!ready) {
-            pendingAction = { speakDialogue(rawAudioText, speed) }
+            pendingAction = { speakDialogue(rawAudioText, speed, preferredAccentIndex) }
             return
         }
         val lines = parseDialogueLines(rawAudioText)
         if (lines.isEmpty()) return
         tts.setSpeechRate(speed.coerceIn(0.6f, 1.5f))
+        val baseOffset = if (preferredAccentIndex == 1) 1 else 0
         lines.forEachIndexed { idx, line ->
             val trimmed = line.trim()
             val (pitch, accentIdx) = when {
-                trimmed.startsWith("M2:", ignoreCase = true) -> 0.94f to 2
-                trimmed.startsWith("W2:", ignoreCase = true) -> 1.18f to 3
-                trimmed.startsWith("M:", ignoreCase = true) || trimmed.startsWith("M1:", ignoreCase = true) -> 0.88f to 0
-                trimmed.startsWith("W:", ignoreCase = true) || trimmed.startsWith("W1:", ignoreCase = true) -> 1.13f to 1
-                else -> 1.0f to (idx % supportedLocales.size.coerceAtLeast(1))
+                trimmed.startsWith("M2:", ignoreCase = true) -> 0.94f to (2 + baseOffset)
+                trimmed.startsWith("W2:", ignoreCase = true) -> 1.18f to (3 + baseOffset)
+                trimmed.startsWith("M:", ignoreCase = true) || trimmed.startsWith("M1:", ignoreCase = true) -> 0.88f to (0 + baseOffset)
+                trimmed.startsWith("W:", ignoreCase = true) || trimmed.startsWith("W1:", ignoreCase = true) -> 1.13f to (1 + baseOffset)
+                else -> 1.0f to (baseOffset + idx)
             }
             val clean = trimmed.replace(Regex("^[MW][12]?:\\s*", RegexOption.IGNORE_CASE), "")
             applyLocaleByIndex(accentIdx)

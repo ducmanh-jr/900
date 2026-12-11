@@ -25,6 +25,14 @@ data class LicenseAttribution(
     val sourceUrl: String
 )
 
+data class SentencePairItem(
+    val id: Int,
+    val enText: String,
+    val viText: String,
+    val wordCount: Int,
+    val difficulty: String
+)
+
 /**
  * Opens seed_content.db in read-only mode (refreshes from assets if asset size changes).
  */
@@ -428,6 +436,33 @@ class SeedContentReader @Inject constructor(
                     )
                 }
             }
+        }
+        return list
+    }
+
+    fun getRandomSentencePairs(difficulty: String? = null, limit: Int = 10): List<SentencePairItem> {
+        val list = mutableListOf<SentencePairItem>()
+        try {
+            openReadOnly().use { db ->
+                val sql = if (difficulty.isNullOrBlank()) {
+                    "SELECT id, en_text, vi_text, word_count, difficulty FROM sentence_pairs ORDER BY RANDOM() LIMIT ?"
+                } else {
+                    "SELECT id, en_text, vi_text, word_count, difficulty FROM sentence_pairs WHERE difficulty = ? ORDER BY RANDOM() LIMIT ?"
+                }
+                val args = if (difficulty.isNullOrBlank()) arrayOf(limit.toString()) else arrayOf(difficulty, limit.toString())
+                db.rawQuery(sql, args).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        list += SentencePairItem(
+                            id = cursor.getInt(0),
+                            enText = cursor.getString(1),
+                            viText = cursor.getString(2),
+                            wordCount = cursor.getInt(3),
+                            difficulty = cursor.getString(4)
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
         }
         return list
     }

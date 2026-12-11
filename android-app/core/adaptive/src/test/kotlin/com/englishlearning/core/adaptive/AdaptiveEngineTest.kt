@@ -114,6 +114,35 @@ class AdaptiveEngineTest {
     }
 
     @Test
+    fun `sentence typing evaluator tracks exact wrong and missing words with LCS alignment`() {
+        val eval = SentenceTypingEvaluator.evaluate(
+            expectedSentence = "Please submit the quarterly report before Friday.",
+            typedSentence = "Please sumbit quarterly report before"
+        )
+        assertFalse(eval.passed)
+        assertEquals(7, eval.totalWords)
+        assertEquals(4, eval.exactCount) // Please, quarterly, report, before
+        assertEquals(SentenceTypingEvaluator.WordDiffStatus.EXACT, eval.wordDiffs[0].status)
+        assertEquals(SentenceTypingEvaluator.WordDiffStatus.WRONG, eval.wordDiffs[1].status)
+        assertEquals("sumbit", eval.wordDiffs[1].typedWord)
+        assertEquals(SentenceTypingEvaluator.WordDiffStatus.MISSING, eval.wordDiffs[2].status) // "the"
+        assertEquals(SentenceTypingEvaluator.WordDiffStatus.MISSING, eval.wordDiffs[6].status) // "Friday."
+
+        val hint1 = SentenceTypingEvaluator.revealNextWordHint(
+            expectedSentence = "Please submit the quarterly report.",
+            currentInput = "please"
+        )
+        assertEquals("Please submit ", hint1)
+
+        val perfect = SentenceTypingEvaluator.evaluate(
+            expectedSentence = "Please submit the quarterly report.",
+            typedSentence = "please submit the quarterly report"
+        )
+        assertTrue(perfect.passed)
+        assertEquals(100, perfect.accuracyPercent)
+    }
+
+    @Test
     fun `score estimator returns 0 for unassessed section and respects 400 ceiling`() {
         val emptyScore = ToeicScoreEstimator.estimate(emptyList())
         assertEquals(0, emptyScore.listeningScore)
