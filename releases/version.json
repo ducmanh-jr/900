@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  11,
-    "versionName":  "1.4.0",
+    "versionCode":  12,
+    "versionName":  "1.4.1",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "d19688cac6748871c8bbd7cd711f3b8c7f9bbf87c24b9991963de20d35822053",
-    "releaseNotes":  "Nang cap toan dien: AIO English (Go cau/Dictation, IPA 44 am \u0026 Minimal Pairs, Tu dien chuyen sau, Trich xuat tu vung, Doc dich Part 7), 550 anh ngu canh offline + 5.684 cau Tatoeba, Lo trinh Unit 15 tu \u0026 Luu vi tri hoc, Muc tieu Ngay/Tuan/Thang \u0026 Nhac gio hoc.",
-    "publishedAt":  "2026-12-11T18:32:43.5263356+07:00"
+    "apkSha256":  "52811d3d53389148177aa5803a5d81bf9ec78f354484861a06fcbbe7e95d013d",
+    "releaseNotes":  "Them tab Ca nhan \u0026 Kho Du lieu Offline: cho phep tai toan bo anh minh hoa con thieu ve may de hoc 100% offline, giu APK gon duoi 80MB.",
+    "publishedAt":  "2026-12-11T18:56:41.0841991+07:00"
 }

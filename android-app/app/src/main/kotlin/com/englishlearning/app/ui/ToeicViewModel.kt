@@ -7,6 +7,8 @@ import com.englishlearning.app.audio.TtsPlaybackState
 import com.englishlearning.app.notification.StudyReminderScheduler
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.app.update.AppUpdateManager
+import com.englishlearning.app.update.OfflinePackManager
+import com.englishlearning.app.update.OfflinePackStatus
 import com.englishlearning.app.update.UpdateCheckResult
 import com.englishlearning.core.adaptive.MockExamBuilder
 import com.englishlearning.core.adaptive.SentenceTypingEvaluator
@@ -222,6 +224,7 @@ data class ToeicUiState(
     val showLicensesDialog: Boolean = false,
     val studyGoals: StudyGoalSettings = StudyGoalSettings(),
     val showGoalsDialog: Boolean = false,
+    val offlinePackStatus: OfflinePackStatus = OfflinePackStatus(),
     val availableUpdate: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
     val isCheckingUpdate: Boolean = false,
@@ -237,7 +240,8 @@ class ToeicViewModel @Inject constructor(
     private val repository: LearningRepository,
     private val ttsManager: TtsManager,
     private val appUpdateManager: AppUpdateManager,
-    private val studyReminderScheduler: StudyReminderScheduler
+    private val studyReminderScheduler: StudyReminderScheduler,
+    private val offlinePackManager: OfflinePackManager
 ) : ViewModel() {
 
     val dailySummary: StateFlow<DailySummary> = repository.observeDailySummary()
@@ -2544,5 +2548,95 @@ class ToeicViewModel @Inject constructor(
         }
         studyReminderScheduler.sendReminderNotificationNow(isTest = true)
         showToast("Đã gửi thông báo thử — kiểm tra thanh thông báo của bạn!")
+    }
+
+    // ==========================
+    // OFFLINE PACK MANAGER (PROFILE TAB)
+    // ==========================
+    private var offlineDownloadJob: Job? = null
+
+    fun refreshOfflinePackStatus() {
+        val words = _uiState.value.words
+        if (words.isEmpty()) return
+        viewModelScope.launch {
+            val status = offlinePackManager.inspectStatus(words)
+            _uiState.update { current ->
+                current.copy(
+                    offlinePackStatus = if (current.offlinePackStatus.isDownloading) {
+                        current.offlinePackStatus
+                    } else {
+                        status
+                    }
+                )
+            }
+        }
+    }
+
+    fun downloadAllMissingImages() {
+        if (offlineDownloadJob?.isActive == true) return
+        val words = _uiState.value.words
+        if (words.isEmpty()) return
+        offlineDownloadJob = viewModelScope.launch {
+            val status = offlinePackManager.inspectStatus(words)
+            val missing = status.missingImagePaths
+            if (missing.isEmpty()) {
+                _uiState.update { it.copy(offlinePackStatus = status, toastMessage = "Kho ảnh offline đã đầy đủ 100%!") }
+                return@launch
+            }
+            _uiState.update {
+                it.copy(
+                    offlinePackStatus = status.copy(
+                        isDownloading = true,
+                        downloadProgressCount = 0,
+                        downloadTotalCount = missing.size
+                    )
+                )
+            }
+            val downloaded = offlinePackManager.downloadMissingImages(missing) { done, total ->
+                _uiState.update { state ->
+                    state.copy(
+                        offlinePackStatus = state.offlinePackStatus.copy(
+                            isDownloading = true,
+                            downloadProgressCount = done,
+                            downloadTotalCount = total
+                        )
+                    )
+                }
+            }
+            val updatedStatus = offlinePackManager.inspectStatus(words)
+            _uiState.update {
+                it.copy(
+                    offlinePackStatus = updatedStatus,
+                    toastMessage = "Đã tải xong $downloaded ảnh ngữ cảnh về máy!"
+                )
+            }
+        }
+    }
+
+    fun cancelMissingImagesDownload() {
+        offlineDownloadJob?.cancel()
+        offlineDownloadJob = null
+        viewModelScope.launch {
+            val updated = offlinePackManager.inspectStatus(_uiState.value.words)
+            _uiState.update {
+                it.copy(
+                    offlinePackStatus = updated,
+                    toastMessage = "Đã tạm dừng tải. Tiến độ đã tải được giữ nguyên."
+                )
+            }
+        }
+    }
+
+    fun clearDownloadedOfflineImages() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val deleted = offlinePackManager.clearDownloadedImages()
+            val updated = offlinePackManager.inspectStatus(_uiState.value.words)
+            _uiState.update {
+                it.copy(
+                    offlinePackStatus = updated,
+                    toastMessage = "Đã xóa $deleted ảnh tải thêm (vẫn giữ 550 ảnh gốc trong app)."
+                )
+            }
+        }
     }
 }

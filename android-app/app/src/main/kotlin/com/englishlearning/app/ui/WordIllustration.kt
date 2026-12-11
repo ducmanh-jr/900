@@ -58,13 +58,17 @@ fun WordIllustration(
                 } catch (_: Exception) {
                     null
                 } ?: run {
-                    // 2. Check persistent local disk cache
+                    // 2. Check permanent offline pack directory (filesDir) & cacheDir
+                    val offlineDir = File(context.filesDir, "vocab_images_offline").apply { mkdirs() }
+                    val offlineFile = File(offlineDir, fileName)
                     val cacheDir = File(context.cacheDir, "vocab_images_cache").apply { mkdirs() }
                     val cachedFile = File(cacheDir, fileName)
-                    if (cachedFile.exists() && cachedFile.length() > 0L) {
+                    if (offlineFile.exists() && offlineFile.length() > 0L) {
+                        BitmapFactory.decodeFile(offlineFile.absolutePath)?.asImageBitmap()
+                    } else if (cachedFile.exists() && cachedFile.length() > 0L) {
                         BitmapFactory.decodeFile(cachedFile.absolutePath)?.asImageBitmap()
                     } else {
-                        // 3. Download once with strict timeouts & save to disk cache for future offline use
+                        // 3. Download once with strict timeouts & save to permanent offlineDir
                         try {
                             val url = "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
                             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -75,7 +79,7 @@ fun WordIllustration(
                                 if (conn.responseCode in 200..299) {
                                     val bytes = conn.inputStream.use { it.readBytes() }
                                     if (bytes.isNotEmpty()) {
-                                        cachedFile.writeBytes(bytes)
+                                        offlineFile.writeBytes(bytes)
                                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
                                     } else null
                                 } else null

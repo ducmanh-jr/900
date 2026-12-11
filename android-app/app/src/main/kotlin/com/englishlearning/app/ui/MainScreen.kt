@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,6 +69,7 @@ import com.englishlearning.app.ui.screens.MockResultScreen
 import com.englishlearning.app.ui.screens.MockTestScreen
 import com.englishlearning.app.ui.screens.PracticeHubScreen
 import com.englishlearning.app.ui.screens.PracticeRunnerScreen
+import com.englishlearning.app.ui.screens.ProfileScreen
 import com.englishlearning.app.ui.screens.ReadingTranslationStudioScreen
 import com.englishlearning.app.ui.screens.RoadmapDialog
 import com.englishlearning.app.ui.screens.SectionCheckRunnerScreen
@@ -267,14 +269,16 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         "Học tập" to Icons.Outlined.AccountTree,
         "Từ vựng" to Icons.Outlined.Style,
         "Luyện tập" to Icons.AutoMirrored.Outlined.MenuBook,
-        "Kiểm tra" to Icons.Outlined.Quiz
+        "Thi" to Icons.Outlined.Quiz,
+        "Cá nhân" to Icons.Outlined.Person
     )
     val titles = listOf(
         "TOEIC 990 · Tổng quan",
         "Học tập · Sơ đồ cây",
         "Từ vựng & Collocations",
         "Luyện Nghe, Đọc & Sổ lỗi",
-        "Thi & Kiểm tra"
+        "Thi & Kiểm tra",
+        "Cá nhân & Kho Dữ liệu"
     )
 
     if (uiState.showIpaStudio) {
@@ -490,6 +494,18 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     activeSession = activeMockSession?.first,
                     completedSessions = completedMocks,
                     viewModel = viewModel
+                )
+                5 -> ProfileScreen(
+                    dashboard = dashboard,
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    onExportBackup = {
+                        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                        exportBackupLauncher.launch("toeic990-backup-$stamp.json")
+                    },
+                    onImportBackup = {
+                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    }
                 )
             }
         }
