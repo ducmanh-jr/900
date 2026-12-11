@@ -171,6 +171,36 @@ class LearningRepository @Inject constructor(
             .apply()
     }
 
+    // UX Preferences: Theme, Auto-play, Reading Font Scale, Grammar Progress, Onboarding
+    fun getThemeMode(): Int = goalPrefs.getInt("theme_mode", 0)
+    fun saveThemeMode(mode: Int) { goalPrefs.edit().putInt("theme_mode", mode.coerceIn(0, 2)).apply() }
+
+    fun getAutoPlayVocabAudio(): Boolean = goalPrefs.getBoolean("auto_play_vocab", false)
+    fun saveAutoPlayVocabAudio(enabled: Boolean) { goalPrefs.edit().putBoolean("auto_play_vocab", enabled).apply() }
+
+    fun getReadingFontScale(): Float = goalPrefs.getFloat("reading_font_scale", 1.0f).coerceIn(0.85f, 1.3f)
+    fun saveReadingFontScale(scale: Float) { goalPrefs.edit().putFloat("reading_font_scale", scale.coerceIn(0.85f, 1.3f)).apply() }
+
+    fun isOnboardingCompleted(): Boolean = goalPrefs.getBoolean("onboarding_completed", false)
+    fun setOnboardingCompleted(done: Boolean = true) { goalPrefs.edit().putBoolean("onboarding_completed", done).apply() }
+
+    fun getCompletedGrammarIds(): Set<String> =
+        goalPrefs.getStringSet("completed_grammar_ids", emptySet())?.toSet() ?: emptySet()
+
+    fun toggleCompletedGrammarId(id: String): Set<String> {
+        val current = getCompletedGrammarIds().toMutableSet()
+        if (!current.add(id)) current.remove(id)
+        goalPrefs.edit().putStringSet("completed_grammar_ids", current).apply()
+        return current
+    }
+
+    fun markGrammarCompleted(id: String): Set<String> {
+        val current = getCompletedGrammarIds().toMutableSet()
+        current.add(id)
+        goalPrefs.edit().putStringSet("completed_grammar_ids", current).apply()
+        return current
+    }
+
     /**
      * Local-first safeguard: never discards pending Outbox events while Cloud sync is offline.
      * Returns the count of preserved queued events.

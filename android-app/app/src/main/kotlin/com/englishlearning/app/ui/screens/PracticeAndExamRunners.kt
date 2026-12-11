@@ -8,7 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Stop
@@ -63,16 +66,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.englishlearning.app.ui.ActiveMicroLessonState
 import com.englishlearning.app.ui.ActiveMockState
 import com.englishlearning.app.ui.FluentCard
@@ -363,6 +373,16 @@ fun PracticeRunnerScreen(
                 if (q.passage.trimStart().startsWith("[TABLE:")) {
                     GraphicTableCard(rawTableText = q.passage)
                 } else {
+                    val uiState by viewModel.uiState.collectAsState()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Cỡ chữ:", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        TextButton(onClick = { viewModel.setReadingFontScale(uiState.readingFontScale - 0.1f) }) { Text("A-") }
+                        TextButton(onClick = { viewModel.setReadingFontScale(uiState.readingFontScale + 0.1f) }) { Text("A+") }
+                    }
                     TappablePassageText(
                         passage = q.passage,
                         evidence = q.evidence,
@@ -374,13 +394,19 @@ fun PracticeRunnerScreen(
 
             FluentCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val haptic = LocalHapticFeedback.current
+                    val practiceCrossed = remember(q.id) { mutableStateMapOf<Int, Boolean>() }
                     Text(q.skillTag, style = MaterialTheme.typography.labelMedium, color = FluentColors.OneDriveBlue)
                     Text(q.prompt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = FluentColors.TextPrimary)
+                    if (!isAnswered) {
+                        Text("Mẹo: Nhấn giữ đáp án để gạch bỏ phương án sai.", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                    }
 
                     q.options.forEachIndexed { idx, opt ->
                         val letter = ('A' + idx).toString()
                         val isSelected = state.selectedOption == idx
                         val isCorrectChoice = idx == q.correctIndex
+                        val isCrossed = practiceCrossed[idx] == true && !isAnswered
 
                         val borderColor = when {
                             !isAnswered -> FluentColors.SubtleBorder
@@ -395,10 +421,24 @@ fun PracticeRunnerScreen(
                             else -> FluentColors.SurfaceCard
                         }
 
+                        @OptIn(ExperimentalFoundationApi::class)
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !isAnswered) { viewModel.selectPracticeOption(idx) },
+                                .alpha(if (isCrossed) 0.45f else 1f)
+                                .combinedClickable(
+                                    enabled = !isAnswered,
+                                    onClick = {
+                                        haptic.performHapticFeedback(
+                                            if (isCorrectChoice) HapticFeedbackType.TextHandleMove else HapticFeedbackType.LongPress
+                                        )
+                                        viewModel.selectPracticeOption(idx)
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        practiceCrossed[idx] = !isCrossed
+                                    }
+                                ),
                             shape = RoundedCornerShape(12.dp),
                             color = bgColor,
                             border = BorderStroke(1.dp, borderColor)
@@ -416,6 +456,7 @@ fun PracticeRunnerScreen(
                                         opt
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
+                                    textDecoration = if (isCrossed) TextDecoration.LineThrough else TextDecoration.None,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -561,17 +602,23 @@ fun PracticeRunnerScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun MockExamRunnerScreen(
     state: ActiveMockState,
     viewModel: ToeicViewModel
 ) {
     var showNavigator by remember { mutableStateOf(false) }
+    val flaggedIds = remember(state.sessionId) { mutableStateMapOf<String, Boolean>() }
+    val crossedOut = remember(state.sessionId) { mutableStateMapOf<String, Set<Int>>() }
+    val uiState by viewModel.uiState.collectAsState()
+    val haptic = LocalHapticFeedback.current
+
     val q = state.questions.getOrNull(state.currentIndex)
     val mins = state.timeRemainingSec / 60
     val secs = state.timeRemainingSec % 60
     val timeLabel = String.format(Locale.US, "%02d:%02d", mins, secs)
+    val lowTimeWarning = state.timeRemainingSec <= 300
 
     BackHandler { viewModel.pauseAndExitMock() }
 
@@ -583,7 +630,12 @@ fun MockExamRunnerScreen(
                 title = {
                     Column {
                         Text(state.mode.titleVi, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                        Text("Còn lại $timeLabel · Đã làm ${state.answers.size}/${state.questions.size}", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlue)
+                        Text(
+                            text = "Còn lại $timeLabel${if (lowTimeWarning) " (!)" else ""} · Đã làm ${state.answers.size}/${state.questions.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (lowTimeWarning) FontWeight.Bold else FontWeight.Normal,
+                            color = if (lowTimeWarning) FluentColors.ErrorRed else FluentColors.OneDriveBlue
+                        )
                     }
                 },
                 navigationIcon = {
@@ -612,9 +664,33 @@ fun MockExamRunnerScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TagPill("Câu ${state.currentIndex + 1}/${state.questions.size}")
-                TagPill("Part ${q.part.code}")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TagPill("Câu ${state.currentIndex + 1}/${state.questions.size}")
+                    TagPill("Part ${q.part.code}")
+                }
+                val isFlagged = flaggedIds[q.id] == true
+                OutlinedButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        flaggedIds[q.id] = !isFlagged
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, if (isFlagged) FluentColors.WarningAmber else FluentColors.SubtleBorder)
+                ) {
+                    Icon(
+                        Icons.Outlined.Flag,
+                        contentDescription = "Gắn cờ",
+                        tint = if (isFlagged) FluentColors.WarningAmber else FluentColors.TextSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.size(4.dp))
+                    Text(if (isFlagged) "Đã gắn cờ" else "Gắn cờ", style = MaterialTheme.typography.labelSmall)
+                }
             }
 
             if (q.imageAsset.isNotBlank()) {
@@ -656,6 +732,15 @@ fun MockExamRunnerScreen(
                 if (q.passage.trimStart().startsWith("[TABLE:")) {
                     GraphicTableCard(rawTableText = q.passage)
                 } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Cỡ chữ:", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        TextButton(onClick = { viewModel.setReadingFontScale(uiState.readingFontScale - 0.1f) }) { Text("A-") }
+                        TextButton(onClick = { viewModel.setReadingFontScale(uiState.readingFontScale + 0.1f) }) { Text("A+") }
+                    }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = FluentColors.SubtleSurface,
@@ -664,7 +749,10 @@ fun MockExamRunnerScreen(
                         Text(
                             text = q.passage,
                             modifier = Modifier.padding(14.dp),
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = (14f * uiState.readingFontScale).sp,
+                                lineHeight = (21f * uiState.readingFontScale).sp
+                            )
                         )
                     }
                 }
@@ -674,13 +762,26 @@ fun MockExamRunnerScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(q.prompt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     val chosen = state.answers[q.id]
+                    val crossedForQ = crossedOut[q.id] ?: emptySet()
+                    Text("Mẹo: Nhấn giữ đáp án để gạch bỏ phương án loại trừ.", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                     q.options.forEachIndexed { idx, opt ->
                         val letter = ('A' + idx).toString()
                         val selected = chosen == idx
+                        val isCrossed = idx in crossedForQ && !selected
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { viewModel.selectMockAnswer(q.id, idx) },
+                                .alpha(if (isCrossed) 0.45f else 1f)
+                                .combinedClickable(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.selectMockAnswer(q.id, idx)
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        crossedOut[q.id] = if (idx in crossedForQ) crossedForQ - idx else crossedForQ + idx
+                                    }
+                                ),
                             shape = RoundedCornerShape(12.dp),
                             color = if (selected) FluentColors.OneDriveBlueTint else FluentColors.SurfaceCard,
                             border = BorderStroke(1.dp, if (selected) FluentColors.OneDriveBlue else FluentColors.SubtleBorder)
@@ -693,7 +794,8 @@ fun MockExamRunnerScreen(
                                 TagPill(letter)
                                 Text(
                                     text = if (q.part == ToeicPart.PART_1 || q.part == ToeicPart.PART_2) "Lựa chọn $letter (Nghe audio)" else opt,
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textDecoration = if (isCrossed) TextDecoration.LineThrough else TextDecoration.None
                                 )
                             }
                         }
@@ -729,22 +831,46 @@ fun MockExamRunnerScreen(
     }
 
     if (showNavigator) {
+        val flaggedCount = flaggedIds.count { it.value }
         AlertDialog(
             onDismissRequest = { showNavigator = false },
-            title = { Text("Điều hướng ${state.questions.size} câu") },
+            title = { Text("Điều hướng ${state.questions.size} câu (${flaggedCount} gắn cờ)") },
             text = {
-                Box(modifier = Modifier.height(300.dp).verticalScroll(rememberScrollState())) {
+                Box(modifier = Modifier.height(320.dp).verticalScroll(rememberScrollState())) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.questions.forEachIndexed { idx, item ->
                             val answered = state.answers.containsKey(item.id)
-                            FilterChip(
-                                selected = idx == state.currentIndex || answered,
+                            val flagged = flaggedIds[item.id] == true
+                            val isCurrent = idx == state.currentIndex
+                            val chipBg = when {
+                                isCurrent -> FluentColors.OneDriveBlue
+                                flagged -> FluentColors.WarningTint
+                                answered -> FluentColors.SuccessTint
+                                else -> FluentColors.SubtleSurface
+                            }
+                            val chipText = when {
+                                isCurrent -> Color.White
+                                flagged -> FluentColors.WarningAmber
+                                answered -> FluentColors.SuccessGreen
+                                else -> FluentColors.TextSecondary
+                            }
+                            Surface(
                                 onClick = {
                                     viewModel.jumpToMockIndex(idx)
                                     showNavigator = false
                                 },
-                                label = { Text("${idx + 1}") }
-                            )
+                                shape = RoundedCornerShape(8.dp),
+                                color = chipBg,
+                                border = BorderStroke(1.dp, if (flagged) FluentColors.WarningAmber else FluentColors.SubtleBorder)
+                            ) {
+                                Text(
+                                    text = if (flagged) "${idx + 1}⚑" else "${idx + 1}",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = chipText
+                                )
+                            }
                         }
                     }
                 }
@@ -1023,18 +1149,40 @@ fun TapWordLookupDialog(
                     }
 
                     if (lookup.wordFamily.isNotEmpty()) {
-                        Text("Gia đình từ (Word Family):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
-                        Text(
-                            lookup.wordFamily.joinToString(" · ") { (form, pos) -> if (pos.isNotBlank()) "$form ($pos)" else form },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FluentColors.OneDriveBlueDark
-                        )
+                        Text("Gia đình từ (Word Family · chạm để nghe):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
+                        lookup.wordFamily.take(6).forEach { (form, pos) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSpeak(form) }
+                                    .padding(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (pos.isNotBlank()) "• $form ($pos)" else "• $form",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.OneDriveBlueDark
+                                )
+                                Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue, modifier = Modifier.size(15.dp))
+                            }
+                        }
                     }
 
                     if (lookup.relatedCollocations.isNotEmpty()) {
-                        Text("Collocations liên quan:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
+                        Text("Collocations liên quan (chạm để nghe):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
                         lookup.relatedCollocations.forEach { col ->
-                            Text("• ${col.phrase}: ${col.viMeaning}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSpeak(col.phrase) }
+                                    .padding(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("• ${col.phrase}: ${col.viMeaning}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary, modifier = Modifier.weight(1f))
+                                Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue, modifier = Modifier.size(15.dp))
+                            }
                         }
                     }
 

@@ -291,6 +291,40 @@ fun ProfileScreen(
                             }
                         }
                     }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Giao diện:", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(0 to "Hệ thống", 1 to "Sáng", 2 to "Tối").forEach { (mode, lbl) ->
+                                FilterChip(
+                                    selected = uiState.themeMode == mode,
+                                    onClick = { viewModel.setThemeMode(mode) },
+                                    label = { Text(lbl) }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Cỡ chữ Đọc hiểu:", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(0.9f to "Nhỏ", 1.0f to "Vừa", 1.15f to "Lớn").forEach { (sc, lbl) ->
+                                FilterChip(
+                                    selected = kotlin.math.abs(uiState.readingFontScale - sc) < 0.05f,
+                                    onClick = { viewModel.setReadingFontScale(sc) },
+                                    label = { Text(lbl) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

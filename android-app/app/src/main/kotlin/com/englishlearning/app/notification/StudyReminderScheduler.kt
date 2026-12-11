@@ -94,7 +94,16 @@ class StudyReminderScheduler @Inject constructor(
         val body = if (isTest) {
             "Thông báo đã sẵn sàng! Hệ thống sẽ nhắc bạn đúng giờ mỗi ngày."
         } else {
-            "Vào học tiếp lộ trình từ vựng & hoàn thành mục tiêu hôm nay nhé."
+            val goalPrefs = context.getSharedPreferences("toeic990_study_goals", Context.MODE_PRIVATE)
+            val dailyTarget = goalPrefs.getInt("daily_target_xp", 50)
+            val vocabPrefs = context.getSharedPreferences("toeic990_vocab_roadmap", Context.MODE_PRIVATE)
+            val lastUnit = vocabPrefs.getInt("unit_index", 0) + 1
+            val lastWord = vocabPrefs.getString("word_lemma", null)
+            if (!lastWord.isNullOrBlank()) {
+                "Mục tiêu hôm nay $dailyTarget XP — vào học tiếp Unit $lastUnit (từ \"$lastWord\") với FSRS nhé!"
+            } else {
+                "Vào học 10 phút để hoàn thành mục tiêu $dailyTarget XP hôm nay nhé!"
+            }
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

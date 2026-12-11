@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  13,
-    "versionName":  "1.4.2",
+    "versionCode":  14,
+    "versionName":  "1.5.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "29eecb543f74cbc513e82f16833bb6501ae65970319a3072e4db082a19f9746d",
-    "releaseNotes":  "Sua loi tab Kiem tra khong bam duoc, them tab Ngu phap rieng voi so do truc quan \u0026 luot ngang chuyen bai, them luot trai/phai \u0026 hieu ung cho The tu vung, nap them 1.280 anh tu Word Atlas (tong 3.653 tu co anh).",
-    "publishedAt":  "2026-12-11T19:05:05.0172754+07:00"
+    "apkSha256":  "108193e1a6ae446a3cb7d181212e04879072a844a234171437026a5b7fc60fa2",
+    "releaseNotes":  "Nang cap 20 diem UX \u0026 Lo trinh Ngu phap: Cay Lo trinh Ngu phap 4 giai doan + Luot ngang + Mini-Quiz, Dark Mode, Tra tu toan cuc, Onboarding 3 buoc, Streak Calendar T2-CN, Co chu Part 7, Gan co \u0026 Gach bo dap an Mock Test, Tu phat am \u0026 Haptic.",
+    "publishedAt":  "2026-12-11T19:21:31.4659748+07:00"
 }

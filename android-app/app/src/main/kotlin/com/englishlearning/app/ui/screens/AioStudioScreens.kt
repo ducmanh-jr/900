@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -82,6 +83,7 @@ import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.WordIllustration
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.database.StudyGoalSettings
+import com.englishlearning.core.model.MockTestMode
 import com.englishlearning.core.model.ToeicPart
 import com.englishlearning.core.model.ToeicTopic
 
@@ -952,6 +954,146 @@ fun StudyGoalsAndReminderDialog(
                                 Text("Gửi thông báo thử ngay")
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlobalDictionarySearchDialog(
+    uiState: ToeicUiState,
+    viewModel: ToeicViewModel,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val results = remember(query, uiState.words) {
+        val q = query.trim()
+        if (q.length < 2) uiState.words.take(20)
+        else viewModel.filterWords(words = uiState.words, topic = ToeicTopic.ALL, query = q).take(40)
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Scaffold(
+            containerColor = FluentColors.CanvasBackground,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = FluentColors.CanvasBackground),
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Đóng") }
+                    },
+                    title = {
+                        Text("Tra từ nhanh (5.000 từ & Gia đình từ)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                )
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    placeholder = { Text("Nhập từ tiếng Anh hoặc nghĩa tiếng Việt...") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = FluentColors.OneDriveBlue,
+                        unfocusedBorderColor = FluentColors.SubtleBorder
+                    )
+                )
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(results, key = { it.id }) { w ->
+                        FluentCard(onClick = { viewModel.lookupTappedWord(w.lemma) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(w.lemma, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        TagPill(w.cefrLevel, textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
+                                        Text(w.pos, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                    }
+                                    Text("${w.ipaUs.ifBlank { w.ipaUk }} · ${w.viMeaning}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                IconButton(onClick = { viewModel.speak(w.lemma) }) {
+                                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Nghe", tint = FluentColors.OneDriveBlue)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OnboardingWelcomeDialog(
+    initialTargetScore: Int,
+    onSelectTargetScore: (Int) -> Unit,
+    onEnableReminder: () -> Unit,
+    onStartDiagnostic: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var step by remember { mutableIntStateOf(0) }
+    var target by remember { mutableIntStateOf(initialTargetScore) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        FluentCard {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TagPill("Bước ${step + 1} / 3 · Thiết lập lộ trình", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
+                when (step) {
+                    0 -> {
+                        Text("Mục tiêu TOEIC của bạn?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Hệ thống sẽ cá nhân hóa bài học Từ vựng, Ngữ pháp & Luyện đề theo mốc điểm này.", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(650, 750, 850, 900, 950).forEach { pt ->
+                                FilterChip(selected = target == pt, onClick = { target = pt; onSelectTargetScore(pt) }, label = { Text("$pt") })
+                            }
+                        }
+                    }
+                    1 -> {
+                        Text("Duy trì thói quen mỗi ngày", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Chỉ 10–15 phút mỗi ngày với FSRS v5 và Lộ trình Unit 15 từ sẽ giúp bạn nhớ sâu mà không nhàm chán.", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                        OutlinedButton(onClick = onEnableReminder, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Cài giờ nhắc học hằng ngày")
+                        }
+                    }
+                    else -> {
+                        Text("Kiểm tra đầu vào (Diagnostic)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Làm nhanh 28 câu trải đều 7 Part để xác định trình độ hiện tại, hoặc bỏ qua để vào học ngay.", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                        Button(
+                            onClick = onStartDiagnostic,
+                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Làm Diagnostic 28 câu ngay")
+                        }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = onDismiss) { Text("Bỏ qua") }
+                    Button(
+                        onClick = {
+                            if (step < 2) step++ else onDismiss()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue)
+                    ) {
+                        Text(if (step < 2) "Tiếp theo" else "Vào học ngay")
                     }
                 }
             }

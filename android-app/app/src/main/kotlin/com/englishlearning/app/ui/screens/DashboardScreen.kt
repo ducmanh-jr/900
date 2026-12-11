@@ -102,7 +102,8 @@ fun DashboardScreen(
     vocabBookmark: VocabBookmark? = null,
     onResumeVocab: () -> Unit = {},
     studyGoals: StudyGoalSettings = StudyGoalSettings(),
-    onOpenGoalsDialog: () -> Unit = {}
+    onOpenGoalsDialog: () -> Unit = {},
+    onOpenLearningTree: () -> Unit = {}
 ) {
     val score = dashboard.estimatedScore
     var expandPartStats by remember { mutableStateOf(false) }
@@ -357,6 +358,27 @@ fun DashboardScreen(
                 studyGoals = studyGoals,
                 onOpenGoalsDialog = onOpenGoalsDialog
             )
+        }
+
+        item {
+            FluentCard(onClick = onOpenLearningTree) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    FluentIconBadge(
+                        icon = Icons.Outlined.Map,
+                        tint = FluentColors.OneDriveBlueDark,
+                        bg = FluentColors.OneDriveBlueTint
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Sơ đồ cây Lộ trình 4 Giai đoạn", fontWeight = FontWeight.Bold, color = FluentColors.TextPrimary)
+                        Text("14 bài học trọng tâm từ Nền tảng 400 đến Tinh thông 900+", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                    }
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = FluentColors.TextSecondary)
+                }
+            }
         }
 
         // 2. Clickable Quick Metrics Strip
@@ -786,6 +808,46 @@ private fun StudyGoalsSummaryCard(
                 valueText = "$monthXp / ${studyGoals.monthlyTargetXp} XP · $monthDays/${studyGoals.monthlyTargetDays} ngày",
                 progress = monthXp.toFloat() / studyGoals.monthlyTargetXp.coerceAtLeast(1)
             )
+
+            // 7-Day Streak Calendar Strip (T2..CN)
+            val monday = today.with(java.time.DayOfWeek.MONDAY)
+            val activeDates = remember(recentActivities, dailySummary.todayXp) {
+                val set = recentActivities.filter { it.xpEarned > 0 || it.minutesLearned > 0 }.map { it.activityDate }.toMutableSet()
+                if (dailySummary.todayXp > 0) set.add(today.toString())
+                set
+            }
+            val dayLabels = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                dayLabels.forEachIndexed { idx, lbl ->
+                    val dStr = monday.plusDays(idx.toLong()).toString()
+                    val isDone = dStr in activeDates
+                    val isToday = dStr == today.toString()
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (isToday) FluentColors.OneDriveBlueDark else FluentColors.TextSecondary)
+                        Surface(
+                            modifier = Modifier.size(26.dp),
+                            shape = CircleShape,
+                            color = if (isDone) FluentColors.SuccessGreen else FluentColors.SubtleSurface,
+                            border = BorderStroke(
+                                if (isToday) 1.5.dp else 1.dp,
+                                if (isToday) FluentColors.OneDriveBlue else FluentColors.SubtleBorder
+                            )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = if (isDone) "✓" else "·",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDone) androidx.compose.ui.graphics.Color.White else FluentColors.TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

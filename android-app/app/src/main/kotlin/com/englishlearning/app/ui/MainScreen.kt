@@ -22,10 +22,14 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -65,6 +69,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.englishlearning.app.ui.screens.AppUpdateDialog
 import com.englishlearning.app.ui.screens.CreditsLicensesDialog
 import com.englishlearning.app.ui.screens.DashboardScreen
+import com.englishlearning.app.ui.screens.GlobalDictionarySearchDialog
 import com.englishlearning.app.ui.screens.GrammarScreen
 import com.englishlearning.app.ui.screens.GrammarStudyDialog
 import com.englishlearning.app.ui.screens.IpaStudioDialog
@@ -73,6 +78,7 @@ import com.englishlearning.app.ui.screens.MicroLessonRunnerScreen
 import com.englishlearning.app.ui.screens.MockExamRunnerScreen
 import com.englishlearning.app.ui.screens.MockResultScreen
 import com.englishlearning.app.ui.screens.MockTestScreen
+import com.englishlearning.app.ui.screens.OnboardingWelcomeDialog
 import com.englishlearning.app.ui.screens.PracticeHubScreen
 import com.englishlearning.app.ui.screens.PracticeRunnerScreen
 import com.englishlearning.app.ui.screens.ProfileScreen
@@ -87,6 +93,7 @@ import com.englishlearning.app.ui.screens.TextVocabExtractorDialog
 import com.englishlearning.app.ui.screens.VisualContextStudioDialog
 import com.englishlearning.app.ui.screens.VocabularyScreen
 import com.englishlearning.app.ui.theme.FluentColors
+import com.englishlearning.app.ui.theme.FluentOneDriveTheme
 import com.englishlearning.core.model.MockTestMode
 import com.englishlearning.core.model.ToeicTopic
 
@@ -104,6 +111,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
     val weakSkills by viewModel.weakSkills.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
 
+    FluentOneDriveTheme(themeMode = uiState.themeMode) {
     val snackbarHostState = remember { SnackbarHostState() }
     val appContext = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -184,13 +192,13 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                 onDismiss = { viewModel.dismissWordLookup() }
             )
         }
-        return
+        return@FluentOneDriveTheme
     }
 
     val activeSectionCheck = uiState.activeSectionCheck
     if (activeSectionCheck != null) {
         SectionCheckRunnerScreen(state = activeSectionCheck, viewModel = viewModel)
-        return
+        return@FluentOneDriveTheme
     }
 
     val activeDictation = uiState.activeDictation
@@ -209,7 +217,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                 onDismiss = { viewModel.dismissWordLookup() }
             )
         }
-        return
+        return@FluentOneDriveTheme
     }
 
     val activeReadingTranslation = uiState.readingTranslation
@@ -227,7 +235,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                 onDismiss = { viewModel.dismissWordLookup() }
             )
         }
-        return
+        return@FluentOneDriveTheme
     }
 
     val activeMicro = uiState.activeMicroLesson
@@ -242,13 +250,13 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             onCheckWriting = { viewModel.startMicroLessonFollowUpCheck(VocabCheckMode.WRITING) },
             onClose = { viewModel.closeMicroLesson() }
         )
-        return
+        return@FluentOneDriveTheme
     }
 
     val activeMock = uiState.activeMock
     if (activeMock != null) {
         MockExamRunnerScreen(state = activeMock, viewModel = viewModel)
-        return
+        return@FluentOneDriveTheme
     }
 
     val mockResult = uiState.mockResult
@@ -267,7 +275,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                 onDismiss = { viewModel.dismissWordLookup() }
             )
         }
-        return
+        return@FluentOneDriveTheme
     }
 
     val tabs = listOf(
@@ -343,6 +351,66 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         )
     }
 
+    if (uiState.showGlobalSearch) {
+        GlobalDictionarySearchDialog(
+            uiState = uiState,
+            viewModel = viewModel,
+            onDismiss = { viewModel.closeGlobalSearch() }
+        )
+        uiState.tappedWordLookup?.let { lookup ->
+            TapWordLookupDialog(
+                lookup = lookup,
+                onSpeak = { viewModel.speak(it) },
+                onSaveToFsrs = { viewModel.saveTappedWordToFsrs() },
+                onDismiss = { viewModel.dismissWordLookup() }
+            )
+        }
+    }
+
+    if (uiState.showLearningTreeDialog) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { viewModel.closeLearningTreeDialog() },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Scaffold(
+                containerColor = FluentColors.CanvasBackground,
+                topBar = {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = FluentColors.CanvasBackground),
+                        navigationIcon = {
+                            IconButton(onClick = { viewModel.closeLearningTreeDialog() }) {
+                                Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
+                            }
+                        },
+                        title = { Text("Sơ đồ cây 4 Giai đoạn", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+                        actions = {
+                            androidx.compose.material3.TextButton(onClick = { viewModel.closeLearningTreeDialog() }) {
+                                Text("Đóng")
+                            }
+                        }
+                    )
+                }
+            ) { dlgPadding ->
+                Box(modifier = Modifier.fillMaxSize().padding(dlgPadding).padding(horizontal = 16.dp)) {
+                    LearningTreeScreen(dashboard = dashboard, lessons = lessons, uiState = uiState, viewModel = viewModel)
+                }
+            }
+        }
+    }
+
+    if (uiState.showOnboarding) {
+        OnboardingWelcomeDialog(
+            initialTargetScore = dashboard.estimatedScore.targetScore,
+            onSelectTargetScore = { viewModel.updateTargetScore(it) },
+            onEnableReminder = { viewModel.openGoalsDialog() },
+            onStartDiagnostic = {
+                viewModel.completeOnboarding()
+                viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28)
+            },
+            onDismiss = { viewModel.completeOnboarding() }
+        )
+    }
+
     Scaffold(
         containerColor = FluentColors.CanvasBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -371,6 +439,9 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            IconButton(onClick = { viewModel.openGlobalSearch() }) {
+                                Icon(Icons.Outlined.Search, contentDescription = "Tra từ nhanh", tint = FluentColors.TextPrimary)
+                            }
                             Surface(
                                 onClick = { viewModel.togglePreferredAccent() },
                                 shape = CircleShape,
@@ -411,10 +482,25 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     tonalElevation = 0.dp
                 ) {
                     tabs.forEachIndexed { idx, (label, icon) ->
+                        val badgeCount = when (idx) {
+                            1 -> summary.dueCount
+                            3 -> mistakes.count { !it.resolved }
+                            else -> 0
+                        }
                         NavigationBarItem(
                             selected = uiState.selectedTab == idx,
                             onClick = { viewModel.selectTab(idx) },
-                            icon = { Icon(icon, contentDescription = label) },
+                            icon = {
+                                if (badgeCount > 0) {
+                                    BadgedBox(badge = {
+                                        Badge { Text(if (badgeCount > 99) "99+" else "$badgeCount") }
+                                    }) {
+                                        Icon(icon, contentDescription = label)
+                                    }
+                                } else {
+                                    Icon(icon, contentDescription = label)
+                                }
+                            },
                             label = {
                                 Text(
                                     label,
@@ -479,6 +565,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                         onResumeVocab = { viewModel.resumeLastVocabSession() },
                         studyGoals = uiState.studyGoals,
                         onOpenGoalsDialog = { viewModel.openGoalsDialog() },
+                        onOpenLearningTree = { viewModel.openLearningTreeDialog() },
                         onExportBackup = {
                             val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
                             exportBackupLauncher.launch("toeic990-backup-$stamp.json")
@@ -570,5 +657,6 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             },
             onDismiss = { viewModel.dismissUpdateDialog() }
         )
+    }
     }
 }

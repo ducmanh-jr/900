@@ -225,6 +225,15 @@ data class ToeicUiState(
     val studyGoals: StudyGoalSettings = StudyGoalSettings(),
     val showGoalsDialog: Boolean = false,
     val offlinePackStatus: OfflinePackStatus = OfflinePackStatus(),
+    val themeMode: Int = 0, // 0: System, 1: Light, 2: Dark
+    val autoPlayVocabAudio: Boolean = false,
+    val readingFontScale: Float = 1.0f,
+    val showOnboarding: Boolean = false,
+    val showGlobalSearch: Boolean = false,
+    val showLearningTreeDialog: Boolean = false,
+    val grammarSubTab: Int = 0, // 0: Cây Lộ trình, 1: Thẻ học Ngữ pháp
+    val selectedGrammarIndex: Int = 0,
+    val completedGrammarIds: Set<String> = emptySet(),
     val availableUpdate: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
     val isCheckingUpdate: Boolean = false,
@@ -450,7 +459,12 @@ class ToeicViewModel @Inject constructor(
                     collocations = collocations,
                     tacticalCards = tacticalCards,
                     attributions = attributions,
-                    studyGoals = goals
+                    studyGoals = goals,
+                    themeMode = repository.getThemeMode(),
+                    autoPlayVocabAudio = repository.getAutoPlayVocabAudio(),
+                    readingFontScale = repository.getReadingFontScale(),
+                    showOnboarding = !repository.isOnboardingCompleted(),
+                    completedGrammarIds = repository.getCompletedGrammarIds()
                 )
             }
         }
@@ -2636,6 +2650,89 @@ class ToeicViewModel @Inject constructor(
                     offlinePackStatus = updated,
                     toastMessage = "Đã xóa $deleted ảnh tải thêm (vẫn giữ 550 ảnh gốc trong app)."
                 )
+            }
+        }
+    }
+
+    // ==========================
+    // UX SETTINGS, GRAMMAR ROADMAP, GLOBAL SEARCH & ONBOARDING
+    // ==========================
+    fun setThemeMode(mode: Int) {
+        repository.saveThemeMode(mode)
+        _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    fun toggleAutoPlayVocabAudio() {
+        val next = !_uiState.value.autoPlayVocabAudio
+        repository.saveAutoPlayVocabAudio(next)
+        _uiState.update {
+            it.copy(
+                autoPlayVocabAudio = next,
+                toastMessage = if (next) "Đã bật tự phát âm khi chuyển thẻ" else "Đã tắt tự phát âm"
+            )
+        }
+    }
+
+    fun setReadingFontScale(scale: Float) {
+        val clamped = scale.coerceIn(0.85f, 1.3f)
+        repository.saveReadingFontScale(clamped)
+        _uiState.update { it.copy(readingFontScale = clamped) }
+    }
+
+    fun completeOnboarding() {
+        repository.setOnboardingCompleted(true)
+        _uiState.update { it.copy(showOnboarding = false) }
+    }
+
+    fun openGlobalSearch() {
+        _uiState.update { it.copy(showGlobalSearch = true) }
+    }
+
+    fun closeGlobalSearch() {
+        _uiState.update { it.copy(showGlobalSearch = false) }
+    }
+
+    fun openLearningTreeDialog() {
+        _uiState.update { it.copy(showLearningTreeDialog = true) }
+    }
+
+    fun closeLearningTreeDialog() {
+        _uiState.update { it.copy(showLearningTreeDialog = false) }
+    }
+
+    fun selectGrammarSubTab(tab: Int) {
+        _uiState.update { it.copy(grammarSubTab = tab) }
+    }
+
+    fun openGrammarLessonByIndex(index: Int) {
+        val safeIdx = index.coerceIn(0, (_uiState.value.grammarGuides.size - 1).coerceAtLeast(0))
+        _uiState.update {
+            it.copy(
+                selectedTab = 2,
+                grammarSubTab = 1,
+                selectedGrammarIndex = safeIdx
+            )
+        }
+    }
+
+    fun toggleGrammarCompleted(id: String) {
+        val updated = repository.toggleCompletedGrammarId(id)
+        _uiState.update { it.copy(completedGrammarIds = updated) }
+    }
+
+    fun markGrammarCompleted(id: String) {
+        val updated = repository.markGrammarCompleted(id)
+        _uiState.update { it.copy(completedGrammarIds = updated) }
+    }
+
+    fun saveWordDirectlyToFsrs(surface: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val word = repository.lookupWordBySurface(surface)
+            if (word == null) {
+                _uiState.update { it.copy(toastMessage = "Chưa tìm thấy '$surface' trong từ điển 5.000 từ.") }
+            } else {
+                repository.saveWordToFsrsQueue(word.id)
+                _uiState.update { it.copy(toastMessage = "Đã lưu nhanh '${word.lemma}' vào FSRS!") }
             }
         }
     }

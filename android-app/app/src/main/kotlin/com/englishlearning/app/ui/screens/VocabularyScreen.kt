@@ -56,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -68,7 +69,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
@@ -139,6 +142,12 @@ fun VocabularyScreen(
         filteredWords.indexOfFirst { it.id == uiState.selectedWordId }.coerceAtLeast(0)
     }
     val activeWord = filteredWords.getOrNull(activeIdx)
+
+    LaunchedEffect(subTab, activeWord?.id, uiState.autoPlayVocabAudio) {
+        if (subTab == 1 && uiState.autoPlayVocabAudio && activeWord != null) {
+            viewModel.speak(activeWord.lemma)
+        }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(vertical = 12.dp),
@@ -223,6 +232,12 @@ fun VocabularyScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FilterChip(
+                                selected = uiState.autoPlayVocabAudio,
+                                onClick = { viewModel.toggleAutoPlayVocabAudio() },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                label = { Text("Tự đọc") }
+                            )
+                            FilterChip(
                                 selected = uiState.skipLearnedWords,
                                 onClick = { viewModel.toggleSkipLearnedWords() },
                                 label = { Text("Chỉ từ chưa học") }
@@ -233,6 +248,44 @@ fun VocabularyScreen(
                                     onClick = { viewModel.setOnlyDueWordsFilter(!uiState.onlyDueWordsFilter) },
                                     label = { Text("Đến hạn FSRS (${dueWordIds.size})") }
                                 )
+                            }
+                        }
+
+                        // Unit Completion Celebration Banner
+                        val currentUnitIdx = activeIdx / 15
+                        val unitStart = currentUnitIdx * 15
+                        val unitEnd = minOf(filteredWords.size, unitStart + 15)
+                        val unitSlice = if (unitStart < unitEnd) filteredWords.subList(unitStart, unitEnd) else emptyList()
+                        val unitCompleted = unitSlice.isNotEmpty() && unitSlice.all { it.id in learnedWordIds }
+                        if (unitCompleted) {
+                            FluentCard(containerColor = FluentColors.SuccessTint) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "Chúc mừng! Bạn đã hoàn thành Unit ${currentUnitIdx + 1} (${unitSlice.size} từ)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = FluentColors.SuccessGreen
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (unitEnd < filteredWords.size) {
+                                            Button(
+                                                onClick = { viewModel.openVocabUnit(unitIndex = currentUnitIdx + 1) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.SuccessGreen),
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text("Sang Unit ${currentUnitIdx + 2} →")
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = { viewModel.startVocabSectionCheck(com.englishlearning.app.ui.VocabCheckMode.MIXED) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Kiểm tra Unit")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -919,11 +972,17 @@ private fun FlashcardStudyCard(
     onSpeak: (String) -> Unit,
     onRate: (FsrsRating) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var dragOffsetX by remember(activeWord.id) { mutableFloatStateOf(0f) }
     val animatedDragX by animateFloatAsState(
         targetValue = dragOffsetX,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "cardSwipeX"
+    )
+    val flipScale by animateFloatAsState(
+        targetValue = if (isFlipped) 1.0f else 0.99f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "flipBounce"
     )
 
     AnimatedContent(
@@ -935,7 +994,10 @@ private fun FlashcardStudyCard(
         label = "flashcardWordTransition"
     ) { wordToShow ->
     FluentCard(
-        onClick = onFlip,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onFlip()
+        },
         modifier = Modifier
             .pointerInput(wordToShow.id, totalCount) {
                 var totalDrag = 0f
@@ -947,8 +1009,13 @@ private fun FlashcardStudyCard(
                     },
                     onDragEnd = {
                         if (totalCount > 1) {
-                            if (totalDrag < -90f) onNext()
-                            else if (totalDrag > 90f) onPrevious()
+                            if (totalDrag < -90f) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onNext()
+                            } else if (totalDrag > 90f) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onPrevious()
+                            }
                         }
                         dragOffsetX = 0f
                     },
@@ -958,6 +1025,8 @@ private fun FlashcardStudyCard(
             .graphicsLayer {
                 translationX = animatedDragX * 0.45f
                 rotationZ = (animatedDragX / 55f).coerceIn(-3.5f, 3.5f)
+                scaleX = flipScale
+                scaleY = flipScale
             }
     ) {
         Column(
