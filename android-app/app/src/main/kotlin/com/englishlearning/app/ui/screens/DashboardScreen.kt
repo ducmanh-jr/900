@@ -238,9 +238,10 @@ fun DashboardScreen(
                                         }
                                     }
 
+                                    val totalAttemptCount = score.partPerformances.sumOf { it.totalAttempts }
                                     Row(verticalAlignment = Alignment.Bottom) {
                                         Text(
-                                            text = "$animatedTotalScore",
+                                            text = if (score.totalScore == 0) "--" else "$animatedTotalScore",
                                             style = MaterialTheme.typography.displaySmall,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = FluentColors.TextPrimary
@@ -255,20 +256,37 @@ fun DashboardScreen(
                                         )
                                     }
 
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (score.totalScore == 0) {
                                         Text(
-                                            "Nghe ${score.listeningScore}",
+                                            "Chưa đo trình độ · Hãy làm bài kiểm tra 28 câu",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = FluentColors.OneDriveBlue
+                                            color = FluentColors.OneDriveBlue,
+                                            modifier = Modifier.clickable { onStartDiagnostic() }
                                         )
-                                        Text("·", color = FluentColors.TextSecondary)
-                                        Text(
-                                            "Đọc ${score.readingScore}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = FluentColors.AccentViolet
-                                        )
+                                    } else {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "Nghe ${score.listeningScore}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = FluentColors.OneDriveBlue
+                                            )
+                                            Text("·", color = FluentColors.TextSecondary)
+                                            Text(
+                                                "Đọc ${score.readingScore}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = FluentColors.AccentViolet
+                                            )
+                                            if (totalAttemptCount < 20) {
+                                                Text(
+                                                    "· Sơ bộ ($totalAttemptCount câu)",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = FluentColors.TextSecondary
+                                                )
+                                            }
+                                        }
                                     }
                                 }
 

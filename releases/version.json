@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  20,
-    "versionName":  "2.0.0",
+    "versionCode":  21,
+    "versionName":  "2.1.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "a5e275b051f05a867ab1c2c587c97aba561af26a40d4e4a5ace7102c2d741e4f",
-    "releaseNotes":  "Thiết kế lại Giao diện v2.0: Bảng màu Trắng sứ \u0026 Royal Indigo tinh tế, Trang chủ Bento 3D mới hoàn toàn (Hero nghiêng 3D + Progress3DRing + Nút bấm nổi Tactile 3D), và hiệu ứng 3D xuyên suốt toàn app.",
-    "publishedAt":  "2026-12-11T22:27:37.6815716+07:00"
+    "apkSha256":  "3c1ff85b638bfd2755ead7a55e78f982cab4a9f34766c659d516b9311427f5e7",
+    "releaseNotes":  "Nâng cấp thuật toán dự đoán điểm TOEIC thông minh (Bayesian + IRT + Độ phủ 7 Part + Ngưỡng bằng chứng tối thiểu \u003e= 3 câu/kỹ năng), khắc phục lỗi nhảy 500 điểm khi chưa thi.",
+    "publishedAt":  "2026-12-11T22:43:56.3773358+07:00"
 }

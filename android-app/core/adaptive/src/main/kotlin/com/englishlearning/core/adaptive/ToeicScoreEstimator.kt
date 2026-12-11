@@ -9,15 +9,25 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /**
- * Estimates practice TOEIC Listening (0/5-495), Reading (0/5-495), and Total (0/10-990)
- * from difficulty-calibrated, part-weighted accuracy, recency, sample confidence, and speed.
- * Note: Official ETS TOEIC scores use statistical equating; this is an internal practice estimator.
+ * Smart multi-factor TOEIC score estimator (0/5-495 per section, 0/10-990 total)
+ * combining:
+ * 1. Minimum Evidence Gate: requires >= 3 attempts in a section before projecting a score.
+ * 2. IRT-inspired Difficulty Calibration & Ceiling: 800-level mastery weighs more than 400-level.
+ * 3. Exponential Recency Decay + Momentum: recent attempts have higher influence.
+ * 4. Part Coverage Blending: unattempted parts use a conservative prior so acing only 1 easy part
+ *    cannot unrealistically inflate the full section score.
+ * 5. Bayesian Sample-Size Shrinkage: small sample sizes shrink toward a realistic baseline (0.18).
  */
 object ToeicScoreEstimator {
 
+    private const val MIN_SECTION_ATTEMPTS = 3
+    private const val BAYESIAN_FULL_CONFIDENCE_N = 12.0
+    private const val CONSERVATIVE_PRIOR_RATIO = 0.18
+    private const val UNATTEMPTED_PART_PRIOR = 0.30
+
     private fun difficultyWeight(difficulty: String): Double = when (difficulty.trim()) {
-        "800" -> 1.35
-        "600" -> 1.15
+        "800" -> 1.50
+        "600" -> 1.22
         else -> 1.0
     }
 
@@ -57,11 +67,14 @@ object ToeicScoreEstimator {
             )
         }
 
-        val listeningAttempts = attempts.filter { it.part.isListening }
-        val readingAttempts = attempts.filter { !it.part.isListening }
-
-        val listeningScore = computeSectionScore(listeningAttempts)
-        val readingScore = computeSectionScore(readingAttempts)
+        val listeningScore = computeSectionScore(
+            sectionAttempts = attempts.filter { it.part.isListening },
+            sectionParts = ToeicPart.entries.filter { it.isListening }
+        )
+        val readingScore = computeSectionScore(
+            sectionAttempts = attempts.filter { !it.part.isListening },
+            sectionParts = ToeicPart.entries.filter { !it.isListening }
+        )
         val totalScore = listeningScore + readingScore
 
         val stage = resolveStage(attempts, partPerformances, totalScore, targetScore)
@@ -76,20 +89,28 @@ object ToeicScoreEstimator {
         )
     }
 
-    private fun computeSectionScore(sectionAttempts: List<ToeicAttemptRecord>): Int {
-        // 0 means "not assessed yet" instead of inventing a phantom 200 score.
-        if (sectionAttempts.isEmpty()) return 0
+    private fun computeSectionScore(
+        sectionAttempts: List<ToeicAttemptRecord>,
+        sectionParts: List<ToeicPart>
+    ): Int {
+        // Require minimum evidence before projecting any score (prevents phantom 500 from 1-2 lucky guesses)
+        if (sectionAttempts.size < MIN_SECTION_ATTEMPTS) return 0
 
         val maxTs = sectionAttempts.maxOf { it.attemptedAtMs }
         val minTs = sectionAttempts.minOf { it.attemptedAtMs }
         val spanMs = (maxTs - minTs).coerceAtLeast(1L).toDouble()
 
-        // Group by part and weight each practiced part by its official TOEIC share
         val byPart = sectionAttempts.groupBy { it.part }
-        var totalPartShare = 0.0
-        var weightedSectionRatio = 0.0
+        val fullSectionShare = sectionParts.sumOf { it.officialCount }.toDouble().coerceAtLeast(1.0)
 
-        for ((part, partList) in byPart) {
+        var coveredRatioSum = 0.0
+        var coveredShare = 0.0
+
+        for (part in sectionParts) {
+            val partList = byPart[part].orEmpty()
+            val partShare = part.officialCount.toDouble()
+            if (partList.isEmpty()) continue
+
             var earned = 0.0
             var maxPossible = 0.0
             for (attempt in partList) {
@@ -105,26 +126,30 @@ object ToeicScoreEstimator {
                 if (attempt.isCorrect) {
                     val targetMs = attempt.part.targetSecondsPerQuestion * 1000L
                     val speedFactor = when {
-                        attempt.timeSpentMs > targetMs * 1.6 -> 0.88
-                        attempt.timeSpentMs > targetMs * 1.25 -> 0.95
+                        attempt.timeSpentMs > targetMs * 1.6 -> 0.86
+                        attempt.timeSpentMs > targetMs * 1.25 -> 0.94
                         else -> 1.0
                     }
                     earned += itemWeight * ceiling * speedFactor
                 }
             }
             if (maxPossible > 0.0) {
-                val partShare = part.officialCount.toDouble()
-                totalPartShare += partShare
-                weightedSectionRatio += (earned / maxPossible).coerceIn(0.0, 1.0) * partShare
+                coveredShare += partShare
+                coveredRatioSum += (earned / maxPossible).coerceIn(0.0, 1.0) * partShare
             }
         }
 
-        val rawRatio = if (totalPartShare <= 0.0) 0.0 else (weightedSectionRatio / totalPartShare).coerceIn(0.0, 1.0)
+        val coveredAvgRatio = if (coveredShare <= 0.0) 0.0 else (coveredRatioSum / coveredShare).coerceIn(0.0, 1.0)
+        val unattemptedShare = (fullSectionShare - coveredShare).coerceAtLeast(0.0)
+        // Blend attempted parts with a conservative prior for unattempted parts
+        val unattemptedRatio = (coveredAvgRatio * 0.55).coerceAtMost(UNATTEMPTED_PART_PRIOR)
+        val coverageCalibratedRatio = ((coveredRatioSum + unattemptedShare * unattemptedRatio) / fullSectionShare)
+            .coerceIn(0.0, 1.0)
 
-        // Bayesian shrinkage only when sample size is tiny (< 6 attempts) so 1 lucky answer can't yield 495
-        val sampleConfidence = (sectionAttempts.size / 6.0).coerceIn(0.0, 1.0)
-        val priorRatio = 0.42
-        val effectiveRatio = sampleConfidence * rawRatio + (1.0 - sampleConfidence) * priorRatio
+        // Bayesian shrinkage for small sample sizes (< 12 attempts in this section)
+        val sampleConfidence = (sectionAttempts.size / BAYESIAN_FULL_CONFIDENCE_N).coerceIn(0.0, 1.0)
+        val effectiveRatio = sampleConfidence * coverageCalibratedRatio +
+            (1.0 - sampleConfidence) * CONSERVATIVE_PRIOR_RATIO
 
         val raw = 5.0 + effectiveRatio * 490.0
         return roundToNearest5(raw)

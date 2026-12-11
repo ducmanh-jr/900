@@ -163,7 +163,15 @@ class AdaptiveEngineTest {
         }
         val score = ToeicScoreEstimator.estimate(onlyReadingEasy)
         assertEquals(0, score.listeningScore)
-        assertTrue(score.readingScore in 200..360)
+        assertTrue(score.readingScore in 150..320)
+
+        // 1-2 lucky guesses must NOT inflate score to 500
+        val tinyAttempts = listOf(
+            ToeicAttemptRecord("p1_1", ToeicPart.PART_1, "800", "photo", 0, true, 5_000L, null, 1L),
+            ToeicAttemptRecord("p5_1", ToeicPart.PART_5, "800", "grammar", 0, true, 5_000L, null, 2L)
+        )
+        val tinyScore = ToeicScoreEstimator.estimate(tinyAttempts)
+        assertEquals(0, tinyScore.totalScore)
     }
 
     @Test
