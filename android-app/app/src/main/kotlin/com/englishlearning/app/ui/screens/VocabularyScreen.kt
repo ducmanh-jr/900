@@ -1,9 +1,19 @@
 package com.englishlearning.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +67,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
@@ -906,7 +919,47 @@ private fun FlashcardStudyCard(
     onSpeak: (String) -> Unit,
     onRate: (FsrsRating) -> Unit
 ) {
-    FluentCard(onClick = onFlip) {
+    var dragOffsetX by remember(activeWord.id) { mutableFloatStateOf(0f) }
+    val animatedDragX by animateFloatAsState(
+        targetValue = dragOffsetX,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "cardSwipeX"
+    )
+
+    AnimatedContent(
+        targetState = activeWord,
+        transitionSpec = {
+            (fadeIn() + slideInHorizontally { it / 5 }) togetherWith
+                (fadeOut() + slideOutHorizontally { -it / 5 })
+        },
+        label = "flashcardWordTransition"
+    ) { wordToShow ->
+    FluentCard(
+        onClick = onFlip,
+        modifier = Modifier
+            .pointerInput(wordToShow.id, totalCount) {
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        totalDrag += dragAmount
+                        dragOffsetX = totalDrag.coerceIn(-180f, 180f)
+                    },
+                    onDragEnd = {
+                        if (totalCount > 1) {
+                            if (totalDrag < -90f) onNext()
+                            else if (totalDrag > 90f) onPrevious()
+                        }
+                        dragOffsetX = 0f
+                    },
+                    onDragCancel = { dragOffsetX = 0f }
+                )
+            }
+            .graphicsLayer {
+                translationX = animatedDragX * 0.45f
+                rotationZ = (animatedDragX / 55f).coerceIn(-3.5f, 3.5f)
+            }
+    ) {
         Column(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -941,10 +994,10 @@ private fun FlashcardStudyCard(
                 }
             }
 
-            if (activeWord.imagePath.isNotBlank()) {
+            if (wordToShow.imagePath.isNotBlank()) {
                 WordIllustration(
-                    imagePath = activeWord.imagePath,
-                    contentDescription = activeWord.lemma,
+                    imagePath = wordToShow.imagePath,
+                    contentDescription = wordToShow.lemma,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(170.dp)
@@ -958,8 +1011,8 @@ private fun FlashcardStudyCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TagPill(activeWord.cefrLevel)
-                        TagPill(activeWord.pos, textColor = FluentColors.TextSecondary, bgColor = FluentColors.SubtleSurface)
+                        TagPill(wordToShow.cefrLevel)
+                        TagPill(wordToShow.pos, textColor = FluentColors.TextSecondary, bgColor = FluentColors.SubtleSurface)
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -1088,5 +1141,6 @@ private fun FlashcardStudyCard(
                 }
             }
         }
+    }
     }
 }

@@ -620,7 +620,7 @@ class ToeicViewModel @Inject constructor(
                 dueWordIds = dueIds
             )
             state.copy(
-                selectedTab = 2,
+                selectedTab = 1,
                 vocabSubTab = 1,
                 onlyDueWordsFilter = true,
                 selectedTopic = ToeicTopic.ALL,
@@ -680,7 +680,7 @@ class ToeicViewModel @Inject constructor(
 
         _uiState.update {
             it.copy(
-                selectedTab = 2,
+                selectedTab = 1,
                 vocabSubTab = 1,
                 onlyDueWordsFilter = false,
                 selectedTopic = topic,
@@ -716,7 +716,7 @@ class ToeicViewModel @Inject constructor(
 
         _uiState.update {
             it.copy(
-                selectedTab = 2,
+                selectedTab = 1,
                 vocabSubTab = 1,
                 onlyDueWordsFilter = false,
                 selectedTopic = topic,
@@ -745,7 +745,7 @@ class ToeicViewModel @Inject constructor(
             val exists = state.words.any { it.id == bookmark.wordId }
             val fallback = state.words.firstOrNull()
             state.copy(
-                selectedTab = 2,
+                selectedTab = 1,
                 vocabSubTab = 1,
                 onlyDueWordsFilter = false,
                 selectedTopic = topic,
@@ -1486,11 +1486,11 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun openParaphraseStudio() {
-        _uiState.update { it.copy(selectedTab = 2, vocabSubTab = 2) }
+        _uiState.update { it.copy(selectedTab = 1, vocabSubTab = 2) }
     }
 
     fun openCollocationsStudio() {
-        _uiState.update { it.copy(selectedTab = 2, vocabSubTab = 3) }
+        _uiState.update { it.copy(selectedTab = 1, vocabSubTab = 3) }
     }
 
     fun openListeningPart(part: ToeicPart, difficulty: String? = null) {

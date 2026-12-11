@@ -153,6 +153,25 @@ def main() -> None:
         raw_words = STARTER_WORDS
 
     normalized_words = normalize_words(raw_words, cmudict_map=cmudict_map)
+
+    # Enrich missing image_path using Word Atlas (CC BY 4.0)
+    wa_path = Path("raw/word-atlas.json")
+    if wa_path.exists():
+        wa_data = json.loads(wa_path.read_text(encoding="utf-8"))
+        wa_by_word = {
+            item["w"].strip().lower(): item["id"].strip()
+            for item in wa_data
+            if item.get("w") and item.get("id")
+        }
+        enriched_wa = 0
+        for nw in normalized_words:
+            if not nw.image_path:
+                wid = wa_by_word.get(nw.lemma.lower())
+                if wid:
+                    nw.image_path = f"atlas:{wid}.webp"
+                    enriched_wa += 1
+        print(f"Enriched {enriched_wa} additional words with Word Atlas WebP illustrations.")
+
     if args.tdict.exists() or args.existing_words_db.exists():
         lessons = build_toeic_lessons(normalized_words, TOEIC_PARAPHRASES, TOEIC_COLLOCATIONS)
     else:

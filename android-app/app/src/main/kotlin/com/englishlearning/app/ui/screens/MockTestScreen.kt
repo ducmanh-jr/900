@@ -158,6 +158,7 @@ fun MockTestScreen(
         if (selectedSection == 0) {
             item {
                 FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+                    Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -252,11 +253,13 @@ fun MockTestScreen(
                             )
                         }
                     }
+                    }
                 }
             }
 
             item {
                 FluentCard {
+                    Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -365,11 +368,13 @@ fun MockTestScreen(
                             }
                         }
                     }
+                    }
                 }
             }
         } else {
             item {
                 FluentCard {
+                    Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = "Phòng Thi thử TOEIC",
                         style = MaterialTheme.typography.titleMedium,
@@ -464,11 +469,13 @@ fun MockTestScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
             item {
                 FluentCard {
+                    Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -564,6 +571,7 @@ fun MockTestScreen(
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -577,6 +585,7 @@ private fun ActiveExamResumeBanner(
     onDiscard: () -> Unit
 ) {
     FluentCard(containerColor = FluentColors.WarningTint) {
+        Column(modifier = Modifier.padding(14.dp)) {
         Text(
             text = "Bạn có bài thi đang làm dở",
             style = MaterialTheme.typography.titleSmall,
@@ -601,6 +610,7 @@ private fun ActiveExamResumeBanner(
             TextButton(onClick = onDiscard) {
                 Text("Hủy bài", color = FluentColors.TextSecondary)
             }
+        }
         }
     }
 }

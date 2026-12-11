@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  12,
-    "versionName":  "1.4.1",
+    "versionCode":  13,
+    "versionName":  "1.4.2",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "52811d3d53389148177aa5803a5d81bf9ec78f354484861a06fcbbe7e95d013d",
-    "releaseNotes":  "Them tab Ca nhan \u0026 Kho Du lieu Offline: cho phep tai toan bo anh minh hoa con thieu ve may de hoc 100% offline, giu APK gon duoi 80MB.",
-    "publishedAt":  "2026-12-11T18:56:41.0841991+07:00"
+    "apkSha256":  "29eecb543f74cbc513e82f16833bb6501ae65970319a3072e4db082a19f9746d",
+    "releaseNotes":  "Sua loi tab Kiem tra khong bam duoc, them tab Ngu phap rieng voi so do truc quan \u0026 luot ngang chuyen bai, them luot trai/phai \u0026 hieu ung cho The tu vung, nap them 1.280 anh tu Word Atlas (tong 3.653 tu co anh).",
+    "publishedAt":  "2026-12-11T19:05:05.0172754+07:00"
 }

@@ -49,7 +49,12 @@ fun WordIllustration(
     LaunchedEffect(imagePath) {
         if (bitmap == null) {
             val loaded = withContext(Dispatchers.IO) {
-                val fileName = imagePath.substringAfterLast('/')
+                val isAtlas = imagePath.startsWith("atlas:")
+                val fileName = if (isAtlas) {
+                    "wa_${imagePath.removePrefix("atlas:")}"
+                } else {
+                    imagePath.substringAfterLast('/')
+                }
                 // 1. Check bundled APK assets
                 try {
                     context.assets.open("vocab_images/$fileName").use { stream ->
@@ -70,7 +75,11 @@ fun WordIllustration(
                     } else {
                         // 3. Download once with strict timeouts & save to permanent offlineDir
                         try {
-                            val url = "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
+                            val url = if (isAtlas) {
+                                "https://raw.githubusercontent.com/designfuchen/word-atlas/main/public/atlas/img/${imagePath.removePrefix("atlas:")}"
+                            } else {
+                                "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
+                            }
                             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                                 connectTimeout = 8_000
                                 readTimeout = 10_000

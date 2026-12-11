@@ -35,6 +35,17 @@ class OfflinePackManager @Inject constructor(
     private val offlineDir: File
         get() = File(context.filesDir, "vocab_images_offline").apply { mkdirs() }
 
+    private fun toLocalFileName(imagePath: String): String =
+        if (imagePath.startsWith("atlas:")) "wa_${imagePath.removePrefix("atlas:")}"
+        else imagePath.substringAfterLast('/')
+
+    private fun toRemoteUrl(imagePath: String): String =
+        if (imagePath.startsWith("atlas:")) {
+            "https://raw.githubusercontent.com/designfuchen/word-atlas/main/public/atlas/img/${imagePath.removePrefix("atlas:")}"
+        } else {
+            "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imagePath"
+        }
+
     suspend fun inspectStatus(words: List<WordItem>): OfflinePackStatus = withContext(Dispatchers.IO) {
         val assetNames = try {
             context.assets.list("vocab_images")?.toSet() ?: emptySet()
@@ -47,12 +58,12 @@ class OfflinePackManager @Inject constructor(
         val uniquePaths = words
             .map { it.imagePath.trim() }
             .filter { it.isNotBlank() }
-            .distinctBy { it.substringAfterLast('/') }
+            .distinctBy { toLocalFileName(it) }
 
         val missing = mutableListOf<String>()
         var available = 0
         for (path in uniquePaths) {
-            val fname = path.substringAfterLast('/')
+            val fname = toLocalFileName(path)
             val inAssets = fname in assetNames
             val inOfflineDir = downloadedFiles[fname]?.let { it.length() > 0L } == true
             if (inAssets || inOfflineDir) {
@@ -87,12 +98,12 @@ class OfflinePackManager @Inject constructor(
                     if (!isActive) return@async
                     semaphore.withPermit {
                         if (!isActive) return@withPermit
-                        val fname = imgPath.substringAfterLast('/')
+                        val fname = toLocalFileName(imgPath)
                         val target = File(dir, fname)
                         if (target.exists() && target.length() > 0L) {
                             successCounter.incrementAndGet()
                         } else {
-                            val url = "https://raw.githubusercontent.com/dnizfor/vocabulary-flashcard-dataset/main/$imgPath"
+                            val url = toRemoteUrl(imgPath)
                             try {
                                 val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                                     connectTimeout = 8_000

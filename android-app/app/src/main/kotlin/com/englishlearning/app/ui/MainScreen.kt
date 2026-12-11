@@ -3,6 +3,10 @@ package com.englishlearning.app.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +21,7 @@ import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +65,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.englishlearning.app.ui.screens.AppUpdateDialog
 import com.englishlearning.app.ui.screens.CreditsLicensesDialog
 import com.englishlearning.app.ui.screens.DashboardScreen
+import com.englishlearning.app.ui.screens.GrammarScreen
 import com.englishlearning.app.ui.screens.GrammarStudyDialog
 import com.englishlearning.app.ui.screens.IpaStudioDialog
 import com.englishlearning.app.ui.screens.LearningTreeScreen
@@ -266,16 +272,16 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
 
     val tabs = listOf(
         "Home" to Icons.Outlined.Home,
-        "Học tập" to Icons.Outlined.AccountTree,
         "Từ vựng" to Icons.Outlined.Style,
+        "Ngữ pháp" to Icons.Outlined.School,
         "Luyện tập" to Icons.AutoMirrored.Outlined.MenuBook,
         "Thi" to Icons.Outlined.Quiz,
         "Cá nhân" to Icons.Outlined.Person
     )
     val titles = listOf(
         "TOEIC 990 · Tổng quan",
-        "Học tập · Sơ đồ cây",
         "Từ vựng & Collocations",
+        "Ngữ pháp Trực quan",
         "Luyện Nghe, Đọc & Sổ lỗi",
         "Thi & Kiểm tra",
         "Cá nhân & Kho Dữ liệu"
@@ -438,75 +444,76 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                 .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
-            when (uiState.selectedTab) {
-                0 -> DashboardScreen(
-                    dashboard = dashboard,
-                    dailySummary = summary,
-                    recentActivities = recentActivities,
-                    weakSkills = weakSkills,
-                    pendingSyncCount = pendingSyncCount,
-                    totalQuestionsCount = uiState.allQuestions.size,
-                    currentVersionLabel = viewModel.currentAppVersionLabel,
-                    availableUpdate = uiState.availableUpdate,
-                    isCheckingUpdate = uiState.isCheckingUpdate,
-                    onLaunchMission = { viewModel.triggerMission(it) },
-                    onStartDiagnostic = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) },
-                    onStartQuick10 = { viewModel.startQuick10() },
-                    onOpenDueVocab = {
-                        if (summary.dueCount > 0) viewModel.openDueFsrsVocabulary()
-                        else viewModel.openTopicVocabulary(ToeicTopic.ALL)
-                    },
-                    onOpenMistakes = { viewModel.openMistakeNotebook() },
-                    onOpenRoadmap = { viewModel.setShowRoadmapDialog(true) },
-                    onOpenLicenses = { viewModel.setShowLicensesDialog(true) },
-                    onTriggerSync = { viewModel.triggerSync() },
-                    onOpenUpdateDialog = { viewModel.openUpdateDialog() },
-                    onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) },
-                    onUpdateTargetScore = { viewModel.updateTargetScore(it) },
-                    onStartSkillDrill = { viewModel.startSkillTagPractice(it) },
-                    vocabBookmark = uiState.vocabBookmark,
-                    onResumeVocab = { viewModel.resumeLastVocabSession() },
-                    studyGoals = uiState.studyGoals,
-                    onOpenGoalsDialog = { viewModel.openGoalsDialog() },
-                    onExportBackup = {
-                        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-                        exportBackupLauncher.launch("toeic990-backup-$stamp.json")
-                    },
-                    onImportBackup = {
-                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                    }
-                )
-                1 -> LearningTreeScreen(
-                    dashboard = dashboard,
-                    lessons = lessons,
-                    uiState = uiState,
-                    viewModel = viewModel
-                )
-                2 -> VocabularyScreen(uiState = uiState, viewModel = viewModel)
-                3 -> PracticeHubScreen(
-                    dashboard = dashboard,
-                    uiState = uiState,
-                    mistakes = mistakes,
-                    viewModel = viewModel
-                )
-                4 -> MockTestScreen(
-                    uiState = uiState,
-                    activeSession = activeMockSession?.first,
-                    completedSessions = completedMocks,
-                    viewModel = viewModel
-                )
-                5 -> ProfileScreen(
-                    dashboard = dashboard,
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onExportBackup = {
-                        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-                        exportBackupLauncher.launch("toeic990-backup-$stamp.json")
-                    },
-                    onImportBackup = {
-                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                    }
-                )
+            AnimatedContent(
+                targetState = uiState.selectedTab,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "mainTabTransition"
+            ) { currentTab ->
+                when (currentTab) {
+                    0 -> DashboardScreen(
+                        dashboard = dashboard,
+                        dailySummary = summary,
+                        recentActivities = recentActivities,
+                        weakSkills = weakSkills,
+                        pendingSyncCount = pendingSyncCount,
+                        totalQuestionsCount = uiState.allQuestions.size,
+                        currentVersionLabel = viewModel.currentAppVersionLabel,
+                        availableUpdate = uiState.availableUpdate,
+                        isCheckingUpdate = uiState.isCheckingUpdate,
+                        onLaunchMission = { viewModel.triggerMission(it) },
+                        onStartDiagnostic = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) },
+                        onStartQuick10 = { viewModel.startQuick10() },
+                        onOpenDueVocab = {
+                            if (summary.dueCount > 0) viewModel.openDueFsrsVocabulary()
+                            else viewModel.openTopicVocabulary(ToeicTopic.ALL)
+                        },
+                        onOpenMistakes = { viewModel.openMistakeNotebook() },
+                        onOpenRoadmap = { viewModel.setShowRoadmapDialog(true) },
+                        onOpenLicenses = { viewModel.setShowLicensesDialog(true) },
+                        onTriggerSync = { viewModel.triggerSync() },
+                        onOpenUpdateDialog = { viewModel.openUpdateDialog() },
+                        onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) },
+                        onUpdateTargetScore = { viewModel.updateTargetScore(it) },
+                        onStartSkillDrill = { viewModel.startSkillTagPractice(it) },
+                        vocabBookmark = uiState.vocabBookmark,
+                        onResumeVocab = { viewModel.resumeLastVocabSession() },
+                        studyGoals = uiState.studyGoals,
+                        onOpenGoalsDialog = { viewModel.openGoalsDialog() },
+                        onExportBackup = {
+                            val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                            exportBackupLauncher.launch("toeic990-backup-$stamp.json")
+                        },
+                        onImportBackup = {
+                            importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                        }
+                    )
+                    1 -> VocabularyScreen(uiState = uiState, viewModel = viewModel)
+                    2 -> GrammarScreen(uiState = uiState, viewModel = viewModel)
+                    3 -> PracticeHubScreen(
+                        dashboard = dashboard,
+                        uiState = uiState,
+                        mistakes = mistakes,
+                        viewModel = viewModel
+                    )
+                    4 -> MockTestScreen(
+                        uiState = uiState,
+                        activeSession = activeMockSession?.first,
+                        completedSessions = completedMocks,
+                        viewModel = viewModel
+                    )
+                    5 -> ProfileScreen(
+                        dashboard = dashboard,
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onExportBackup = {
+                            val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                            exportBackupLauncher.launch("toeic990-backup-$stamp.json")
+                        },
+                        onImportBackup = {
+                            importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                        }
+                    )
+                }
             }
         }
     }
