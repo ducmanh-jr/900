@@ -1,8 +1,8 @@
 {
-    "versionCode":  29,
-    "versionName":  "2.5.0",
+    "versionCode":  30,
+    "versionName":  "2.5.1",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "49a52ed24997e8ca08f41dd888dd0b0e63b24b7eca7b6f900e38c084a70eddd7",
-    "releaseNotes":  "Tự động kiểm tra \u0026 tải ngầm bản cập nhật ở nền, hiện thanh trạng thái không làm gián đoạn việc học và thông báo 1 chạm để cài đặt khi tải xong.",
-    "publishedAt":  "2026-12-12T20:06:27.2280348+07:00"
+    "apkSha256":  "bc03dfd3fe2ed3e1a080bb859ada3c213b549f5758241a727dba570af3cb3a0b",
+    "releaseNotes":  "Tinh chỉnh hoàn thiện: rút gọn tiêu đề TopAppBar không bị cắt chữ (...), đồng bộ màu Teal/Indigo/Violet/Rose cho Cây Luyện tập và nâng cấp nút Học tiếp Ngữ pháp lên nút nổi 3D.",
+    "publishedAt":  "2026-12-12T21:27:29.3467976+07:00"
 }

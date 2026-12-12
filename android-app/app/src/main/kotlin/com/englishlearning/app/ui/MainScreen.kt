@@ -293,12 +293,12 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         "Cá nhân" to Icons.Outlined.Person
     )
     val titles = listOf(
-        "TOEIC 990 · Tổng quan",
-        "Từ vựng & Collocations",
-        "Ngữ pháp Trực quan",
-        "Luyện Nghe, Đọc & Sổ lỗi",
-        "Thi & Kiểm tra",
-        "Cá nhân & Kho Dữ liệu"
+        "TOEIC 990",
+        "Từ vựng",
+        "Ngữ pháp",
+        "Luyện tập",
+        "Thi thử",
+        "Cá nhân"
     )
 
     if (uiState.showIpaStudio) {

@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.effects.PulseHaloNode
+import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
@@ -239,15 +240,16 @@ private fun GrammarTreeRoadmapSection(
                         color = FluentColors.OneDriveBlue,
                         trackColor = FluentColors.SurfaceCard
                     )
-                    Button(
-                        onClick = { onOpenLesson(nextIdx) },
-                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
+                    Tactile3DButton(
+                        onClick = { onOpenLesson(nextIdx) }
                     ) {
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Học tiếp bài ${nextIdx + 1}: ${guides[nextIdx].title.substringBefore("(").trim()}")
+                        Text(
+                            "Học tiếp bài ${nextIdx + 1}: ${guides[nextIdx].title.substringBefore("(").trim()}",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

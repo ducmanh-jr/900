@@ -169,7 +169,7 @@ private fun PracticeTreeSection(
                 id = "p_listen",
                 title = "Nhánh 1 · Luyện Nghe (Part 1–4)",
                 subtitle = "Chạm một Part để chọn mức độ & luyện Shadowing",
-                accentColor = Color(0xFF0078D4),
+                accentColor = FluentColors.AccentTeal,
                 leaves = listOf(
                     PracticeLeaf(
                         id = "pl_1",
@@ -227,7 +227,7 @@ private fun PracticeTreeSection(
                 id = "p_read",
                 title = "Nhánh 2 · Luyện Đọc (Part 5–7)",
                 subtitle = "Chạm từ tra nghĩa offline, Highlight bằng chứng & Speed Drill",
-                accentColor = Color(0xFF0F766E),
+                accentColor = FluentColors.OneDriveBlue,
                 leaves = listOf(
                     PracticeLeaf(
                         id = "pr_5",
@@ -274,7 +274,7 @@ private fun PracticeTreeSection(
                 id = "p_support",
                 title = "Nhánh 3 · Chuyên đề Ngữ pháp & Chiến thuật",
                 subtitle = "Công thức ăn điểm 800–900+ và từ dễ nhầm",
-                accentColor = Color(0xFF6D28D9),
+                accentColor = FluentColors.AccentViolet,
                 leaves = listOf(
                     PracticeLeaf(
                         id = "ps_gram",
@@ -336,7 +336,7 @@ private fun PracticeTreeSection(
                 id = "p_mistakes",
                 title = "Nhánh 4 · Sổ lỗi theo 6 Nguyên nhân",
                 subtitle = "Chạm từng nguyên nhân để lọc & luyện câu tương tự",
-                accentColor = Color(0xFFD83B01),
+                accentColor = FluentColors.ErrorRed,
                 leaves = ErrorCategory.entries.map { cat ->
                     val cnt = mistakes.count { !it.resolved && it.errorCategory == cat }
                     PracticeLeaf(
