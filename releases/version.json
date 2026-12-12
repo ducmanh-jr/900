@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  23,
-    "versionName":  "2.3.0",
+    "versionCode":  24,
+    "versionName":  "2.3.1",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "47ccd068f1fc912c6791d6774f2f1b1290d67c2836965771fde556851159811b",
-    "releaseNotes":  "Bổ sung thêm 259 ảnh minh họa từ vựng mã nguồn mở từ ARASAAC (CC BY-NC-SA 4.0) \u0026 OpenMoji (CC BY-SA 4.0), nâng tổng số từ có hình ảnh lên 3.912/5.000 từ.",
-    "publishedAt":  "2026-12-11T23:53:54.4263687+07:00"
+    "apkSha256":  "4dca62b560597e55af5f2b3bce617a98882cb86f37e3c575aafdeee50ebb089f",
+    "releaseNotes":  "Sửa lỗi trùng từ liên tiếp (mail/report), bỏ phần đánh giá trí nhớ FSRS rườm rà trên Flashcard, và đưa ô tìm kiếm từ xuống dưới thẻ học.",
+    "publishedAt":  "2026-12-12T14:15:54.8072215+07:00"
 }

@@ -1031,7 +1031,7 @@ class ToeicViewModel @Inject constructor(
         dueWordIds: Set<String> = emptySet()
     ): List<WordItem> {
         val ftsMatches = if (query.trim().length >= 2) repository.searchWordIdsFts(query) else emptySet()
-        return words.filter { w ->
+        val filtered = words.filter { w ->
             val matchesDue = !onlyDue || w.id in dueWordIds
             val matchesTopic = topic == ToeicTopic.ALL || topic.tag in w.topicTags
             val matchesCefr = cefr == null || when (cefr) {
@@ -1047,6 +1047,20 @@ class ToeicViewModel @Inject constructor(
                 w.viMeaning.contains(query, ignoreCase = true)
             matchesDue && matchesTopic && matchesCefr && matchesPos && matchesQuery
         }
+        // Deduplicate homographs by lemma (e.g., mail noun/verb) keeping the richest entry
+        val byLemma = LinkedHashMap<String, WordItem>(filtered.size)
+        for (w in filtered) {
+            val key = w.lemma.trim().lowercase()
+            val existing = byLemma[key]
+            if (existing == null) {
+                byLemma[key] = w
+            } else {
+                val existingScore = (if (existing.imagePath.isNotBlank()) 2 else 0) + if (existing.exampleEn.isNotBlank()) 1 else 0
+                val newScore = (if (w.imagePath.isNotBlank()) 2 else 0) + if (w.exampleEn.isNotBlank()) 1 else 0
+                if (newScore > existingScore) byLemma[key] = w
+            }
+        }
+        return byLemma.values.toList()
     }
 
     // ==========================

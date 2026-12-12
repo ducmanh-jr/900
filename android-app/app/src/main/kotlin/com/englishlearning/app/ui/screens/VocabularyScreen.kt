@@ -293,24 +293,6 @@ fun VocabularyScreen(
                     }
                 }
 
-                item {
-                    OutlinedTextField(
-                        value = uiState.vocabSearchQuery,
-                        onValueChange = { viewModel.updateVocabSearch(it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = CircleShape,
-                        singleLine = true,
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = FluentColors.TextSecondary) },
-                        placeholder = { Text("Tìm từ trong nhánh (Anh hoặc Việt)...") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = FluentColors.SurfaceCard,
-                            unfocusedContainerColor = FluentColors.SurfaceCard,
-                            focusedBorderColor = FluentColors.OneDriveBlue,
-                            unfocusedBorderColor = FluentColors.SubtleBorder
-                        )
-                    )
-                }
-
                 if (activeWord != null) {
                     item {
                         FlashcardStudyCard(
@@ -365,6 +347,24 @@ fun VocabularyScreen(
                             }
                         }
                     }
+                }
+
+                item {
+                    OutlinedTextField(
+                        value = uiState.vocabSearchQuery,
+                        onValueChange = { viewModel.updateVocabSearch(it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CircleShape,
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = FluentColors.TextSecondary) },
+                        placeholder = { Text("Tìm từ trong nhánh (Anh hoặc Việt)...") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = FluentColors.SurfaceCard,
+                            unfocusedContainerColor = FluentColors.SurfaceCard,
+                            focusedBorderColor = FluentColors.OneDriveBlue,
+                            unfocusedBorderColor = FluentColors.SubtleBorder
+                        )
+                    )
                 }
 
                 if (uiState.vocabSearchQuery.isNotBlank()) {
@@ -1226,36 +1226,6 @@ private fun FlashcardStudyCard(
                             }
                             if (activeWord.exampleVi.isNotBlank()) {
                                 Text(activeWord.exampleVi, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
-                            }
-                        }
-                    }
-                }
-
-                Text("Đánh giá trí nhớ FSRS (tự chuyển từ sau):", style = MaterialTheme.typography.labelMedium, color = FluentColors.TextSecondary)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val buttons = listOf(
-                        Triple(FsrsRating.AGAIN, "Again", FluentColors.WarningAmber),
-                        Triple(FsrsRating.HARD, "Hard", FluentColors.TextSecondary),
-                        Triple(FsrsRating.GOOD, "Good", FluentColors.OneDriveBlue),
-                        Triple(FsrsRating.EASY, "Easy", FluentColors.SuccessGreen)
-                    )
-                    buttons.forEach { (rating, label, color) ->
-                        val interval = fsrsPreviews[rating] ?: ""
-                        Button(
-                            onClick = { onRate(rating) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = color)
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                if (interval.isNotBlank()) {
-                                    Text(interval, style = MaterialTheme.typography.labelSmall)
-                                }
                             }
                         }
                     }
