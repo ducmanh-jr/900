@@ -58,7 +58,7 @@ class AppUpdateManager @Inject constructor(
                     return@withContext UpdateCheckResult.Error("HTTP $code khi kiểm tra phiên bản")
                 }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(body)
+                val json = JSONObject(body.trim().trimStart('\uFEFF'))
                 val remoteCode = json.optInt("versionCode", 0)
                 val remoteName = json.optString("versionName", "")
                 val apkUrl = json.optString("apkUrl", "")

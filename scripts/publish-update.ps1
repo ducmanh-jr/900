@@ -66,7 +66,8 @@ $Manifest = [ordered]@{
     releaseNotes = $Notes
     publishedAt = (Get-Date).ToString("o")
 } | ConvertTo-Json -Depth 4
-$Manifest | Set-Content -Path (Join-Path $RepoRoot "releases\version.json") -Encoding UTF8
+$VersionJsonPath = Join-Path $RepoRoot "releases\version.json"
+[System.IO.File]::WriteAllText($VersionJsonPath, $Manifest, [System.Text.UTF8Encoding]::new($false))
 
 git add -A
 git commit -m "release: v$NewName ($NewCode) - $Notes"
