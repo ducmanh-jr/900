@@ -88,6 +88,27 @@ class AppUpdateManager @Inject constructor(
         }
     }
 
+    suspend fun findCachedValidApk(expectedSha256: String): File? = withContext(Dispatchers.IO) {
+        val outFile = File(File(context.cacheDir, "updates"), "toeic990-update.apk")
+        if (!outFile.exists() || outFile.length() <= 0L) return@withContext null
+        if (expectedSha256.isBlank()) return@withContext outFile
+        return@withContext try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(16 * 1024)
+            outFile.inputStream().use { input ->
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    digest.update(buf, 0, read)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (actual.equals(expectedSha256.trim(), ignoreCase = true)) outFile else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun downloadApk(
         apkUrl: String,
         expectedSha256: String = "",

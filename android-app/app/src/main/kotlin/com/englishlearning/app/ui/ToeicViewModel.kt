@@ -388,12 +388,28 @@ class ToeicViewModel @Inject constructor(
             _uiState.update { it.copy(isCheckingUpdate = true, updateErrorMessage = null) }
             when (val res = appUpdateManager.checkForUpdate()) {
                 is UpdateCheckResult.Available -> {
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUpdate = false,
-                            availableUpdate = res.info,
-                            showUpdateDialog = true
-                        )
+                    val cachedFile = appUpdateManager.findCachedValidApk(res.info.apkSha256)
+                    if (cachedFile != null) {
+                        _uiState.update {
+                            it.copy(
+                                isCheckingUpdate = false,
+                                availableUpdate = res.info,
+                                downloadedApkPath = cachedFile.absolutePath,
+                                updateDownloadProgress = 100,
+                                showUpdateDialog = !silent,
+                                toastMessage = if (silent) "✨ Đã tải sẵn bản mới v${res.info.versionName}. Chạm thanh thông báo để cài đặt!" else it.toastMessage
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isCheckingUpdate = false,
+                                availableUpdate = res.info,
+                                showUpdateDialog = !silent
+                            )
+                        }
+                        // Automatically download APK silently in background while user continues studying
+                        downloadAndPrepareUpdate()
                     }
                 }
                 UpdateCheckResult.UpToDate -> {

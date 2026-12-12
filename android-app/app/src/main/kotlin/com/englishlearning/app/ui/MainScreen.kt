@@ -579,20 +579,73 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             }
         }
     ) { padding ->
-        Box(
+        androidx.compose.foundation.layout.Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
-            AnimatedContent(
-                targetState = uiState.selectedTab,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "mainTabTransition"
-            ) { currentTab ->
-                when (currentTab) {
-                    0 -> DashboardScreen(
-                        dashboard = dashboard,
+            val updInfo = uiState.availableUpdate
+            if (updInfo != null && (uiState.isDownloadingUpdate || uiState.downloadedApkPath != null)) {
+                val isReady = uiState.downloadedApkPath != null && !uiState.isDownloadingUpdate
+                Surface(
+                    onClick = { viewModel.openUpdateDialog() },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isReady) FluentColors.SuccessTint else FluentColors.OneDriveBlueTint,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isReady) FluentColors.SuccessGreen.copy(alpha = 0.35f)
+                        else FluentColors.OneDriveBlue.copy(alpha = 0.25f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 4.dp)
+                ) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = if (isReady) {
+                                "✨ Đã tải xong v${updInfo.versionName} · Chạm để Cài đặt & Khởi động lại!"
+                            } else {
+                                "Đang tự động cập nhật v${updInfo.versionName} (${uiState.updateDownloadProgress}%) · Bạn cứ học bình thường"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isReady) FluentColors.SuccessGreen else FluentColors.OneDriveBlueDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (isReady && updInfo.releaseNotes.isNotBlank()) {
+                            Text(
+                                text = "Mới: ${updInfo.releaseNotes}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FluentColors.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else if (uiState.isDownloadingUpdate) {
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { (uiState.updateDownloadProgress / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                color = FluentColors.OneDriveBlue,
+                                trackColor = FluentColors.SurfaceCard
+                            )
+                        }
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedContent(
+                    targetState = uiState.selectedTab,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "mainTabTransition"
+                ) { currentTab ->
+                    when (currentTab) {
+                        0 -> DashboardScreen(
+                            dashboard = dashboard,
                         dailySummary = summary,
                         recentActivities = recentActivities,
                         weakSkills = weakSkills,
@@ -656,6 +709,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                         }
                     )
                 }
+            }
             }
         }
     }

@@ -1,8 +1,8 @@
 {
-    "versionCode":  28,
-    "versionName":  "2.4.0",
+    "versionCode":  29,
+    "versionName":  "2.5.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "e5f34ca33134bd246f3b1b8c1cbc9cdcf2be3c19c4581c7a948460057509fa53",
-    "releaseNotes":  "Bổ sung điểm nhấn màu sắc tinh tế trên nền Trắng sứ: Teal ngọc, Coral ấm, Violet \u0026 Gold Amber cho badge CEFR/POS, viền gradient trên thẻ học và pill XP.",
-    "publishedAt":  "2026-12-12T20:01:54.1514091+07:00"
+    "apkSha256":  "49a52ed24997e8ca08f41dd888dd0b0e63b24b7eca7b6f900e38c084a70eddd7",
+    "releaseNotes":  "Tự động kiểm tra \u0026 tải ngầm bản cập nhật ở nền, hiện thanh trạng thái không làm gián đoạn việc học và thông báo 1 chạm để cài đặt khi tải xong.",
+    "publishedAt":  "2026-12-12T20:06:27.2280348+07:00"
 }
