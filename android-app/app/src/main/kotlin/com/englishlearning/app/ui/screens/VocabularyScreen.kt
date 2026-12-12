@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -151,41 +152,13 @@ fun VocabularyScreen(
         }
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                FilterChip(
-                    selected = subTab == 0,
-                    onClick = { viewModel.selectVocabSubTab(0) },
-                    leadingIcon = { Icon(Icons.Outlined.AccountTree, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Cây Từ vựng") }
-                )
-                FilterChip(
-                    selected = subTab == 1,
-                    onClick = { viewModel.selectVocabSubTab(1) },
-                    label = { Text("Thẻ học (${filteredWords.size})") }
-                )
-                FilterChip(
-                    selected = subTab == 2,
-                    onClick = { viewModel.selectVocabSubTab(2) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Paraphrasing (${uiState.paraphrases.size})") }
-                )
-                FilterChip(
-                    selected = subTab == 3,
-                    onClick = { viewModel.selectVocabSubTab(3) },
-                    label = { Text("Collocations (${uiState.collocations.size})") }
-                )
-            }
-        }
-
-        when (subTab) {
+                when (subTab) {
             0 -> {
                 item {
                     VocabResumeAndUnitsSection(
@@ -199,70 +172,39 @@ fun VocabularyScreen(
                 }
             }
             1 -> {
-                // Active Branch Breadcrumb + Switch Branch button
-                item {
-                    val branchTitle = buildString {
-                        if (uiState.onlyDueWordsFilter) append("Đến hạn ôn FSRS")
-                        else append(if (uiState.selectedTopic == ToeicTopic.ALL) "Tất cả chủ đề" else uiState.selectedTopic.labelVi)
-                        uiState.selectedCefrFilter?.let { append(" · $it") }
-                        uiState.selectedPosFilter?.let { append(" · $it") }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = FluentColors.OneDriveBlueTint,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    val unitNum = (activeIdx / 15) + 1
-                                    val posInUnit = (activeIdx % 15) + 1
-                                    Text("Unit $unitNum · $branchTitle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
-                                    Text("Từ $posInUnit/15 trong chặng · Tổng ${if (filteredWords.isEmpty()) 0 else activeIdx + 1}/${filteredWords.size}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                                }
-                                TextButton(onClick = { viewModel.selectVocabSubTab(0) }) {
-                                    Text("Lộ trình")
-                                }
-                            }
-                        }
-
-                        // Unit Completion Celebration Banner
-                        val currentUnitIdx = activeIdx / 15
-                        val unitStart = currentUnitIdx * 15
-                        val unitEnd = minOf(filteredWords.size, unitStart + 15)
-                        val unitSlice = if (unitStart < unitEnd) filteredWords.subList(unitStart, unitEnd) else emptyList()
-                        val unitCompleted = unitSlice.isNotEmpty() && unitSlice.all { it.id in learnedWordIds }
-                        if (unitCompleted) {
-                            FluentCard(containerColor = FluentColors.SuccessTint) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        "Chúc mừng! Bạn đã hoàn thành Unit ${currentUnitIdx + 1} (${unitSlice.size} từ)",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = FluentColors.SuccessGreen
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        if (unitEnd < filteredWords.size) {
-                                            Button(
-                                                onClick = { viewModel.openVocabUnit(unitIndex = currentUnitIdx + 1) },
-                                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.SuccessGreen),
-                                                shape = RoundedCornerShape(10.dp),
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text("Sang Unit ${currentUnitIdx + 2} →")
-                                            }
-                                        }
-                                        OutlinedButton(
-                                            onClick = { viewModel.startVocabSectionCheck(com.englishlearning.app.ui.VocabCheckMode.MIXED) },
+                // Unit Completion Celebration Banner (only shown when unit finished)
+                val currentUnitIdx = activeIdx / 15
+                val unitStart = currentUnitIdx * 15
+                val unitEnd = minOf(filteredWords.size, unitStart + 15)
+                val unitSlice = if (unitStart < unitEnd) filteredWords.subList(unitStart, unitEnd) else emptyList()
+                val unitCompleted = unitSlice.isNotEmpty() && unitSlice.all { it.id in learnedWordIds }
+                if (unitCompleted) {
+                    item {
+                        FluentCard(containerColor = FluentColors.SuccessTint) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "Chúc mừng! Bạn đã hoàn thành Unit ${currentUnitIdx + 1} (${unitSlice.size} từ)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FluentColors.SuccessGreen
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (unitEnd < filteredWords.size) {
+                                        Button(
+                                            onClick = { viewModel.openVocabUnit(unitIndex = currentUnitIdx + 1) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.SuccessGreen),
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Text("Kiểm tra Unit")
+                                            Text("Sang Unit ${currentUnitIdx + 2} →")
                                         }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { viewModel.startVocabSectionCheck(com.englishlearning.app.ui.VocabCheckMode.MIXED) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Kiểm tra Unit")
                                     }
                                 }
                             }
@@ -285,6 +227,37 @@ fun VocabularyScreen(
                             onSpeak = { viewModel.speak(it) },
                             onRate = { viewModel.submitFsrsReview(it) }
                         )
+                    }
+
+                    // Active Branch Breadcrumb moved below the Flashcard
+                    item {
+                        val branchTitle = buildString {
+                            if (uiState.onlyDueWordsFilter) append("Đến hạn ôn FSRS")
+                            else append(if (uiState.selectedTopic == ToeicTopic.ALL) "Tất cả chủ đề" else uiState.selectedTopic.labelVi)
+                            uiState.selectedCefrFilter?.let { append(" · $it") }
+                            uiState.selectedPosFilter?.let { append(" · $it") }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = FluentColors.OneDriveBlueTint,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    val unitNum = (activeIdx / 15) + 1
+                                    val posInUnit = (activeIdx % 15) + 1
+                                    Text("Unit $unitNum · $branchTitle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
+                                    Text("Từ $posInUnit/15 trong chặng · Tổng ${if (filteredWords.isEmpty()) 0 else activeIdx + 1}/${filteredWords.size}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                }
+                                TextButton(onClick = { viewModel.selectVocabSubTab(0) }) {
+                                    Text("Lộ trình")
+                                }
+                            }
+                        }
                     }
 
                     item {
@@ -471,6 +444,39 @@ fun VocabularyScreen(
                     }
                 }
             }
+        }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = subTab == 0,
+                onClick = { viewModel.selectVocabSubTab(0) },
+                leadingIcon = { Icon(Icons.Outlined.AccountTree, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text("Cây Từ vựng") }
+            )
+            FilterChip(
+                selected = subTab == 1,
+                onClick = { viewModel.selectVocabSubTab(1) },
+                label = { Text("Thẻ học (${filteredWords.size})") }
+            )
+            FilterChip(
+                selected = subTab == 2,
+                onClick = { viewModel.selectVocabSubTab(2) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text("Paraphrasing (${uiState.paraphrases.size})") }
+            )
+            FilterChip(
+                selected = subTab == 3,
+                onClick = { viewModel.selectVocabSubTab(3) },
+                label = { Text("Collocations (${uiState.collocations.size})") }
+            )
         }
     }
 }

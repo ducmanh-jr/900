@@ -80,11 +80,25 @@ fun PracticeHubScreen(
     val unresolvedCount = mistakes.count { !it.resolved }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (uiState.practiceHubTab) {
+                0 -> PracticeTreeSection(
+                    dashboard = dashboard,
+                    uiState = uiState,
+                    mistakes = mistakes,
+                    viewModel = viewModel
+                )
+                1 -> ListeningScreen(uiState = uiState, viewModel = viewModel)
+                2 -> ReadingScreen(uiState = uiState, viewModel = viewModel)
+                else -> MistakeNotebookScreen(uiState = uiState, mistakes = mistakes, viewModel = viewModel)
+            }
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(top = 8.dp),
+                .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilterChip(
@@ -108,18 +122,6 @@ fun PracticeHubScreen(
                 onClick = { viewModel.selectPracticeHubTab(3) },
                 label = { Text("Sổ lỗi ($unresolvedCount)") }
             )
-        }
-
-        when (uiState.practiceHubTab) {
-            0 -> PracticeTreeSection(
-                dashboard = dashboard,
-                uiState = uiState,
-                mistakes = mistakes,
-                viewModel = viewModel
-            )
-            1 -> ListeningScreen(uiState = uiState, viewModel = viewModel)
-            2 -> ReadingScreen(uiState = uiState, viewModel = viewModel)
-            else -> MistakeNotebookScreen(uiState = uiState, mistakes = mistakes, viewModel = viewModel)
         }
     }
 }

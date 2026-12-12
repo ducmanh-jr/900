@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  26,
-    "versionName":  "2.3.3",
+    "versionCode":  27,
+    "versionName":  "2.3.4",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "8b96a9f4077984764c058f3f572c286d9bd1bb07d7afda8939bb2b1ccbda182d",
-    "releaseNotes":  "Đưa cụm điều khiển Cây Lộ trình / Thẻ học, thanh tiến trình Bài 1/18 và danh sách chuyên đề Ngữ pháp xuống bên dưới thẻ bài học.",
-    "publishedAt":  "2026-12-12T19:30:14.0001457+07:00"
+    "apkSha256":  "fd303f45dbdf22fd66e206412db38ca16172af921769fe29adfd44fe36872829",
+    "releaseNotes":  "Đồng bộ bố cục ưu tiên nội dung học chính lên đầu trên toàn bộ các tab Từ vựng, Luyện tập và Thi thử (đưa thanh chuyển mục phụ và breadcrumb xuống dưới).",
+    "publishedAt":  "2026-12-12T19:39:33.0641561+07:00"
 }

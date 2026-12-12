@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -115,53 +116,23 @@ fun MockTestScreen(
         }
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (activeSession != null) {
-            item {
-                ActiveExamResumeBanner(
-                    session = activeSession,
-                    onResume = { viewModel.resumeActiveMock() },
-                    onDiscard = { viewModel.discardActiveMock() }
-                )
-            }
-        }
-
-        item {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                FilterChip(
-                    selected = selectedSection == 0,
-                    onClick = { selectedSection = 0 },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Outlined.AssignmentTurnedIn,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                if (activeSession != null) {
+                    item {
+                        ActiveExamResumeBanner(
+                            session = activeSession,
+                            onResume = { viewModel.resumeActiveMock() },
+                            onDiscard = { viewModel.discardActiveMock() }
                         )
-                    },
-                    label = { Text("Kiểm tra kiến thức") }
-                )
-                FilterChip(
-                    selected = selectedSection == 1,
-                    onClick = { selectedSection = 1 },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Outlined.Quiz,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text("Thi thử TOEIC (${MockTestMode.entries.size})") }
-                )
-            }
-        }
+                    }
+                }
 
-        if (selectedSection == 0) {
+                if (selectedSection == 0) {
             item {
                 FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -645,6 +616,40 @@ fun MockTestScreen(
                     }
                 }
             }
+        }
+            }
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+        ) {
+            FilterChip(
+                selected = selectedSection == 0,
+                onClick = { selectedSection = 0 },
+                leadingIcon = {
+                    Icon(
+                        Icons.Outlined.AssignmentTurnedIn,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                label = { Text("Kiểm tra kiến thức") }
+            )
+            FilterChip(
+                selected = selectedSection == 1,
+                onClick = { selectedSection = 1 },
+                leadingIcon = {
+                    Icon(
+                        Icons.Outlined.Quiz,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                label = { Text("Thi thử TOEIC (${MockTestMode.entries.size})") }
+            )
         }
     }
 }
