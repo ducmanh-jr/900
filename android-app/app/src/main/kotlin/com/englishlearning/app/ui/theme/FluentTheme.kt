@@ -45,6 +45,10 @@ object FluentColors {
     val AccentVioletTint: Color get() = if (isDark) Color(0xFF241B42) else Color(0xFFF5F3FF)
     val AccentCyan: Color get() = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
     val AccentCyanTint: Color get() = if (isDark) Color(0xFF112638) else Color(0xFFF0F9FF)
+    val AccentTeal: Color get() = if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+    val AccentTealTint: Color get() = if (isDark) Color(0xFF0F2D2A) else Color(0xFFF0FDFA)
+    val AccentCoral: Color get() = if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
+    val AccentCoralTint: Color get() = if (isDark) Color(0xFF2E1B0E) else Color(0xFFFFF7ED)
 }
 
 private val FluentLightColorScheme = lightColorScheme(

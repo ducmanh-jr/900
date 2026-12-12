@@ -508,15 +508,15 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = FluentColors.OneDriveBlueTint,
-                                border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                                color = FluentColors.WarningTint,
+                                border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.35f))
                             ) {
                                 Text(
                                     text = "${summary.todayXp} XP",
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = FluentColors.OneDriveBlueDark,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = FluentColors.WarningAmber,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }

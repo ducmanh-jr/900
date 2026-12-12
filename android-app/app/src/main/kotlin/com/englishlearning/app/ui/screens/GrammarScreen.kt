@@ -73,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -532,12 +533,28 @@ private fun GrammarSwipeCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(FluentColors.AccentTeal, FluentColors.OneDriveBlue, FluentColors.AccentViolet)
+                        )
+                    )
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TagPill("Mức ${guide.level}", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
+                val (lvlText, lvlBg) = when {
+                    guide.level.contains("800") -> FluentColors.AccentViolet to FluentColors.AccentVioletTint
+                    guide.level.contains("600") -> FluentColors.OneDriveBlueDark to FluentColors.OneDriveBlueTint
+                    else -> FluentColors.AccentTeal to FluentColors.AccentTealTint
+                }
+                TagPill("Mức ${guide.level}", textColor = lvlText, bgColor = lvlBg)
                 TagPill(guide.parts, textColor = FluentColors.SuccessGreen, bgColor = FluentColors.SuccessTint)
             }
 
@@ -548,13 +565,13 @@ private fun GrammarSwipeCard(
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = FluentColors.OneDriveBlueTint,
-                border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.25f))
+                color = FluentColors.AccentVioletTint,
+                border = BorderStroke(1.dp, FluentColors.AccentViolet.copy(alpha = 0.28f))
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = FluentColors.OneDriveBlueDark, modifier = Modifier.size(16.dp))
-                        Text("Công thức cốt lõi", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = FluentColors.AccentViolet, modifier = Modifier.size(16.dp))
+                        Text("Công thức cốt lõi", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = FluentColors.AccentViolet)
                     }
                     Text(guide.formula, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = FluentColors.TextPrimary)
                 }

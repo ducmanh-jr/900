@@ -1,8 +1,8 @@
 {
-    "versionCode":  27,
-    "versionName":  "2.3.4",
+    "versionCode":  28,
+    "versionName":  "2.4.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "fd303f45dbdf22fd66e206412db38ca16172af921769fe29adfd44fe36872829",
-    "releaseNotes":  "Đồng bộ bố cục ưu tiên nội dung học chính lên đầu trên toàn bộ các tab Từ vựng, Luyện tập và Thi thử (đưa thanh chuyển mục phụ và breadcrumb xuống dưới).",
-    "publishedAt":  "2026-12-12T19:39:33.0641561+07:00"
+    "apkSha256":  "e5f34ca33134bd246f3b1b8c1cbc9cdcf2be3c19c4581c7a948460057509fa53",
+    "releaseNotes":  "Bổ sung điểm nhấn màu sắc tinh tế trên nền Trắng sứ: Teal ngọc, Coral ấm, Violet \u0026 Gold Amber cho badge CEFR/POS, viền gradient trên thẻ học và pill XP.",
+    "publishedAt":  "2026-12-12T20:01:54.1514091+07:00"
 }

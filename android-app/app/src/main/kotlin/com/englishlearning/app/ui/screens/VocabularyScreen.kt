@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -1094,6 +1095,17 @@ private fun FlashcardStudyCard(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(FluentColors.OneDriveBlue, FluentColors.AccentViolet, FluentColors.AccentTeal)
+                        )
+                    )
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1141,8 +1153,18 @@ private fun FlashcardStudyCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TagPill(wordToShow.cefrLevel)
-                        TagPill(wordToShow.pos, textColor = FluentColors.TextSecondary, bgColor = FluentColors.SubtleSurface)
+                        val (cefrText, cefrBg) = when (wordToShow.cefrLevel.uppercase()) {
+                            "A1", "A2" -> FluentColors.SuccessGreen to FluentColors.SuccessTint
+                            "C1", "C2" -> FluentColors.AccentViolet to FluentColors.AccentVioletTint
+                            else -> FluentColors.OneDriveBlueDark to FluentColors.OneDriveBlueTint
+                        }
+                        val (posText, posBg) = when {
+                            wordToShow.pos.contains("verb", ignoreCase = true) -> FluentColors.AccentCoral to FluentColors.AccentCoralTint
+                            wordToShow.pos.contains("adj", ignoreCase = true) || wordToShow.pos.contains("adv", ignoreCase = true) -> FluentColors.AccentViolet to FluentColors.AccentVioletTint
+                            else -> FluentColors.AccentTeal to FluentColors.AccentTealTint
+                        }
+                        TagPill(wordToShow.cefrLevel, textColor = cefrText, bgColor = cefrBg)
+                        TagPill(wordToShow.pos, textColor = posText, bgColor = posBg)
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
