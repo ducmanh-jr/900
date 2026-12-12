@@ -122,6 +122,31 @@ fun GrammarScreen(
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (subTab == 0) {
+                GrammarTreeRoadmapSection(
+                    guides = guides,
+                    completedIds = uiState.completedGrammarIds,
+                    selectedIndex = uiState.selectedGrammarIndex,
+                    strictUnlockEnabled = uiState.strictUnlockEnabled,
+                    unlockedStageMax = uiState.unlockedGrammarStageMax,
+                    onOpenLesson = { idx -> viewModel.openGrammarLessonByIndex(idx) },
+                    onStartStageGateExam = { sIdx, sTitle, sGuides ->
+                        viewModel.startGrammarStageGateExam(sIdx, sTitle, sGuides)
+                    },
+                    onLockedClick = { reqStage ->
+                        viewModel.showToast("Hãy vượt qua bài Thi 4 Kỹ năng ở Giai đoạn $reqStage để mở khóa!")
+                    }
+                )
+            } else {
+                GrammarSwipePagerSection(
+                    guides = guides,
+                    uiState = uiState,
+                    viewModel = viewModel
+                )
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -137,29 +162,6 @@ fun GrammarScreen(
                 onClick = { viewModel.selectGrammarSubTab(1) },
                 leadingIcon = { Icon(Icons.Outlined.School, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 label = { Text("Thẻ học Trực quan") }
-            )
-        }
-
-        if (subTab == 0) {
-            GrammarTreeRoadmapSection(
-                guides = guides,
-                completedIds = uiState.completedGrammarIds,
-                selectedIndex = uiState.selectedGrammarIndex,
-                strictUnlockEnabled = uiState.strictUnlockEnabled,
-                unlockedStageMax = uiState.unlockedGrammarStageMax,
-                onOpenLesson = { idx -> viewModel.openGrammarLessonByIndex(idx) },
-                onStartStageGateExam = { sIdx, sTitle, sGuides ->
-                    viewModel.startGrammarStageGateExam(sIdx, sTitle, sGuides)
-                },
-                onLockedClick = { reqStage ->
-                    viewModel.showToast("Hãy vượt qua bài Thi 4 Kỹ năng ở Giai đoạn $reqStage để mở khóa!")
-                }
-            )
-        } else {
-            GrammarSwipePagerSection(
-                guides = guides,
-                uiState = uiState,
-                viewModel = viewModel
             )
         }
     }
@@ -419,46 +421,6 @@ private fun GrammarSwipePagerSection(
     )
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Bài ${pagerState.currentPage + 1} / ${guides.size}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = FluentColors.OneDriveBlueDark
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Outlined.Swipe, contentDescription = null, tint = FluentColors.OneDriveBlue, modifier = Modifier.size(15.dp))
-                        Text("Lướt trái / phải để chuyển bài", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlueDark)
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = FluentColors.OneDriveBlue,
-                    trackColor = FluentColors.SurfaceCard
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            guides.forEachIndexed { idx, g ->
-                FilterChip(
-                    selected = pagerState.currentPage == idx,
-                    onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
-                    label = { Text("${idx + 1}. ${g.title.substringBefore("(").trim()}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
-            }
-        }
-
         HorizontalPager(
             state = pagerState,
             contentPadding = PaddingValues(horizontal = 4.dp),
@@ -492,6 +454,46 @@ private fun GrammarSwipePagerSection(
                     viewModel.practiceGrammarGuide(guide)
                 }
             )
+        }
+
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            guides.forEachIndexed { idx, g ->
+                FilterChip(
+                    selected = pagerState.currentPage == idx,
+                    onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
+                    label = { Text("${idx + 1}. ${g.title.substringBefore("(").trim()}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                )
+            }
+        }
+
+        FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Bài ${pagerState.currentPage + 1} / ${guides.size}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = FluentColors.OneDriveBlueDark
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Outlined.Swipe, contentDescription = null, tint = FluentColors.OneDriveBlue, modifier = Modifier.size(15.dp))
+                        Text("Lướt trái / phải để chuyển bài", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlueDark)
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                    color = FluentColors.OneDriveBlue,
+                    trackColor = FluentColors.SurfaceCard
+                )
+            }
         }
     }
 }

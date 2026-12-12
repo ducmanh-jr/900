@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  25,
-    "versionName":  "2.3.2",
+    "versionCode":  26,
+    "versionName":  "2.3.3",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "11a18e22495b739616a54781dcbd2e30f580dc2d69af3853f74e3da3c965a870",
-    "releaseNotes":  "Đưa hàng nút Tự đọc / Chỉ từ chưa học / Đến hạn FSRS xuống bên dưới thẻ Flashcard cho gọn gàng.",
-    "publishedAt":  "2026-12-12T14:25:46.3839957+07:00"
+    "apkSha256":  "8b96a9f4077984764c058f3f572c286d9bd1bb07d7afda8939bb2b1ccbda182d",
+    "releaseNotes":  "Đưa cụm điều khiển Cây Lộ trình / Thẻ học, thanh tiến trình Bài 1/18 và danh sách chuyên đề Ngữ pháp xuống bên dưới thẻ bài học.",
+    "publishedAt":  "2026-12-12T19:30:14.0001457+07:00"
 }
