@@ -229,29 +229,6 @@ fun VocabularyScreen(
                                 }
                             }
                         }
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FilterChip(
-                                selected = uiState.autoPlayVocabAudio,
-                                onClick = { viewModel.toggleAutoPlayVocabAudio() },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text("Tự đọc") }
-                            )
-                            FilterChip(
-                                selected = uiState.skipLearnedWords,
-                                onClick = { viewModel.toggleSkipLearnedWords() },
-                                label = { Text("Chỉ từ chưa học") }
-                            )
-                            if (dueWordIds.isNotEmpty() || uiState.onlyDueWordsFilter) {
-                                FilterChip(
-                                    selected = uiState.onlyDueWordsFilter,
-                                    onClick = { viewModel.setOnlyDueWordsFilter(!uiState.onlyDueWordsFilter) },
-                                    label = { Text("Đến hạn FSRS (${dueWordIds.size})") }
-                                )
-                            }
-                        }
 
                         // Unit Completion Celebration Banner
                         val currentUnitIdx = activeIdx / 15
@@ -345,6 +322,32 @@ fun VocabularyScreen(
                                     Text("Xem toàn bộ 5.000 từ")
                                 }
                             }
+                        }
+                    }
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = uiState.autoPlayVocabAudio,
+                            onClick = { viewModel.toggleAutoPlayVocabAudio() },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("Tự đọc") }
+                        )
+                        FilterChip(
+                            selected = uiState.skipLearnedWords,
+                            onClick = { viewModel.toggleSkipLearnedWords() },
+                            label = { Text("Chỉ từ chưa học") }
+                        )
+                        if (dueWordIds.isNotEmpty() || uiState.onlyDueWordsFilter) {
+                            FilterChip(
+                                selected = uiState.onlyDueWordsFilter,
+                                onClick = { viewModel.setOnlyDueWordsFilter(!uiState.onlyDueWordsFilter) },
+                                label = { Text("Đến hạn FSRS (${dueWordIds.size})") }
+                            )
                         }
                     }
                 }

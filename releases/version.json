@@ -1,8 +1,8 @@
 ﻿{
-    "versionCode":  24,
-    "versionName":  "2.3.1",
+    "versionCode":  25,
+    "versionName":  "2.3.2",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "4dca62b560597e55af5f2b3bce617a98882cb86f37e3c575aafdeee50ebb089f",
-    "releaseNotes":  "Sửa lỗi trùng từ liên tiếp (mail/report), bỏ phần đánh giá trí nhớ FSRS rườm rà trên Flashcard, và đưa ô tìm kiếm từ xuống dưới thẻ học.",
-    "publishedAt":  "2026-12-12T14:15:54.8072215+07:00"
+    "apkSha256":  "11a18e22495b739616a54781dcbd2e30f580dc2d69af3853f74e3da3c965a870",
+    "releaseNotes":  "Đưa hàng nút Tự đọc / Chỉ từ chưa học / Đến hạn FSRS xuống bên dưới thẻ Flashcard cho gọn gàng.",
+    "publishedAt":  "2026-12-12T14:25:46.3839957+07:00"
 }
