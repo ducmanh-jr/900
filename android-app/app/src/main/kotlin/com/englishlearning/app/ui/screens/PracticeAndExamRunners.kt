@@ -95,7 +95,7 @@ import com.englishlearning.app.ui.SectionCheckState
 import com.englishlearning.app.ui.SectionCheckType
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.effects.AnimatedAudioWaveform
-import com.englishlearning.app.ui.effects.FilamentGlbStage
+import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.TappablePassageText
 import com.englishlearning.app.ui.TappedWordLookupState
@@ -1803,10 +1803,9 @@ fun SectionCheckRunnerScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilamentGlbStage(
-                            assetFileName = "mage.glb",
-                            modifier = Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)),
-                            interactive = false
+                        BitcoinCoin3D(
+                            size = 44.dp,
+                            spinContinuously = false
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -1816,7 +1815,7 @@ fun SectionCheckRunnerScreen(
                                 color = FluentColors.OneDriveBlueDark
                             )
                             Text(
-                                "Vượt qua tất cả bài kiểm tra để mở khóa ải mới và nhận thưởng Xu.",
+                                "Đạt Điểm Tổng hợp >= 75% (Chính xác, Bao phủ & Tốc độ) để mở khóa và nhận thưởng Xu.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = FluentColors.TextSecondary
                             )

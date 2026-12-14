@@ -91,6 +91,7 @@ import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
 import com.englishlearning.app.ui.theme.FluentColors
+import com.englishlearning.core.database.EconomyMath
 import com.englishlearning.core.model.GrammarGuide
 import com.englishlearning.core.model.ToeicPart
 import com.englishlearning.core.model.ToeicQuestion
@@ -134,6 +135,7 @@ fun GrammarScreen(
                     selectedIndex = uiState.selectedGrammarIndex,
                     strictUnlockEnabled = uiState.strictUnlockEnabled,
                     unlockedStageMax = uiState.unlockedGrammarStageMax,
+                    rankDiscountPercent = uiState.wallet.currentRank.shopDiscountPercent,
                     onOpenLesson = { idx -> viewModel.openGrammarLessonByIndex(idx) },
                     onStartStageGateExam = { sIdx, sTitle, sGuides ->
                         viewModel.startGrammarStageGateExam(sIdx, sTitle, sGuides)
@@ -181,6 +183,7 @@ private fun GrammarTreeRoadmapSection(
     selectedIndex: Int,
     strictUnlockEnabled: Boolean,
     unlockedStageMax: Int,
+    rankDiscountPercent: Int = 0,
     onOpenLesson: (Int) -> Unit,
     onStartStageGateExam: (Int, String, List<GrammarGuide>) -> Unit,
     onLockedClick: (Int) -> Unit,
@@ -402,6 +405,12 @@ private fun GrammarTreeRoadmapSection(
                                         Text("Thi 4 Kỹ năng để mở khóa Giai đoạn ${stageIdx + 2}")
                                     }
                                     if (strictUnlockEnabled) {
+                                        val stagePrice = EconomyMath.computeDynamicUnlockPrice(
+                                            basePrice = 120,
+                                            stepIndex = stageIdx,
+                                            coverageRatio = stageDone.toDouble() / stage.items.size.coerceAtLeast(1),
+                                            rankDiscountPercent = rankDiscountPercent
+                                        )
                                         OutlinedButton(
                                             onClick = { onUnlockStageWithTokens(stageIdx) },
                                             shape = RoundedCornerShape(10.dp),
@@ -411,7 +420,7 @@ private fun GrammarTreeRoadmapSection(
                                             Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp), tint = FluentColors.WarningAmber)
                                             Spacer(Modifier.width(6.dp))
                                             CoinAmountRow(
-                                                text = "Mở nhanh GĐ ${stageIdx + 2}: 120",
+                                                text = "Mở nhanh GĐ ${stageIdx + 2}: $stagePrice",
                                                 textColor = FluentColors.WarningAmber,
                                                 textStyle = MaterialTheme.typography.labelLarge,
                                                 iconSize = 16.dp

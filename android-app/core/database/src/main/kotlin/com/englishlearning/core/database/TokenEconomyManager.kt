@@ -5,10 +5,15 @@ import android.content.SharedPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 enum class SkillGemType(val id: String, val labelVi: String) {
@@ -35,15 +40,15 @@ data class RankTierSpec(
 
 object RankLadder {
     val tiers = listOf(
-        RankTierSpec(1, "Tập sự", 0, bonusTokens = 20, unlockFeatureVi = "Khởi tạo Ví Token"),
-        RankTierSpec(2, "Tân binh I", 50, bonusTokens = 30, bonus5050 = 1, unlockFeatureVi = "Mở khóa Cửa hàng cơ bản"),
-        RankTierSpec(3, "Tân binh II", 100, bonusTokens = 40, bonusGem = SkillGemType.LISTENING, unlockFeatureVi = "Mở khóa Hợp đồng Kỷ luật"),
-        RankTierSpec(4, "Học giả I", 150, bonusTokens = 50, bonusGem = SkillGemType.READING, bonusBooster = 1, unlockFeatureVi = "Mở khóa Rương Nhiệm vụ Ngày"),
-        RankTierSpec(5, "Học giả II", 300, bonusTokens = 80, bonusGem = SkillGemType.SPEAKING, shopDiscountPercent = 5, unlockFeatureVi = "Giảm 5% toàn Cửa hàng"),
-        RankTierSpec(6, "Chiến binh 650+", 600, bonusTokens = 120, bonusFreeze = 1, shopDiscountPercent = 10, vocabFullCapPerDay = 70, unlockFeatureVi = "Giảm 10% Shop · Trần 70 từ/ngày"),
-        RankTierSpec(7, "Tinh anh 800+", 1200, bonusTokens = 200, bonusGem = SkillGemType.WRITING, shopDiscountPercent = 15, passiveTokenPercent = 5, vocabFullCapPerDay = 70, unlockFeatureVi = "Giảm 15% Shop · +5% Token thụ động"),
-        RankTierSpec(8, "Cao thủ 900+", 2500, bonusTokens = 350, bonusGem = SkillGemType.READING, shopDiscountPercent = 15, passiveTokenPercent = 10, vocabFullCapPerDay = 80, unlockFeatureVi = "+10% Token thụ động mọi hoạt động"),
-        RankTierSpec(9, "Huyền thoại 990", 5000, bonusTokens = 500, bonusGem = SkillGemType.LISTENING, shopDiscountPercent = 20, passiveTokenPercent = 15, vocabFullCapPerDay = 100, unlockFeatureVi = "Giảm 20% Shop · Danh hiệu 990")
+        RankTierSpec(1, "Tập sự", 0, bonusTokens = 20, unlockFeatureVi = "Khởi tạo Ví Bitcoin TOEIC"),
+        RankTierSpec(2, "Tân binh I", 50, bonusTokens = 30, bonus5050 = 1, unlockFeatureVi = "Mở khóa Sàn Công cụ cơ bản"),
+        RankTierSpec(3, "Tân binh II", 100, bonusTokens = 40, unlockFeatureVi = "Mở khóa Hợp đồng Staking"),
+        RankTierSpec(4, "Học giả I", 150, bonusTokens = 50, bonusBooster = 1, unlockFeatureVi = "Thưởng Mục tiêu Ngày +5%"),
+        RankTierSpec(5, "Học giả II", 300, bonusTokens = 80, shopDiscountPercent = 5, unlockFeatureVi = "Giảm 5% phí mở khóa & Sàn"),
+        RankTierSpec(6, "Chiến binh 650+", 600, bonusTokens = 120, bonusFreeze = 1, shopDiscountPercent = 10, vocabFullCapPerDay = 70, unlockFeatureVi = "Giảm 10% phí · Trần 70 từ/ngày"),
+        RankTierSpec(7, "Tinh anh 800+", 1200, bonusTokens = 200, shopDiscountPercent = 15, passiveTokenPercent = 5, vocabFullCapPerDay = 70, unlockFeatureVi = "Giảm 15% phí · +5% hiệu suất Xu"),
+        RankTierSpec(8, "Cao thủ 900+", 2500, bonusTokens = 350, shopDiscountPercent = 15, passiveTokenPercent = 10, vocabFullCapPerDay = 80, unlockFeatureVi = "+10% hiệu suất Xu mọi hoạt động"),
+        RankTierSpec(9, "Huyền thoại 990", 5000, bonusTokens = 500, shopDiscountPercent = 20, passiveTokenPercent = 15, vocabFullCapPerDay = 100, unlockFeatureVi = "Giảm 20% phí · Danh hiệu 990")
     )
 
     fun resolveTier(totalXp: Int): RankTierSpec =
@@ -59,28 +64,97 @@ data class ShopItemSpec(
     val descriptionVi: String,
     val basePriceTokens: Int,
     val isCosmetic: Boolean = false,
-    val cosmeticKind: String = "" // "theme" or "confetti"
+    val cosmeticKind: String = ""
 )
 
 object ShopCatalog {
     val items = listOf(
-        ShopItemSpec("streak_freeze", "Khiên Bảo vệ Streak", "Tự động giữ chuỗi Streak nếu bạn bận nghỉ 1 ngày (tối đa 3 khiên).", 150),
-        ShopItemSpec("booster_2x", "Thuốc x2 Token (30 phút)", "Nhân đôi lượng Token kiếm được trong 30 phút học tập.", 100),
-        ShopItemSpec("pack_5050", "Gói 3 lượt 50/50", "Loại bỏ 2 đáp án sai khi luyện Part 1–7 hoặc Mini-Quiz.", 60),
-        ShopItemSpec("pack_hint", "Gói 3 lượt Gợi ý", "Mở gợi ý từ khóa/cấu trúc nhanh trong câu khó.", 40),
-        ShopItemSpec("theme_sakura", "Giao diện Sakura White", "Nền trắng sứ ánh hồng anh đào thanh lịch.", 350, isCosmetic = true, cosmeticKind = "theme"),
-        ShopItemSpec("theme_mint", "Giao diện Cyber Mint", "Nền trắng ngọc lục bảo hiện đại & dịu mắt.", 450, isCosmetic = true, cosmeticKind = "theme"),
-        ShopItemSpec("theme_midnight_gold", "Giao diện Midnight Gold", "Vàng hoàng gia sang trọng (tinh chỉnh nổi bật).", 800, isCosmetic = true, cosmeticKind = "theme"),
-        ShopItemSpec("confetti_galaxy", "Pháo hoa 3D Ngân hà", "Hiệu ứng pháo hoa sắc tím/xanh vũ trụ khi thăng hạng.", 500, isCosmetic = true, cosmeticKind = "confetti"),
-        ShopItemSpec("confetti_golden", "Mưa Vàng 990 3D", "Hiệu ứng mưa vàng kim tuyến 3D rực rỡ.", 700, isCosmetic = true, cosmeticKind = "confetti")
+        ShopItemSpec("streak_freeze", "Bảo hiểm Chuỗi Ngày Học", "Tự động bảo vệ chuỗi ngày học liên tiếp khi bạn bận nghỉ 1 ngày (tối đa 3 lần).", 150),
+        ShopItemSpec("booster_2x", "Hệ số Hiệu suất x2 (30 phút)", "Nhân đôi lượng Xu Bitcoin kiếm được trong 30 phút học tập trung.", 100),
+        ShopItemSpec("pack_5050", "Bộ 3 Lượt Loại trừ 50/50", "Loại bỏ 2 phương án nhiễu khi làm câu khó Part 1–7.", 60),
+        ShopItemSpec("pack_hint", "Bộ 3 Lượt Phân tích Cấu trúc", "Mở khóa gợi ý từ khóa trọng tâm trong bài luyện.", 40),
+        ShopItemSpec("theme_sakura", "Giao diện Sakura White", "Nền trắng sứ ánh hồng thanh lịch.", 350, isCosmetic = true, cosmeticKind = "theme"),
+        ShopItemSpec("theme_mint", "Giao diện Cyber Mint", "Nền trắng xanh ngọc hiện đại dịu mắt.", 450, isCosmetic = true, cosmeticKind = "theme"),
+        ShopItemSpec("theme_midnight_gold", "Giao diện Midnight Gold", "Vàng hoàng gia tương phản cao sang trọng.", 800, isCosmetic = true, cosmeticKind = "theme"),
+        ShopItemSpec("confetti_galaxy", "Pháo hoa Ngân hà", "Hiệu ứng hạt ánh sáng tím/xanh khi hoàn thành mục tiêu.", 500, isCosmetic = true, cosmeticKind = "confetti"),
+        ShopItemSpec("confetti_golden", "Mưa Vàng 990", "Hiệu ứng hạt vàng kim rực rỡ khi thăng hạng.", 700, isCosmetic = true, cosmeticKind = "confetti")
     )
+}
+
+/**
+ * Pure deterministic mathematical equations powering the Bitcoin-style Economy,
+ * Anti-Inflation Halving, Bonding-Curve Pricing, Weighted Mastery, and Hash-Chained Ledger.
+ */
+object EconomyMath {
+    fun diminishingReturnFactor(completedToday: Int, softCapThreshold: Int): Double {
+        if (completedToday <= softCapThreshold) return 1.0
+        val excess = (completedToday - softCapThreshold).toDouble()
+        return max(0.15, exp(-0.06 * excess))
+    }
+
+    fun halvingFactor(rank: Int): Double =
+        (1.0 - (rank - 1).coerceAtLeast(0) * 0.03).coerceAtLeast(0.76)
+
+    fun precisionComboMultiplier(comboStreak: Int, elapsedMs: Long, targetSec: Int): Double {
+        val paceMult = when {
+            elapsedMs <= targetSec * 1000L -> 1.15
+            elapsedMs <= targetSec * 1600L -> 1.00
+            else -> 0.85
+        }
+        val comboMult = 1.0 + (0.45 * (comboStreak / (comboStreak + 4.0)))
+        return paceMult * comboMult
+    }
+
+    fun computeDynamicUnlockPrice(
+        basePrice: Int,
+        stepIndex: Int,
+        coverageRatio: Double,
+        rankDiscountPercent: Int
+    ): Int {
+        val clampedCov = coverageRatio.coerceIn(0.0, 1.0)
+        val curveScale = 1.0 + stepIndex.coerceAtLeast(0) * 0.15
+        val studyMultiplier = when {
+            clampedCov >= 0.85 -> 0.55 // 45% discount when nearly all words/lessons studied
+            clampedCov >= 0.50 -> 0.85 // 15% discount when halfway studied
+            else -> 1.50               // 50% surcharge when trying to skip without studying
+        }
+        val rankMult = (100 - rankDiscountPercent.coerceIn(0, 25)) / 100.0
+        return (basePrice * curveScale * studyMultiplier * rankMult).roundToInt().coerceAtLeast(15)
+    }
+
+    fun computeWeightedMasteryScore(
+        quizAccuracy: Double,
+        unitCoverage: Double,
+        speedCompliance: Double = 1.0
+    ): Double = (
+        0.65 * quizAccuracy.coerceIn(0.0, 1.0) +
+            0.20 * unitCoverage.coerceIn(0.0, 1.0) +
+            0.15 * speedCompliance.coerceIn(0.0, 1.0)
+        ).coerceIn(0.0, 1.0)
+
+    fun computeBackoffCooldownMinutes(failures: Int): Int {
+        val shift = min((failures - 1).coerceAtLeast(0), 3)
+        return 5 * (1 shl shift) // 5m -> 10m -> 20m -> 40m
+    }
+
+    fun computeCooldownBypassFee(remainingSec: Int): Int {
+        val mins = ceil(remainingSec / 60.0).toInt().coerceAtLeast(1)
+        return (mins * 2).coerceIn(5, 40)
+    }
+
+    fun sha256Short(payload: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray(Charsets.UTF_8))
+        return digest.take(6).joinToString("") { "%02x".format(it) }
+    }
 }
 
 data class TokenTransaction(
     val id: String,
     val timestampMs: Long,
     val deltaTokens: Int,
-    val reasonVi: String
+    val reasonVi: String,
+    val prevHash: String = "000000000000",
+    val entryHash: String = ""
 )
 
 data class WalletState(
@@ -105,7 +179,9 @@ data class WalletState(
     val vocabRewardedTodayCount: Int = 0,
     val grammarRewardedTodayCount: Int = 0,
     val recentTransactions: List<TokenTransaction> = emptyList(),
-    val isClockLockedToday: Boolean = false
+    val isClockLockedToday: Boolean = false,
+    val ledgerIntegrityVerified: Boolean = true,
+    val currentMultiplierDisplay: Double = 1.0
 ) {
     val currentRank: RankTierSpec get() = RankLadder.resolveTier(totalXp)
     val nextRank: RankTierSpec? get() = RankLadder.nextTier(totalXp)
@@ -134,7 +210,9 @@ class TokenEconomyManager @Inject constructor(
                     id = o.optString("id", UUID.randomUUID().toString()),
                     timestampMs = o.optLong("ts", 0L),
                     deltaTokens = o.optInt("delta", 0),
-                    reasonVi = o.optString("reason", "")
+                    reasonVi = o.optString("reason", ""),
+                    prevHash = o.optString("prevHash", "000000000000"),
+                    entryHash = o.optString("hash", "")
                 )
             }
         } catch (_: Exception) {
@@ -151,9 +229,18 @@ class TokenEconomyManager @Inject constructor(
             prefs.edit().putLong("last_trusted_epoch_ms", now).apply()
         }
 
+        val xp = prefs.getInt("total_xp", 0)
+        val rank = RankLadder.resolveTier(xp)
+        val vocabToday = prefs.getInt("vocab_rewarded_today", 0)
+        val boost = if (prefs.getLong("booster_expires_ms", 0L) > now) 2.0 else 1.0
+        val mult = EconomyMath.halvingFactor(rank.rank) *
+            (1.0 + rank.passiveTokenPercent / 100.0) *
+            EconomyMath.diminishingReturnFactor(vocabToday, rank.vocabFullCapPerDay) *
+            boost
+
         return WalletState(
             tokens = prefs.getInt("tokens", 20),
-            totalXp = prefs.getInt("total_xp", 0),
+            totalXp = xp,
             gemsListening = prefs.getInt("gem_listening", 0),
             gemsSpeaking = prefs.getInt("gem_speaking", 0),
             gemsReading = prefs.getInt("gem_reading", 0),
@@ -170,11 +257,22 @@ class TokenEconomyManager @Inject constructor(
             focusContractStake = prefs.getInt("focus_contract_stake", 0),
             focusContractResolvedDate = prefs.getString("focus_contract_resolved_date", "") ?: "",
             dailyBountyClaimedDate = prefs.getString("daily_bounty_date", "") ?: "",
-            vocabRewardedTodayCount = prefs.getInt("vocab_rewarded_today", 0),
+            vocabRewardedTodayCount = vocabToday,
             grammarRewardedTodayCount = prefs.getInt("grammar_rewarded_today", 0),
             recentTransactions = txList,
-            isClockLockedToday = clockLocked
+            isClockLockedToday = clockLocked,
+            ledgerIntegrityVerified = verifyChain(txList),
+            currentMultiplierDisplay = (mult * 100).roundToInt() / 100.0
         )
+    }
+
+    private fun verifyChain(txs: List<TokenTransaction>): Boolean {
+        for (tx in txs) {
+            if (tx.entryHash.isBlank()) continue
+            val expected = EconomyMath.sha256Short("${tx.prevHash}|${tx.timestampMs}|${tx.deltaTokens}|${tx.reasonVi}")
+            if (tx.entryHash != expected) return false
+        }
+        return true
     }
 
     private fun ensureTodayReset() {
@@ -202,14 +300,11 @@ class TokenEconomyManager @Inject constructor(
             editor.putInt("total_xp", existingTotalXp)
         }
         if (bonusTokens > 0) {
-            val newBal = prefs.getInt("tokens", 20) + bonusTokens
-            editor.putInt("tokens", newBal)
-                .putInt("gem_listening", prefs.getInt("gem_listening", 0) + 1)
-                .putInt("gem_reading", prefs.getInt("gem_reading", 0) + 1)
+            editor.putInt("tokens", prefs.getInt("tokens", 20) + bonusTokens)
         }
         editor.apply()
         if (bonusTokens > 0) {
-            appendTransaction(bonusTokens, "Quy đổi khởi nghiệp từ tiến độ v2.x")
+            appendTransaction(bonusTokens, "Quy đổi khởi nghiệp từ tiến độ trước đó")
         }
     }
 
@@ -248,10 +343,6 @@ class TokenEconomyManager @Inject constructor(
             val base = maxOf(System.currentTimeMillis(), prefs.getLong("booster_expires_ms", 0L))
             ed.putLong("booster_expires_ms", base + 30 * 60_000L * tier.bonusBooster)
         }
-        tier.bonusGem?.let { g ->
-            val key = "gem_${g.id}"
-            ed.putInt(key, prefs.getInt(key, 0) + 1)
-        }
         ed.apply()
         appendTransaction(tier.bonusTokens, "Thăng hạng Rank ${tier.rank}: ${tier.titleVi}")
     }
@@ -260,20 +351,18 @@ class TokenEconomyManager @Inject constructor(
         baseTokens: Int,
         reasonVi: String,
         streakDays: Int = 0,
-        allowBooster: Boolean = true
+        allowBooster: Boolean = true,
+        precisionMultiplier: Double = 1.0
     ): Int {
         if (baseTokens <= 0) return 0
         val wallet = loadWallet()
         if (wallet.isClockLockedToday) return 0
-        val streakMult = when {
-            streakDays >= 30 -> 1.35
-            streakDays >= 14 -> 1.20
-            streakDays >= 7 -> 1.10
-            else -> 1.0
-        }
-        val passiveMult = 1.0 + (wallet.currentRank.passiveTokenPercent / 100.0)
+        val streakMult = 1.0 + (streakDays.coerceAtMost(30) * 0.012)
+        val rankMult = EconomyMath.halvingFactor(wallet.currentRank.rank) * (1.0 + wallet.currentRank.passiveTokenPercent / 100.0)
         val boosterMult = if (allowBooster && wallet.isBoosterActive()) 2.0 else 1.0
-        val finalTokens = (baseTokens * streakMult * passiveMult * boosterMult).roundToInt().coerceAtLeast(1)
+        val finalTokens = (baseTokens * streakMult * rankMult * boosterMult * precisionMultiplier)
+            .roundToInt()
+            .coerceAtLeast(1)
 
         prefs.edit().putInt("tokens", wallet.tokens + finalTokens).apply()
         appendTransaction(finalTokens, reasonVi)
@@ -288,19 +377,19 @@ class TokenEconomyManager @Inject constructor(
         if (wordId in rewardedIds) return 0
 
         val countToday = prefs.getInt("vocab_rewarded_today", 0)
-        val fullCap = wallet.currentRank.vocabFullCapPerDay
-        val base = when {
-            countToday < fullCap -> 2
-            countToday < fullCap + 30 -> 1 // Soft-cap tapering
-            else -> 0
-        }
+        val dimFactor = EconomyMath.diminishingReturnFactor(countToday, wallet.currentRank.vocabFullCapPerDay)
         rewardedIds.add(wordId)
         prefs.edit()
             .putStringSet("rewarded_word_ids_today", rewardedIds)
             .putInt("vocab_rewarded_today", countToday + 1)
             .apply()
 
-        return if (base > 0) earnTokens(base, "Học từ mới #$wordId", streakDays) else 0
+        return earnTokens(
+            baseTokens = 3,
+            reasonVi = "Hoàn thành từ vựng #$wordId",
+            streakDays = streakDays,
+            precisionMultiplier = dimFactor
+        )
     }
 
     fun earnSkillGem(gemType: SkillGemType, count: Int = 1) {
@@ -318,47 +407,45 @@ class TokenEconomyManager @Inject constructor(
         return true
     }
 
+    fun getDynamicUnlockPrice(basePrice: Int, stepIndex: Int, coverageRatio: Double): Int {
+        val wallet = loadWallet()
+        return EconomyMath.computeDynamicUnlockPrice(
+            basePrice = basePrice,
+            stepIndex = stepIndex,
+            coverageRatio = coverageRatio,
+            rankDiscountPercent = wallet.currentRank.shopDiscountPercent
+        )
+    }
+
     fun tryUnlockWithTokens(
         tokenCost: Int,
-        requiredGem: SkillGemType?,
-        gemCost: Int,
-        reasonVi: String
+        requiredGem: SkillGemType? = null,
+        gemCost: Int = 0,
+        reasonVi: String,
+        applyRankDiscount: Boolean = true
     ): Pair<Boolean, String> {
         val wallet = loadWallet()
-        val discountedTokens = wallet.discountedPrice(tokenCost)
-        if (wallet.tokens < discountedTokens) {
-            return false to "Cần $discountedTokens Xu (bạn hiện có ${wallet.tokens} Xu)"
+        val finalCost = if (applyRankDiscount) wallet.discountedPrice(tokenCost) else tokenCost.coerceAtLeast(1)
+        if (wallet.tokens < finalCost) {
+            return false to "Cần $finalCost Xu Bitcoin (hiện có ${wallet.tokens} Xu)"
         }
-        if (requiredGem != null && gemCost > 0) {
-            val currentGem = when (requiredGem) {
-                SkillGemType.LISTENING -> wallet.gemsListening
-                SkillGemType.SPEAKING -> wallet.gemsSpeaking
-                SkillGemType.READING -> wallet.gemsReading
-                SkillGemType.WRITING -> wallet.gemsWriting
-            }
-            if (currentGem < gemCost) {
-                return false to "Cần thêm $gemCost ${requiredGem.labelVi}"
-            }
-            val key = "gem_${requiredGem.id}"
-            prefs.edit().putInt(key, currentGem - gemCost).apply()
-        }
-        spendTokens(discountedTokens, reasonVi)
-        return true to "Mở khóa thành công!"
+        spendTokens(finalCost, reasonVi)
+        return true to "Mở khóa thành công (-$finalCost Xu)!"
     }
 
     fun buyShopItem(itemId: String): Pair<Boolean, String> {
-        val item = ShopCatalog.items.firstOrNull { it.id == itemId } ?: return false to "Vật phẩm không tồn tại"
+        val item = ShopCatalog.items.firstOrNull { it.id == itemId } ?: return false to "Công cụ không tồn tại"
         val wallet = loadWallet()
         if (item.isCosmetic && item.id in wallet.unlockedCosmetics) {
             equipCosmetic(item.id)
-            return true to "Đã trang bị ${item.titleVi}"
+            return true to "Đã áp dụng ${item.titleVi}"
         }
         if (item.id == "streak_freeze" && wallet.streakFreezes >= 3) {
-            return false to "Túi Khiên Streak đã đầy (tối đa 3 khiên)"
+            return false to "Đã đạt tối đa 3 lần Bảo hiểm Chuỗi Ngày"
         }
         val price = wallet.discountedPrice(item.basePriceTokens)
         if (!spendTokens(price, "Mua ${item.titleVi}")) {
-            return false to "Không đủ Xu (cần $price Xu)"
+            return false to "Không đủ Xu Bitcoin (cần $price Xu)"
         }
         val ed = prefs.edit()
         when (item.id) {
@@ -410,27 +497,28 @@ class TokenEconomyManager @Inject constructor(
 
     fun claimDailyBountyChest(streakDays: Int): Int? {
         val today = LocalDate.now().toString()
-        val claimedDate = prefs.getString("daily_bounty_date", "") ?: ""
-        if (claimedDate == today) return null
+        if (prefs.getString("daily_bounty_date", "") == today) return null
         prefs.edit().putString("daily_bounty_date", today).apply()
-        val randomBase = listOf(60, 80, 100, 120, 150).random()
-        return earnTokens(randomBase, "Rương Kho báu Nhiệm vụ Ngày", streakDays)
+        val base = 50 + (streakDays.coerceAtMost(20) * 3)
+        return earnTokens(base, "Thưởng hoàn thành Mục tiêu Ngày ($today)", streakDays, allowBooster = false)
     }
 
-    fun startFocusContract(): Pair<Boolean, String> {
+    fun startFocusContract(stakeAmount: Int = 50): Pair<Boolean, String> {
+        val safeStake = stakeAmount.coerceIn(50, 200)
         val today = LocalDate.now().toString()
         val curDate = prefs.getString("focus_contract_date", "") ?: ""
         if (curDate == today && prefs.getInt("focus_contract_stake", 0) > 0) {
             return false to "Bạn đã kích hoạt Hợp đồng Kỷ luật hôm nay rồi!"
         }
-        if (!spendTokens(50, "Đặt cọc Hợp đồng Kỷ luật ($today)")) {
-            return false to "Cần 50 Xu để đặt cọc Hợp đồng Kỷ luật"
+        if (!spendTokens(safeStake, "Staking Hợp đồng Kỷ luật ($today)")) {
+            return false to "Cần $safeStake Xu Bitcoin để đặt cọc Hợp đồng Kỷ luật"
         }
+        val expectedReturn = (safeStake * 1.45).roundToInt()
         prefs.edit()
             .putString("focus_contract_date", today)
-            .putInt("focus_contract_stake", 50)
+            .putInt("focus_contract_stake", safeStake)
             .apply()
-        return true to "Đã đặt cọc 50 Xu! Đạt mục tiêu XP hôm nay để nhận lại 90 Xu."
+        return true to "Đã stake $safeStake Xu! Đạt mục tiêu XP hôm nay để nhận $expectedReturn Xu (+45%)."
     }
 
     fun evaluateFocusContractIfNeeded(todayXp: Int, dailyGoalXp: Int, yesterdayXp: Int, streakDays: Int): String? {
@@ -441,13 +529,14 @@ class TokenEconomyManager @Inject constructor(
         val resolvedDate = prefs.getString("focus_contract_resolved_date", "") ?: ""
         if (stake <= 0 || contractDate.isBlank() || resolvedDate == contractDate) return null
 
+        val payoutAmount = (stake * 1.45).roundToInt()
         if (contractDate == today && todayXp >= dailyGoalXp) {
             prefs.edit()
                 .putString("focus_contract_resolved_date", today)
                 .putInt("focus_contract_stake", 0)
                 .apply()
-            val payout = earnTokens(stake + 40, "Hoàn thành Hợp đồng Kỷ luật hôm nay", streakDays, allowBooster = false)
-            return "Hoàn thành Hợp đồng Kỷ luật! Nhận lại $payout Xu."
+            val payout = earnTokens(payoutAmount, "Hoàn thành Hợp đồng Staking hôm nay (+45%)", streakDays, allowBooster = false)
+            return "Hoàn thành Hợp đồng Staking! Nhận lại $payout Xu Bitcoin."
         }
         if (contractDate <= yesterday) {
             prefs.edit()
@@ -455,11 +544,11 @@ class TokenEconomyManager @Inject constructor(
                 .putInt("focus_contract_stake", 0)
                 .apply()
             return if (contractDate == yesterday && yesterdayXp >= dailyGoalXp) {
-                val payout = earnTokens(stake + 40, "Hoàn thành Hợp đồng Kỷ luật hôm qua", streakDays, allowBooster = false)
-                "Hoàn thành Hợp đồng Kỷ luật hôm qua! Nhận $payout Xu."
+                val payout = earnTokens(payoutAmount, "Hoàn thành Hợp đồng Staking hôm qua (+45%)", streakDays, allowBooster = false)
+                "Hoàn thành Hợp đồng Staking hôm qua! Nhận $payout Xu Bitcoin."
             } else {
-                appendTransaction(0, "Mất cọc $stake Xu (Chưa đạt Hợp đồng ngày $contractDate)")
-                "Bạn đã trượt Hợp đồng Kỷ luật ngày $contractDate và mất $stake Xu cọc."
+                appendTransaction(0, "Mất cọc Staking $stake Xu (Chưa đạt KPI ngày $contractDate)")
+                "Chưa đạt Hợp đồng ngày $contractDate: mất $stake Xu đã đặt cọc."
             }
         }
         return null
@@ -476,19 +565,16 @@ class TokenEconomyManager @Inject constructor(
             .putInt("streak_freezes", freezes - 1)
             .putString("last_freeze_protected_date", today)
             .apply()
-        appendTransaction(0, "Tiêu hao 1 Khiên Streak bảo vệ chuỗi ngày học")
+        appendTransaction(0, "Tiêu hao 1 Bảo hiểm giữ chuỗi ngày học")
         return true
     }
 
-    /**
-     * Penalty + Pity Timer for Gate Exams:
-     * Returns pair(remainingCooldownMin, pityGranted5050).
-     */
     fun recordGateFailure(gateId: String): Pair<Int, Boolean> {
         val failKey = "gate_fail_$gateId"
         val cdKey = "gate_cd_$gateId"
         val fails = prefs.getInt(failKey, 0) + 1
-        val cooldownMs = System.currentTimeMillis() + 15 * 60_000L
+        val cooldownMin = EconomyMath.computeBackoffCooldownMinutes(fails)
+        val cooldownMs = System.currentTimeMillis() + cooldownMin * 60_000L
         val pityGranted = (fails % 2 == 0)
         val ed = prefs.edit()
             .putInt(failKey, fails)
@@ -498,9 +584,9 @@ class TokenEconomyManager @Inject constructor(
         }
         ed.apply()
         if (pityGranted) {
-            appendTransaction(0, "Bảo hiểm Pity: Tặng 1x 50/50 sau khi trượt $fails lần")
+            appendTransaction(0, "Hỗ trợ Pity: Tặng 1 lượt 50/50 sau $fails lần kiểm tra chưa đạt")
         }
-        return 15 to pityGranted
+        return cooldownMin to pityGranted
     }
 
     fun clearGateFailure(gateId: String) {
@@ -513,8 +599,10 @@ class TokenEconomyManager @Inject constructor(
         return if (remMs > 0L) (remMs / 1000L).toInt() else 0
     }
 
-    fun bypassGateCooldownWithTokens(gateId: String, feeTokens: Int = 20): Boolean {
-        if (!spendTokens(feeTokens, "Phí thi lại ngay không chờ ($gateId)")) return false
+    fun bypassGateCooldownWithTokens(gateId: String, feeTokens: Int? = null): Boolean {
+        val remSec = getGateCooldownRemainingSec(gateId)
+        val computedFee = feeTokens ?: EconomyMath.computeCooldownBypassFee(remSec)
+        if (!spendTokens(computedFee, "Bỏ qua thời gian chờ ($gateId)")) return false
         prefs.edit().remove("gate_cd_$gateId").apply()
         return true
     }
@@ -522,13 +610,23 @@ class TokenEconomyManager @Inject constructor(
     private fun appendTransaction(deltaTokens: Int, reasonVi: String) {
         val raw = prefs.getString("transactions_json", "[]") ?: "[]"
         val arr = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        val prevHash = if (arr.length() > 0) {
+            arr.optJSONObject(0)?.optString("hash", "000000000000")?.ifBlank { "000000000000" } ?: "000000000000"
+        } else {
+            "000000000000"
+        }
+        val ts = System.currentTimeMillis()
+        val entryHash = EconomyMath.sha256Short("$prevHash|$ts|$deltaTokens|$reasonVi")
+
         val newArr = JSONArray().apply {
             put(
                 JSONObject()
                     .put("id", UUID.randomUUID().toString())
-                    .put("ts", System.currentTimeMillis())
+                    .put("ts", ts)
                     .put("delta", deltaTokens)
                     .put("reason", reasonVi)
+                    .put("prevHash", prevHash)
+                    .put("hash", entryHash)
             )
             for (i in 0 until minOf(arr.length(), 199)) {
                 put(arr.get(i))
@@ -541,10 +639,6 @@ class TokenEconomyManager @Inject constructor(
         val w = loadWallet()
         put("tokens", w.tokens)
         put("totalXp", w.totalXp)
-        put("gemsListening", w.gemsListening)
-        put("gemsSpeaking", w.gemsSpeaking)
-        put("gemsReading", w.gemsReading)
-        put("gemsWriting", w.gemsWriting)
         put("streakFreezes", w.streakFreezes)
         put("lifeline5050", w.lifeline5050)
         put("hintCharges", w.hintCharges)
@@ -567,10 +661,6 @@ class TokenEconomyManager @Inject constructor(
         prefs.edit()
             .putInt("tokens", obj.optInt("tokens", 20).coerceAtLeast(0))
             .putInt("total_xp", obj.optInt("totalXp", 0).coerceAtLeast(0))
-            .putInt("gem_listening", obj.optInt("gemsListening", 0).coerceAtLeast(0))
-            .putInt("gem_speaking", obj.optInt("gemsSpeaking", 0).coerceAtLeast(0))
-            .putInt("gem_reading", obj.optInt("gemsReading", 0).coerceAtLeast(0))
-            .putInt("gem_writing", obj.optInt("gemsWriting", 0).coerceAtLeast(0))
             .putInt("streak_freezes", obj.optInt("streakFreezes", 0).coerceIn(0, 3))
             .putInt("lifeline_5050", obj.optInt("lifeline5050", 1).coerceAtLeast(0))
             .putInt("hint_charges", obj.optInt("hintCharges", 1).coerceAtLeast(0))

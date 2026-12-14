@@ -88,9 +88,10 @@ import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
 import com.englishlearning.app.ui.WordIllustration
+import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
-import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.theme.FluentColors
+import com.englishlearning.core.database.EconomyMath
 import com.englishlearning.core.model.FsrsRating
 import com.englishlearning.core.model.ToeicTopic
 import com.englishlearning.core.model.WordItem
@@ -153,6 +154,13 @@ fun VocabularyScreen(
     }
 
     uiState.vocabUnitUnlockPromptIndex?.let { promptUnitIdx ->
+        val branchPool = viewModel.filterWords(uiState.words, uiState.selectedTopic, uiState.selectedCefrFilter, uiState.selectedPosFilter, "")
+        val pStart = promptUnitIdx * 15
+        val pEnd = minOf(branchPool.size, pStart + 15)
+        val pSlice = if (pStart < pEnd) branchPool.subList(pStart, pEnd) else emptyList()
+        val pDone = pSlice.count { it.id in learnedWordIds }
+        val pCov = pDone.toDouble() / pSlice.size.coerceAtLeast(1)
+        val promptPrice = EconomyMath.computeDynamicUnlockPrice(60, promptUnitIdx, pCov, uiState.wallet.currentRank.shopDiscountPercent)
         AlertDialog(
             onDismissRequest = { viewModel.dismissVocabUnlockPrompt() },
             title = {
@@ -163,13 +171,12 @@ fun VocabularyScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilamentGlbStage(
-                        assetFileName = "key.glb",
-                        modifier = Modifier.size(90.dp),
-                        interactive = false
+                    BitcoinCoin3D(
+                        size = 76.dp,
+                        spinContinuously = true
                     )
                     Text(
-                        "Bạn đã học xong các từ trong Phần ${promptUnitIdx + 1}. Làm bài kiểm tra nhanh 4 câu để mở Phần ${promptUnitIdx + 2} miễn phí (+40 Xu), hoặc dùng 60 Xu mở ngay!"
+                        "Bạn đã học xong các từ trong Phần ${promptUnitIdx + 1}. Làm bài kiểm tra nhanh 4 câu để mở Phần ${promptUnitIdx + 2} miễn phí (+40 Xu), hoặc dùng $promptPrice Xu mở ngay!"
                     )
                 }
             },
@@ -181,7 +188,7 @@ fun VocabularyScreen(
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = { viewModel.unlockVocabUnitWithTokens(promptUnitIdx) }) {
-                        CoinAmountRow(text = "Mở bằng 60", textColor = FluentColors.WarningAmber, iconSize = 15.dp)
+                        CoinAmountRow(text = "Mở bằng $promptPrice", textColor = FluentColors.WarningAmber, iconSize = 15.dp)
                     }
                     TextButton(onClick = { viewModel.dismissVocabUnlockPrompt() }) {
                         Text("Kiểm tra sau")
@@ -262,12 +269,19 @@ fun VocabularyScreen(
                                         ) {
                                             Text("Kiểm tra mở Phần ${currentUnitIdx + 2}")
                                         }
+                                        val flashCov = unitSlice.count { it.id in learnedWordIds }.toDouble() / unitSlice.size.coerceAtLeast(1)
+                                        val flashPrice = EconomyMath.computeDynamicUnlockPrice(
+                                            basePrice = 60,
+                                            stepIndex = currentUnitIdx,
+                                            coverageRatio = flashCov,
+                                            rankDiscountPercent = uiState.wallet.currentRank.shopDiscountPercent
+                                        )
                                         OutlinedButton(
                                             onClick = { viewModel.unlockVocabUnitWithTokens(currentUnitIdx) },
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            CoinAmountRow(text = "Mở nhanh 60", textColor = FluentColors.WarningAmber, iconSize = 14.dp)
+                                            CoinAmountRow(text = "Mở nhanh $flashPrice", textColor = FluentColors.WarningAmber, iconSize = 14.dp)
                                         }
                                     } else {
                                         OutlinedButton(
@@ -775,6 +789,12 @@ private fun VocabResumeAndUnitsSection(
                                             Spacer(Modifier.size(4.dp))
                                             Text("Kiểm tra nhanh (4 câu) để mở Phần ${uIdx + 2}", style = MaterialTheme.typography.labelSmall)
                                         }
+                                        val dynamicUnitPrice = EconomyMath.computeDynamicUnlockPrice(
+                                            basePrice = 60,
+                                            stepIndex = uIdx,
+                                            coverageRatio = doneInUnit.toDouble() / unitWords.size.coerceAtLeast(1),
+                                            rankDiscountPercent = uiState.wallet.currentRank.shopDiscountPercent
+                                        )
                                         OutlinedButton(
                                             onClick = { viewModel.unlockVocabUnitWithTokens(uIdx) },
                                             shape = RoundedCornerShape(8.dp),
@@ -784,7 +804,7 @@ private fun VocabResumeAndUnitsSection(
                                             Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(15.dp), tint = FluentColors.WarningAmber)
                                             Spacer(Modifier.width(4.dp))
                                             CoinAmountRow(
-                                                text = "Mở nhanh Phần ${uIdx + 2}: 60",
+                                                text = "Mở nhanh Phần ${uIdx + 2}: $dynamicUnitPrice",
                                                 textColor = FluentColors.WarningAmber,
                                                 textStyle = MaterialTheme.typography.labelSmall,
                                                 iconSize = 14.dp

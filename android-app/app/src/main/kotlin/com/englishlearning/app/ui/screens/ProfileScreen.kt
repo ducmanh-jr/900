@@ -50,7 +50,7 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.RewardCatalog
 import com.englishlearning.app.ui.TagPill
-import com.englishlearning.app.ui.effects.FilamentGlbStage
+import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.Holographic3DCard
 import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.ToeicUiState
@@ -91,11 +91,9 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        FilamentGlbStage(
-                            assetFileName = if (pack.pro3dModelCount >= 1) "knight.glb" else "mage.glb",
-                            modifier = Modifier.size(64.dp),
-                            interactive = true,
-                            autoRotateSpeedDegPerSec = 36f
+                        BitcoinCoin3D(
+                            size = 52.dp,
+                            spinContinuously = false
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -127,7 +125,7 @@ fun ProfileScreen(
             }
         }
 
-        // 2. Unified Resource Pack Updater ("Cập nhật Tài nguyên & Kho 3D Pro")
+        // 2. Unified Offline HD Image Resource Pack Updater
         item {
             FluentCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -138,30 +136,24 @@ fun ProfileScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.CloudDownload, contentDescription = null, tint = FluentColors.OneDriveBlue)
-                            Text("Cập nhật Tài nguyên & Kho 3D Pro", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Cập nhật Tài nguyên Ảnh Offline", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         }
                         TagPill(
-                            text = if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) "Đủ 100%" else "${pack.availableOfflineCount + pack.pro3dModelCount} mục",
-                            textColor = if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) FluentColors.SuccessGreen else FluentColors.OneDriveBlueDark,
-                            bgColor = if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) FluentColors.SuccessTint else FluentColors.OneDriveBlueTint
+                            text = if (missingCount == 0) "Đủ 100%" else "${pack.availableOfflineCount} ảnh",
+                            textColor = if (missingCount == 0) FluentColors.SuccessGreen else FluentColors.OneDriveBlueDark,
+                            bgColor = if (missingCount == 0) FluentColors.SuccessTint else FluentColors.OneDriveBlueTint
                         )
                     }
 
                     Text(
-                        "Tải thêm kho Nhân vật & Vật phẩm 3D PBR mở rộng (${pack.pro3dModelCount}/${pack.pro3dExpectedCount} model HD), Lottie hiệu ứng & toàn bộ ${pack.totalVisualWords} ảnh ngữ cảnh từ vựng để học offline.",
+                        "Tải toàn bộ ${pack.totalVisualWords} ảnh ngữ cảnh từ vựng Full HD để học hoàn toàn offline không cần mạng.",
                         style = MaterialTheme.typography.bodySmall,
                         color = FluentColors.TextSecondary
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TagPill(
-                            text = "3D Pro: ${pack.pro3dModelCount}/${pack.pro3dExpectedCount}" +
-                                if (pack.pro3dSizeMb > 0.1f) String.format(Locale.US, " (%.1f MB)", pack.pro3dSizeMb) else "",
-                            textColor = FluentColors.AccentViolet,
-                            bgColor = FluentColors.AccentVioletTint
-                        )
-                        TagPill(
-                            text = "Ảnh: ${pack.availableOfflineCount}/${pack.totalVisualWords}" +
+                            text = "Ảnh HD: ${pack.availableOfflineCount}/${pack.totalVisualWords}" +
                                 if (pack.downloadedSizeMb > 0.1f) String.format(Locale.US, " (%.1f MB)", pack.downloadedSizeMb) else "",
                             textColor = FluentColors.OneDriveBlueDark,
                             bgColor = FluentColors.OneDriveBlueTint
@@ -173,16 +165,14 @@ fun ProfileScreen(
                             if (pack.isDownloading && pack.downloadTotalCount > 0) {
                                 (pack.downloadProgressCount.toFloat() / pack.downloadTotalCount).coerceIn(0f, 1f)
                             } else {
-                                val doneTotal = pack.availableOfflineCount + pack.pro3dModelCount
-                                val allTotal = (pack.totalVisualWords + pack.pro3dExpectedCount).coerceAtLeast(1)
-                                (doneTotal.toFloat() / allTotal).coerceIn(0f, 1f)
+                                (pack.availableOfflineCount.toFloat() / totalVisual).coerceIn(0f, 1f)
                             }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(7.dp)
                             .clip(CircleShape),
-                        color = if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
+                        color = if (missingCount == 0) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
                         trackColor = FluentColors.SubtleSurface
                     )
 
@@ -190,8 +180,8 @@ fun ProfileScreen(
                         text = when {
                             pack.isUpdatingProResources -> pack.proUpdateMessage.ifBlank { "Đang cập nhật tài nguyên..." }
                             pack.isDownloading -> "Đang tải ${pack.downloadProgressCount}/${pack.downloadTotalCount} ảnh còn thiếu..."
-                            missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount -> "Đã cài đặt đầy đủ 100% Tài nguyên 3D Pro & Ảnh offline!"
-                            else -> "Sẵn sàng cập nhật gói 3D Pro & $missingCount ảnh từ vựng còn thiếu"
+                            missingCount == 0 -> "Đã cài đặt đầy đủ 100% Tài nguyên Ảnh offline!"
+                            else -> "Còn $missingCount ảnh ngữ cảnh từ vựng có thể tải về offline"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = FluentColors.TextPrimary,
@@ -216,10 +206,10 @@ fun ProfileScreen(
                             Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) {
-                                    "Kiểm tra & Cập nhật Tài nguyên Pro"
+                                if (missingCount == 0) {
+                                    "Kiểm tra & Cập nhật Gói Ảnh Offline"
                                 } else {
-                                    "Cập nhật Tài nguyên Pro + Ảnh ngay"
+                                    "Tải toàn bộ Ảnh Offline ngay"
                                 }
                             )
                         }

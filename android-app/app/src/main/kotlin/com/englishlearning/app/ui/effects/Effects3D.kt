@@ -305,6 +305,97 @@ fun Trophy3DCoin(
 }
 
 /**
+ * Spinning 3D extruded metallic Bitcoin emblem coin with specular bevel,
+ * pulse shockwave rings, and Holo Gold AGSL sheen (Android 13+).
+ */
+@Composable
+fun BitcoinCoin3D(
+    modifier: Modifier = Modifier,
+    size: Dp = 84.dp,
+    spinContinuously: Boolean = true
+) {
+    val infinite = rememberInfiniteTransition(label = "bitcoin3D")
+    val angleY by infinite.animateFloat(
+        initialValue = -24f,
+        targetValue = 24f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "btcRotY"
+    )
+    val shimmerTime by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 6.283f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "btcHoloTime"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "btcShockwave"
+    )
+
+    val activeRotY = if (spinContinuously) angleY else -8f
+    val activeRotX = if (spinContinuously) sin(shimmerTime) * 7f else 4f
+
+    Box(
+        modifier = modifier.size(size + 26.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (spinContinuously) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val maxR = this.size.minDimension * 0.48f
+                val r1 = maxR * (0.58f + 0.42f * pulse)
+                drawCircle(
+                    color = Color(0xFFF59E0B).copy(alpha = (1f - pulse) * 0.36f),
+                    radius = r1,
+                    style = Stroke(width = 3.5f)
+                )
+            }
+        }
+
+        // Extruded physical rim thickness layers
+        for (layer in 4 downTo 1) {
+            val depthShift = -(activeRotY / 24f) * layer * 2.0f
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        translationX = depthShift
+                        translationY = layer * 1.3f
+                        rotationY = activeRotY
+                        rotationX = activeRotX
+                        cameraDistance = 12f * density
+                    }
+                    .clip(CircleShape)
+                    .background(Color(0xFF92400E).copy(alpha = 0.85f))
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(size)
+                .graphicsLayer {
+                    rotationY = activeRotY
+                    rotationX = activeRotX
+                    cameraDistance = 12f * density
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            CoinBitcoinIcon(size = size)
+        }
+    }
+}
+
+/**
  * Scroll-friendly 3D perspective card driven by the device Accelerometer/Gyroscope tilt
  * (never intercepts vertical LazyColumn scrolling!).
  */

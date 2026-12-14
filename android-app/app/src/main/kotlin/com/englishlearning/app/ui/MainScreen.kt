@@ -451,15 +451,16 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
 
     uiState.pendingCooldownGateId?.let { gateId ->
         val mins = (uiState.pendingCooldownSec / 60).coerceAtLeast(1)
+        val bypassFee = com.englishlearning.core.database.EconomyMath.computeCooldownBypassFee(uiState.pendingCooldownSec)
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { viewModel.dismissCooldownDialog() },
             title = { Text("Đang trong thời gian hồi ải", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Bạn vừa trượt bài Thi mở khóa. Hãy ôn lại Sổ lỗi hoặc chờ thêm khoảng $mins phút để thi lại miễn phí, hoặc dùng 20 Xu để thi lại ngay.")
+                Text("Bạn vừa trượt bài Thi mở khóa. Hãy ôn lại Sổ lỗi hoặc chờ thêm khoảng $mins phút để thi lại miễn phí, hoặc dùng $bypassFee Xu để thi lại ngay.")
             },
             confirmButton = {
                 androidx.compose.material3.Button(onClick = { viewModel.bypassCooldownWithTokensAndStart(gateId) }) {
-                    CoinAmountRow(text = "Thi lại ngay (20", textColor = androidx.compose.ui.graphics.Color.White, iconSize = 15.dp)
+                    CoinAmountRow(text = "Thi lại ngay ($bypassFee", textColor = androidx.compose.ui.graphics.Color.White, iconSize = 15.dp)
                 }
             },
             dismissButton = {

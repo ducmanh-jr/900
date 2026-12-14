@@ -1,32 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "updatedAt": "2026-12-14",
   "packs": [
-    {
-      "id": "pack_3d_pro",
-      "titleVi": "Kho 14 Model 3D PBR Pro & 4 SFX CC0",
-      "descriptionVi": "Bổ sung Knight, Rogue, Barbarian, Kiếm Khiên Hoàng gia, Chân nến, Bàn học, Trụ đá & SFX game.",
-      "targetDir": "pro_resources",
-      "url": "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/pack_3d_pro.zip",
-      "sizeBytes": 3770548,
-      "sha256": "98996c4b280f1b9c71c051e2398c045daad3aa996414e9262e128bf3c3802df9",
-      "modelFiles": [
-        "banner_shield_blue.glb",
-        "barbarian.glb",
-        "bottle_b_green.glb",
-        "candle_lit.glb",
-        "candle_triple.glb",
-        "chest_wood.glb",
-        "keyring.glb",
-        "knight.glb",
-        "pillar_decorated.glb",
-        "rogue.glb",
-        "shelf_candles.glb",
-        "sword_shield_gold.glb",
-        "table_study.glb",
-        "torch_mounted.glb"
-      ]
-    },
     {
       "id": "pack_images_1",
       "titleVi": "Gói Ảnh Ngữ cảnh Offline #1 (Full HD)",

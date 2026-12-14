@@ -25,6 +25,7 @@ import com.englishlearning.core.adaptive.SentenceTypingEvaluator
 import com.englishlearning.core.adaptive.ToeicScoreEstimator
 import com.englishlearning.core.adaptive.WordMatcher
 import com.englishlearning.core.database.DailyActivityEntity
+import com.englishlearning.core.database.EconomyMath
 import com.englishlearning.core.database.LearningRepository
 import com.englishlearning.core.database.LicenseAttribution
 import com.englishlearning.core.database.SkillWeakness
@@ -151,7 +152,7 @@ data class RewardCelebrationState(
     val unlockedBadge: RewardBadgeSpec?,
     val unlockedNextLabel: String,
     val tokenBonus: Int = 0,
-    val glbModelName: String = "chest_gold.glb"
+    val glbModelName: String = "bitcoin"
 )
 
 data class HandsFreeAudioState(
@@ -475,7 +476,7 @@ class ToeicViewModel @Inject constructor(
                     unlockedBadge = badgeSpec,
                     unlockedNextLabel = "Mốc tiếp theo: ${newlyRewardedHour + 1} giờ (+100 XP · +120 Xu)",
                     tokenBonus = earnedTok,
-                    glbModelName = "coin_stack.glb"
+                    glbModelName = "bitcoin"
                 )
             }
 
@@ -701,7 +702,7 @@ class ToeicViewModel @Inject constructor(
                 unlockedBadge = null,
                 unlockedNextLabel = "Thưởng: +${tier.bonusTokens} Xu",
                 tokenBonus = tier.bonusTokens,
-                glbModelName = "coin_stack.glb"
+                glbModelName = "bitcoin"
             )
         }
         _uiState.update { state ->
@@ -1485,16 +1486,21 @@ class ToeicViewModel @Inject constructor(
         if (active.selectedOption != null) return
         val q = active.questions.getOrNull(active.currentIndex) ?: return
         val now = System.currentTimeMillis()
-        val elapsedMs = (now - active.questionStartedAtMs).coerceAtLeast(500L)
+        val rawElapsedMs = (now - active.questionStartedAtMs).coerceAtLeast(0L)
+        val elapsedMs = rawElapsedMs.coerceAtLeast(500L)
         val isCorrect = optionIndex == q.correctIndex
         val nextCombo = if (isCorrect) active.comboStreak + 1 else 0
-        val isFever = isCorrect && nextCombo >= 5
-        val baseTok = if (isCorrect) (if (isFever) 8 else 5) else 0
+        val isSpamTooFast = rawElapsedMs < 1500L
+        val baseTok = if (isCorrect && !isSpamTooFast) (if (nextCombo >= 5) 8 else 5) else 0
+        val precisionMult = if (baseTok > 0) {
+            EconomyMath.precisionComboMultiplier(nextCombo, rawElapsedMs, q.part.targetSecondsPerQuestion)
+        } else 1.0
         val earnedTok = if (baseTok > 0) {
             tokenEconomyManager.earnTokens(
                 baseTokens = baseTok,
-                reasonVi = if (isFever) "Fever ${nextCombo}x Luyện tập Part ${q.part.code}" else "Trả lời đúng Part ${q.part.code}",
-                streakDays = dailySummary.value.streakDays
+                reasonVi = if (nextCombo >= 5) "Fever ${nextCombo}x Luyện tập Part ${q.part.code}" else "Trả lời đúng Part ${q.part.code}",
+                streakDays = dailySummary.value.streakDays,
+                precisionMultiplier = precisionMult
             )
         } else 0
         if (isCorrect) gameSoundManager.play(GameSfx.COIN, 0.55f) else gameSoundManager.play(GameSfx.ERROR, 0.45f)
@@ -1522,7 +1528,12 @@ class ToeicViewModel @Inject constructor(
                     lastElapsedSec = (elapsedMs / 1000L).toInt(),
                     comboStreak = nextCombo,
                     tokensEarnedThisSession = active.tokensEarnedThisSession + earnedTok
-                )
+                ),
+                toastMessage = if (isCorrect && isSpamTooFast) {
+                    "Trả lời quá nhanh (<1.5s): không tính Xu để chống spam!"
+                } else {
+                    it.toastMessage
+                }
             )
         }
     }
@@ -2421,8 +2432,36 @@ class ToeicViewModel @Inject constructor(
         val nextIdx = check.currentIndex + 1
         if (nextIdx >= check.items.size) {
             val gateId = check.gateTargetId
-            val passThreshold = (check.items.size * 0.75).toInt().coerceAtLeast(3).coerceAtMost(check.items.size)
-            val gatePassed = gateId != null && check.passedCount >= passThreshold
+            val quizAcc = check.passedCount.toDouble() / check.items.size.coerceAtLeast(1)
+            val coverageRatio = when {
+                gateId?.startsWith("vocab_unit_") == true -> {
+                    val uIdx = gateId.removePrefix("vocab_unit_").toIntOrNull() ?: 0
+                    val st = _uiState.value
+                    val filtered = filterWords(st.words, st.selectedTopic, st.selectedCefrFilter, st.selectedPosFilter, "")
+                    val fromIdx = uIdx * VOCAB_UNIT_SIZE
+                    val toIdx = minOf(filtered.size, fromIdx + VOCAB_UNIT_SIZE)
+                    if (fromIdx < toIdx) {
+                        val unitSlice = filtered.subList(fromIdx, toIdx)
+                        val learned = learnedWordIds.value
+                        unitSlice.count { it.id in learned }.toDouble() / unitSlice.size.coerceAtLeast(1)
+                    } else 1.0
+                }
+                gateId?.startsWith("grammar_stage_") == true -> {
+                    val sIdx = gateId.removePrefix("grammar_stage_").toIntOrNull() ?: 0
+                    val st = _uiState.value
+                    val sItems = grammarStageItems(st.grammarGuides, sIdx)
+                    if (sItems.isNotEmpty()) {
+                        sItems.count { it.id in st.completedGrammarIds }.toDouble() / sItems.size
+                    } else 1.0
+                }
+                else -> 1.0
+            }
+            val masteryScore = EconomyMath.computeWeightedMasteryScore(
+                quizAccuracy = quizAcc,
+                unitCoverage = coverageRatio
+            )
+            val masteryPct = (masteryScore * 100).toInt()
+            val gatePassed = gateId != null && masteryScore >= 0.75
 
             viewModelScope.launch(Dispatchers.IO) {
                 if (check.passedCount > 0) {
@@ -2433,7 +2472,12 @@ class ToeicViewModel @Inject constructor(
                     val isPerfect = check.passedCount == check.items.size
                     val bonusXp = if (isPerfect) 150 else 100
                     val gateBaseTokens = if (isPerfect) 150 else 80
-                    val earnedTok = tokenEconomyManager.earnTokens(gateBaseTokens, "Vượt ải mở khóa ($gateId)", dailySummary.value.streakDays)
+                    val earnedTok = tokenEconomyManager.earnTokens(
+                        baseTokens = gateBaseTokens,
+                        reasonVi = "Vượt ải mở khóa ($gateId)",
+                        streakDays = dailySummary.value.streakDays,
+                        precisionMultiplier = if (isPerfect) 1.25 else 1.0
+                    )
                     repository.awardBonusXp(bonusXp, "gate-unlock-$gateId")
                     gameSoundManager.play(GameSfx.CHEST)
 
@@ -2475,12 +2519,12 @@ class ToeicViewModel @Inject constructor(
                     val badgeSpec = RewardCatalog.badges.firstOrNull { it.id == earnedBadgeId }
                     val celebration = RewardCelebrationState(
                         title = if (isPerfect) "Tuyệt đối 100%! Mở khóa thành công" else "Vượt ải 4 Kỹ năng thành công!",
-                        subtitle = "Bạn đạt ${check.passedCount}/${check.items.size} kỹ năng Nghe · Nói · Đọc · Viết.",
+                        subtitle = "Đạt ${check.passedCount}/${check.items.size} câu · Điểm Tổng hợp $masteryPct% (>= 75%).",
                         xpBonus = bonusXp,
                         unlockedBadge = badgeSpec,
                         unlockedNextLabel = nextLabel,
                         tokenBonus = earnedTok,
-                        glbModelName = "chest_gold.glb"
+                        glbModelName = "bitcoin"
                     )
 
                     _uiState.update {
@@ -2495,13 +2539,14 @@ class ToeicViewModel @Inject constructor(
                 } else {
                     if (gateId != null) {
                         val (cdMin, pityGranted) = tokenEconomyManager.recordGateFailure(gateId)
+                        val fee = EconomyMath.computeCooldownBypassFee(cdMin * 60)
                         gameSoundManager.play(GameSfx.ERROR)
                         val pityNote = if (pityGranted) " Hệ thống Pity tặng bạn 1 lượt 50/50!" else ""
                         _uiState.update {
                             it.copy(
                                 activeSectionCheck = check.copy(finished = true),
                                 wallet = tokenEconomyManager.loadWallet(),
-                                toastMessage = "Chưa đạt ải ($gateId). Hồi ${cdMin}p (hoặc dùng 20 Xu thi lại ngay).$pityNote"
+                                toastMessage = "Điểm tổng hợp $masteryPct% (cần >= 75%). Hồi ${cdMin}p (hoặc dùng $fee Xu thi lại ngay).$pityNote"
                             )
                         }
                     } else {
@@ -3142,7 +3187,7 @@ class ToeicViewModel @Inject constructor(
                 state.copy(
                     offlinePackStatus = state.offlinePackStatus.copy(
                         isUpdatingProResources = true,
-                        proUpdateMessage = "Đang kết nối kho tài nguyên 3D & ảnh HD..."
+                        proUpdateMessage = "Đang kết nối kho ảnh ngữ cảnh Full HD..."
                     )
                 )
             }
@@ -3195,8 +3240,8 @@ class ToeicViewModel @Inject constructor(
                 gameSoundManager.play(GameSfx.CHEST)
             }
             val summaryMsg = when {
-                proErr != null -> "Ảnh: +$downloadedImgs · Gói 3D Pro lỗi: $proErr"
-                else -> "Cập nhật hoàn tất: +$proOkCount tài nguyên 3D Pro & Ảnh Full HD!"
+                proErr != null -> "Ảnh: +$downloadedImgs · Gói ảnh offline lỗi: $proErr"
+                else -> "Cập nhật hoàn tất: +$proOkCount tài nguyên & Ảnh Full HD!"
             }
             _uiState.update {
                 it.copy(
@@ -3825,9 +3870,29 @@ class ToeicViewModel @Inject constructor(
         }
     }
 
+    private fun grammarStageItems(guides: List<GrammarGuide>, stageIndex: Int): List<GrammarGuide> {
+        val s1 = guides.filter { it.level.contains("400") || it.level.contains("Cơ bản", true) }
+        val s2 = guides.filter { g -> g !in s1 && (g.level.contains("550") || g.level.contains("600")) }
+        val s3 = guides.filter { g -> g !in s1 && g !in s2 && (g.level.contains("650") || g.level.contains("700")) }
+        val s4 = guides.filter { g -> g !in s1 && g !in s2 && g !in s3 }
+        val stages = listOf(s1, s2, s3, s4).filter { it.isNotEmpty() }
+        return stages.getOrElse(stageIndex) { emptyList() }
+    }
+
     fun unlockVocabUnitWithTokens(unitIndex: Int) {
+        val state = _uiState.value
+        val filtered = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, "")
+        val fromIdx = unitIndex * VOCAB_UNIT_SIZE
+        val toIdx = minOf(filtered.size, fromIdx + VOCAB_UNIT_SIZE)
+        val covRatio = if (fromIdx < toIdx) {
+            val unitSlice = filtered.subList(fromIdx, toIdx)
+            val learned = learnedWordIds.value
+            unitSlice.count { it.id in learned }.toDouble() / unitSlice.size.coerceAtLeast(1)
+        } else 0.0
+        val dynamicCost = tokenEconomyManager.getDynamicUnlockPrice(60, unitIndex, covRatio)
+
         val (ok, msg) = tokenEconomyManager.tryUnlockWithTokens(
-            tokenCost = 60,
+            tokenCost = dynamicCost,
             requiredGem = null,
             gemCost = 0,
             reasonVi = "Mở nhanh Phần ${unitIndex + 2} Từ vựng"
@@ -3841,12 +3906,12 @@ class ToeicViewModel @Inject constructor(
                     vocabUnitUnlockPromptIndex = null,
                     wallet = tokenEconomyManager.loadWallet(),
                     rewardCelebration = RewardCelebrationState(
-                        title = "Mở khóa bằng Chìa khóa Xu!",
-                        subtitle = "Chìa khóa 3D đã mở cổng sang Phần ${unitIndex + 2}.",
+                        title = "Mở khóa bằng Xu Bitcoin!",
+                        subtitle = "Đã dùng $dynamicCost Xu mở cổng sang Phần ${unitIndex + 2}.",
                         xpBonus = 0,
                         unlockedBadge = null,
                         unlockedNextLabel = "Đã mở khóa Phần ${unitIndex + 2} Từ vựng!",
-                        glbModelName = "key.glb"
+                        glbModelName = "bitcoin"
                     )
                 )
             }
@@ -3857,8 +3922,15 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun unlockGrammarStageWithTokens(stageIndex: Int) {
+        val state = _uiState.value
+        val sItems = grammarStageItems(state.grammarGuides, stageIndex)
+        val covRatio = if (sItems.isNotEmpty()) {
+            sItems.count { it.id in state.completedGrammarIds }.toDouble() / sItems.size
+        } else 0.0
+        val dynamicCost = tokenEconomyManager.getDynamicUnlockPrice(120, stageIndex, covRatio)
+
         val (ok, msg) = tokenEconomyManager.tryUnlockWithTokens(
-            tokenCost = 120,
+            tokenCost = dynamicCost,
             requiredGem = null,
             gemCost = 0,
             reasonVi = "Mở nhanh Giai đoạn ${stageIndex + 2} Ngữ pháp"
@@ -3872,11 +3944,11 @@ class ToeicViewModel @Inject constructor(
                     wallet = tokenEconomyManager.loadWallet(),
                     rewardCelebration = RewardCelebrationState(
                         title = "Mở khóa Giai đoạn Ngữ pháp!",
-                        subtitle = "Bạn đã mở cổng sang Giai đoạn ${stageIndex + 2}.",
+                        subtitle = "Đã dùng $dynamicCost Xu mở cổng sang Giai đoạn ${stageIndex + 2}.",
                         xpBonus = 0,
                         unlockedBadge = null,
                         unlockedNextLabel = "Đã mở khóa Giai đoạn ${stageIndex + 2} Ngữ pháp!",
-                        glbModelName = "key.glb"
+                        glbModelName = "bitcoin"
                     )
                 )
             }
@@ -3889,26 +3961,26 @@ class ToeicViewModel @Inject constructor(
     fun claimDailyBountyChest() {
         val earned = tokenEconomyManager.claimDailyBountyChest(dailySummary.value.streakDays)
         if (earned == null) {
-            _uiState.update { it.copy(toastMessage = "Bạn đã mở Rương Kho báu hôm nay rồi!") }
+            _uiState.update { it.copy(toastMessage = "Bạn đã nhận thưởng Mục tiêu Ngày hôm nay rồi!") }
             return
         }
         gameSoundManager.play(GameSfx.CHEST)
         syncWalletAndHandleRankUps(
             xpDelta = 30,
             extraCelebration = RewardCelebrationState(
-                title = "Mở Rương Kho báu Ngày!",
+                title = "Hoàn thành Mục tiêu Ngày!",
                 subtitle = "Chúc mừng bạn đã hoàn thành mục tiêu học hôm nay!",
                 xpBonus = 30,
                 unlockedBadge = null,
-                unlockedNextLabel = "Phần thưởng ngẫu nhiên trong rương",
+                unlockedNextLabel = "Thưởng Xu Mục tiêu hàng ngày",
                 tokenBonus = earned,
-                glbModelName = "chest_gold.glb"
+                glbModelName = "bitcoin"
             )
         )
     }
 
-    fun startFocusContract() {
-        val (ok, msg) = tokenEconomyManager.startFocusContract()
+    fun startFocusContract(stakeAmount: Int = 50) {
+        val (ok, msg) = tokenEconomyManager.startFocusContract(stakeAmount)
         if (ok) gameSoundManager.play(GameSfx.COIN) else gameSoundManager.play(GameSfx.ERROR)
         _uiState.update { it.copy(wallet = tokenEconomyManager.loadWallet(), toastMessage = msg) }
     }
@@ -3938,9 +4010,12 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun bypassCooldownWithTokensAndStart(gateId: String) {
-        if (!tokenEconomyManager.bypassGateCooldownWithTokens(gateId, 20)) {
+        val remSec = tokenEconomyManager.getGateCooldownRemainingSec(gateId)
+            .takeIf { it > 0 } ?: _uiState.value.pendingCooldownSec
+        val fee = EconomyMath.computeCooldownBypassFee(remSec)
+        if (!tokenEconomyManager.bypassGateCooldownWithTokens(gateId, fee)) {
             gameSoundManager.play(GameSfx.ERROR)
-            _uiState.update { it.copy(toastMessage = "Không đủ 20 Xu để bỏ qua thời gian hồi.") }
+            _uiState.update { it.copy(toastMessage = "Không đủ $fee Xu để bỏ qua thời gian hồi.") }
             return
         }
         gameSoundManager.play(GameSfx.COIN)

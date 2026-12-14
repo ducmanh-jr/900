@@ -3,7 +3,6 @@ package com.englishlearning.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,14 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
@@ -33,9 +30,8 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.ui.text.style.TextOverflow
-import java.io.File
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,7 +48,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,9 +64,8 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
+import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
-import com.englishlearning.app.ui.effects.CoinBitcoinIcon
-import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.database.RankLadder
@@ -85,45 +80,9 @@ fun ShopAndWalletDialog(
     uiState: ToeicUiState,
     viewModel: ToeicViewModel
 ) {
-    val context = LocalContext.current
     val wallet = uiState.wallet
     val subTab = uiState.shopSubTab
-    var previewGlb by remember { mutableStateOf("chest_gold.glb") }
-    var previewTitle by remember { mutableStateOf("Rương Kho báu 3D · Chạm để xoay 360°") }
-    val showroomItems = remember {
-        val base = mutableListOf(
-            Triple("chest_gold.glb", "Rương Báu", "Rương Kho báu 3D"),
-            Triple("mage.glb", "Pháp sư 3D", "Học giả Pháp sư · Có chuyển động"),
-            Triple("coin_stack.glb", "Kho Xu", "Kho Token 3D"),
-            Triple("shield_gold.glb", "Khiên Vàng", "Khiên Bảo vệ 3D"),
-            Triple("key.glb", "Chìa Khóa", "Chìa Mở khóa 3D"),
-            Triple("potion_green.glb", "Thuốc x2", "Thuốc Tăng tốc Token 3D"),
-            Triple("torch_lit.glb", "Ngọn Đuốc", "Ngọn Đuốc Streak 3D"),
-            Triple("banner_blue.glb", "Cờ Rank", "Cờ Huy hiệu 3D")
-        )
-        val proModels = listOf(
-            Triple("knight.glb", "Hiệp sĩ Pro", "Hiệp sĩ Giáp vàng 3D"),
-            Triple("rogue.glb", "Lữ khách Pro", "Lữ khách Bí ẩn 3D"),
-            Triple("barbarian.glb", "Chiến binh Pro", "Chiến binh Mạnh mẽ 3D"),
-            Triple("sword_shield_gold.glb", "Kiếm Khiên Pro", "Kiếm & Khiên Hoàng gia"),
-            Triple("candle_triple.glb", "Đèn Nến Pro", "Chân nến Thư viện"),
-            Triple("banner_shield_blue.glb", "Huy hiệu Pro", "Cờ Khiên Danh dự"),
-            Triple("table_study.glb", "Bàn Học Pro", "Bàn Nghiên cứu Hoàng gia"),
-            Triple("shelf_candles.glb", "Kệ Sách Pro", "Kệ Sách Tri thức"),
-            Triple("pillar_decorated.glb", "Trụ Đá Pro", "Cột Đền Danh vọng"),
-            Triple("chest_wood.glb", "Rương Gỗ Pro", "Rương Cổ điển"),
-            Triple("keyring.glb", "Chùm Chìa Pro", "Chùm Chìa khóa Ải"),
-            Triple("torch_mounted.glb", "Đuốc Tường Pro", "Ngọn Đuốc Thắp sáng"),
-            Triple("candle_lit.glb", "Nến Bàn Pro", "Ngọn Nến Tập trung"),
-            Triple("bottle_b_green.glb", "Bình Thuốc Pro", "Thuốc Năng lượng 3D")
-        )
-        proModels.forEach { entry ->
-            if (File(context.filesDir, "pro_resources/models/${entry.first}").exists()) {
-                base += entry
-            }
-        }
-        base
-    }
+    var selectedStake by remember { mutableIntStateOf(50) }
 
     Dialog(
         onDismissRequest = { viewModel.closeShopDialog() },
@@ -141,7 +100,7 @@ fun ShopAndWalletDialog(
                     },
                     title = {
                         Column {
-                            Text("Ví Token & Cửa hàng 3D", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Ví Bitcoin TOEIC & Sàn Giao dịch", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(
                                 "Rank ${wallet.currentRank.rank}: ${wallet.currentRank.titleVi} · ${wallet.totalXp} XP",
                                 style = MaterialTheme.typography.labelSmall,
@@ -181,46 +140,49 @@ fun ShopAndWalletDialog(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Real-time Google Filament 3D PBR Stage
+                        // Bitcoin Portfolio & Precision Metrics Card
                         item {
                             FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(previewTitle, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
-                                        TagPill("3D Thật")
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(200.dp)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(
-                                                Brush.radialGradient(
-                                                    listOf(Color(0xFF283462), Color(0xFF101730))
-                                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BitcoinCoin3D(size = 76.dp, spinContinuously = true)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.VerifiedUser,
+                                                contentDescription = null,
+                                                tint = if (wallet.ledgerIntegrityVerified) FluentColors.SuccessGreen else FluentColors.ErrorRed,
+                                                modifier = Modifier.size(16.dp)
                                             )
-                                    ) {
-                                        FilamentGlbStage(
-                                            assetFileName = previewGlb,
-                                            modifier = Modifier.fillMaxSize()
+                                            Text(
+                                                text = if (wallet.ledgerIntegrityVerified) "Sổ cái SHA-256 hợp lệ" else "Cảnh báo toàn vẹn sổ cái",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (wallet.ledgerIntegrityVerified) FluentColors.SuccessGreen else FluentColors.ErrorRed
+                                            )
+                                        }
+                                        CoinAmountRow(
+                                            text = "${wallet.tokens} Xu Bitcoin",
+                                            textStyle = MaterialTheme.typography.titleMedium,
+                                            textColor = FluentColors.WarningAmber,
+                                            iconSize = 20.dp
                                         )
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        showroomItems.forEach { (glb, label, title) ->
-                                            FilterChip(
-                                                selected = previewGlb == glb,
-                                                onClick = {
-                                                    previewGlb = glb
-                                                    previewTitle = title
-                                                },
-                                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            TagPill(
+                                                "Hệ số: ${wallet.currentMultiplierDisplay}x",
+                                                textColor = FluentColors.OneDriveBlueDark,
+                                                bgColor = FluentColors.SurfaceCard
+                                            )
+                                            TagPill(
+                                                "Giảm giá Rank: -${wallet.currentRank.shopDiscountPercent}%",
+                                                textColor = FluentColors.SuccessGreen,
+                                                bgColor = FluentColors.SuccessTint
                                             )
                                         }
                                     }
@@ -228,24 +190,12 @@ fun ShopAndWalletDialog(
                             }
                         }
 
-                        // Clean Coin & Inventory strip (easy to understand)
+                        // Clean Coin & Inventory strip
                         item {
                             FluentCard {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Ví Xu & Vật phẩm hỗ trợ", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("Tài sản & Công cụ Học thuật", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = FluentColors.WarningTint
-                                        ) {
-                                            CoinAmountRow(
-                                                text = "${wallet.tokens} Xu",
-                                                textColor = FluentColors.WarningAmber,
-                                                textStyle = MaterialTheme.typography.labelSmall,
-                                                iconSize = 14.dp,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
-                                        }
                                         TagPill("Khiên: ${wallet.streakFreezes}/3", textColor = FluentColors.SuccessGreen, bgColor = FluentColors.SuccessTint)
                                         TagPill("50/50: ${wallet.lifeline5050}", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
                                         if (wallet.isBoosterActive()) {
@@ -254,7 +204,7 @@ fun ShopAndWalletDialog(
                                         }
                                     }
                                     Text(
-                                        "Cách kiếm Xu đơn giản: lật & học xong mỗi từ (+3 Xu), làm đúng câu luyện tập (+5 Xu), mở Rương mỗi ngày (+60 Xu).",
+                                        "Công thức chính xác: Thu nhập = Xu gốc × Hệ số Combo tốc độ × Suy giảm biên (chống cày) × Halving theo Rank.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = FluentColors.TextSecondary
                                     )
@@ -264,27 +214,42 @@ fun ShopAndWalletDialog(
 
                         when (subTab) {
                             0 -> {
-                                // Focus Contract
+                                // Focus Contract Staking Tiers (50 / 100 / 200 Xu, +45% ROI)
                                 item {
                                     val activeToday = wallet.focusContractStake > 0
+                                    val potentialReturn = (selectedStake * 1.45).toInt()
                                     FluentCard(containerColor = FluentColors.AccentVioletTint) {
                                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Icon(Icons.Outlined.Shield, contentDescription = null, tint = FluentColors.AccentViolet)
-                                                Text("Hợp đồng Kỷ luật Hôm nay", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.AccentViolet)
+                                                Text("Hợp đồng Staking Kỷ luật (+45% Lời)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.AccentViolet)
                                             }
-                                            Text(
-                                                if (activeToday) "Đã đặt cọc ${wallet.focusContractStake} Xu. Hoàn thành mục tiêu XP ngày để nhận lại 90 Xu (nếu bỏ lỡ sẽ mất cọc)."
-                                                else "Tự chọn đặt cọc 50 Xu cam kết đạt mục tiêu XP hôm nay. Thành công nhận 90 Xu (+40 Xu lời), thất bại mất cọc!",
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
-                                            if (!activeToday) {
+                                            if (activeToday) {
+                                                val expected = (wallet.focusContractStake * 1.45).toInt()
+                                                Text(
+                                                    "Đang khóa cọc ${wallet.focusContractStake} Xu. Đạt mục tiêu XP hôm nay sẽ giải ngân $expected Xu (+${expected - wallet.focusContractStake} Xu lợi nhuận).",
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            } else {
+                                                Text(
+                                                    "Chọn mức cọc Xu cam kết đạt mục tiêu XP hôm nay. Thành công thu về +45% vốn ($potentialReturn Xu), bỏ dở sẽ tịch thu cọc:",
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    listOf(50, 100, 200).forEach { tier ->
+                                                        FilterChip(
+                                                            selected = selectedStake == tier,
+                                                            onClick = { selectedStake = tier },
+                                                            label = { Text("$tier Xu") }
+                                                        )
+                                                    }
+                                                }
                                                 Tactile3DButton(
-                                                    onClick = { viewModel.startFocusContract() },
+                                                    onClick = { viewModel.startFocusContract(selectedStake) },
                                                     topColor = FluentColors.AccentViolet,
                                                     edgeColor = Color(0xFF5B21B6)
                                                 ) {
-                                                    CoinAmountRow(text = "Đặt cọc 50 Kỷ luật ngay", textColor = Color.White, iconSize = 16.dp)
+                                                    CoinAmountRow(text = "Ký Staking $selectedStake Xu (Nhận $potentialReturn", textColor = Color.White, iconSize = 16.dp)
                                                 }
                                             }
                                         }
@@ -293,16 +258,7 @@ fun ShopAndWalletDialog(
 
                                 items(ShopCatalog.items.filter { !it.isCosmetic }, key = { it.id }) { item ->
                                     val finalPrice = wallet.discountedPrice(item.basePriceTokens)
-                                    val glb = when (item.id) {
-                                        "streak_freeze" -> "shield_gold.glb"
-                                        "booster_2x" -> "potion_green.glb"
-                                        "pack_5050" -> "key.glb"
-                                        else -> "torch_lit.glb"
-                                    }
-                                    FluentCard(onClick = {
-                                        previewGlb = glb
-                                        previewTitle = item.titleVi
-                                    }) {
+                                    FluentCard {
                                         Row(
                                             modifier = Modifier.fillMaxWidth().padding(14.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -454,7 +410,12 @@ fun ShopAndWalletDialog(
                                             ) {
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(tx.reasonVi, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                                    Text(fmt.format(Date(tx.timestampMs)), style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                                    val hashLabel = if (tx.entryHash.isNotBlank()) " · #${tx.entryHash}" else ""
+                                                    Text(
+                                                        fmt.format(Date(tx.timestampMs)) + hashLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = FluentColors.TextSecondary
+                                                    )
                                                 }
                                                 val sign = if (tx.deltaTokens > 0) "+" else ""
                                                 val color = when {

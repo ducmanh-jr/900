@@ -71,7 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.TagPill
-import com.englishlearning.app.ui.effects.FilamentGlbStage
+import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.Holographic3DCard
 import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.effects.Progress3DRing
@@ -323,41 +323,39 @@ fun DashboardScreen(
                                 }
                             }
 
-                            // Interactive 3D Companion Showcase directly on Home
+                            // Bitcoin Wallet & Precision Yield Card on Home
                             Surface(
                                 onClick = onOpenShop3D,
                                 shape = RoundedCornerShape(16.dp),
                                 color = FluentColors.SurfaceCard.copy(alpha = 0.85f),
-                                border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.22f)),
+                                border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.28f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    FilamentGlbStage(
-                                        assetFileName = "chest_gold.glb",
-                                        modifier = Modifier.size(66.dp),
-                                        interactive = true,
-                                        autoRotateSpeedDegPerSec = 42f
+                                    BitcoinCoin3D(
+                                        size = 44.dp,
+                                        spinContinuously = false
                                     )
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            "Kho báu & Hiệu ứng 3D · Vuốt để xoay",
+                                            "Ví Bitcoin TOEIC & Sàn Giao dịch",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = FluentColors.OneDriveBlueDark
                                         )
                                         Text(
-                                            "Học xong từng từ & làm bài để tích Xu mở khóa ải và đổi quà trong Cửa hàng 3D.",
+                                            "Tích lũy Xu theo Combo chuẩn xác · Mở khóa ải thông minh & Staking kỷ luật.",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = FluentColors.TextSecondary
                                         )
                                     }
-                                    TagPill("Mở 3D", textColor = Color.White, bgColor = FluentColors.OneDriveBlue)
+                                    TagPill("Ví Xu", textColor = Color.White, bgColor = FluentColors.WarningAmber)
                                 }
                             }
 
@@ -433,10 +431,9 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (goalMet && !dailyBountyClaimed) {
-                        FilamentGlbStage(
-                            assetFileName = "chest_gold.glb",
-                            modifier = Modifier.size(56.dp),
-                            interactive = false
+                        BitcoinCoin3D(
+                            size = 42.dp,
+                            spinContinuously = true
                         )
                     } else {
                         Icon(
@@ -449,9 +446,9 @@ fun DashboardScreen(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = when {
-                                dailyBountyClaimed -> "Đã nhận Rương Kho báu hôm nay"
-                                goalMet -> "Rương Kho báu Ngày đã sẵn sàng!"
-                                else -> "Rương Kho báu Ngày (${dailySummary.todayXp}/$xpTarget XP)"
+                                dailyBountyClaimed -> "Đã nhận Thưởng Mục tiêu hôm nay"
+                                goalMet -> "Thưởng Xu Mục tiêu Ngày đã sẵn sàng!"
+                                else -> "Thưởng Mục tiêu Ngày (${dailySummary.todayXp}/$xpTarget XP)"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,

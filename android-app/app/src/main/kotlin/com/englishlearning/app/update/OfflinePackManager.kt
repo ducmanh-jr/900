@@ -31,7 +31,7 @@ data class OfflinePackStatus(
     val downloadProgressCount: Int = 0,
     val downloadTotalCount: Int = 0,
     val pro3dModelCount: Int = 0,
-    val pro3dExpectedCount: Int = 14,
+    val pro3dExpectedCount: Int = 0,
     val pro3dSizeMb: Float = 0f,
     val proResourcesVersion: Int = 0,
     val isUpdatingProResources: Boolean = false,
@@ -109,9 +109,9 @@ class OfflinePackManager @Inject constructor(
             availableOfflineCount = available,
             missingImagePaths = missing,
             downloadedSizeMb = totalImgBytes / (1024f * 1024f),
-            pro3dModelCount = proModelFiles.size,
-            pro3dExpectedCount = prefs.getInt("expected_models", 14).coerceAtLeast(14),
-            pro3dSizeMb = totalProBytes / (1024f * 1024f),
+            pro3dModelCount = 0,
+            pro3dExpectedCount = 0,
+            pro3dSizeMb = 0f,
             proResourcesVersion = prefs.getInt("pro_version", 0)
         )
     }
@@ -120,7 +120,7 @@ class OfflinePackManager @Inject constructor(
         onStatus: (String) -> Unit
     ): Result<Int> = withContext(Dispatchers.IO) {
         try {
-            onStatus("Đang kiểm tra gói tài nguyên 3D & Studio mới nhất...")
+            onStatus("Đang kiểm tra gói hình ảnh Full HD mới nhất...")
             val manifestUrl = "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/resource_manifest.json?t=${System.currentTimeMillis()}"
             val conn = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
@@ -142,7 +142,7 @@ class OfflinePackManager @Inject constructor(
             val packs = root.optJSONArray("packs") ?: return@withContext Result.success(0)
 
             var totalExtracted = 0
-            var expectedModels = 14
+            var expectedModels = 0
             val proCanonical = proDir.canonicalPath
             val offlineCanonical = offlineDir.canonicalPath
 
@@ -156,7 +156,7 @@ class OfflinePackManager @Inject constructor(
                 val url = pack.optString("url", "")
                 val expectedSha = pack.optString("sha256", "")
                 val modelList = pack.optJSONArray("modelFiles")
-                if (modelList != null) expectedModels = modelList.length().coerceAtLeast(14)
+                if (modelList != null) expectedModels = modelList.length().coerceAtLeast(0)
                 if (url.isBlank()) continue
 
                 if (expectedSha.isNotBlank() && prefs.getString("pack_sha_$packId", "") == expectedSha) {

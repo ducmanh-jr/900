@@ -103,8 +103,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.englishlearning.app.ai.AiProviderMode
 import com.englishlearning.app.ai.TutorMode
 import com.englishlearning.app.ui.effects.CelebrationConfetti3DOverlay
+import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
-import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Holographic3DCard
 import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.effects.Trophy3DCoin
@@ -1183,7 +1183,7 @@ fun RewardCelebrationDialog(
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(165.dp)
+                                .height(148.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .graphicsLayer {
                                     scaleX = trophyScale
@@ -1191,11 +1191,9 @@ fun RewardCelebrationDialog(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            FilamentGlbStage(
-                                assetFileName = celebration.glbModelName,
-                                modifier = Modifier.fillMaxSize(),
-                                interactive = false,
-                                autoRotateSpeedDegPerSec = 52f
+                            BitcoinCoin3D(
+                                size = 104.dp,
+                                spinContinuously = true
                             )
                         }
 
