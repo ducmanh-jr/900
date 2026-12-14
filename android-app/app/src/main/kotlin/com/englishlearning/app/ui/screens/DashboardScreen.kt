@@ -238,12 +238,14 @@ fun DashboardScreen(
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                LottieFxBadge(
-                                                    assetName = "lottie_fire.json",
-                                                    modifier = Modifier.size(16.dp)
+                                                Icon(
+                                                    Icons.Outlined.LocalFireDepartment,
+                                                    contentDescription = null,
+                                                    tint = FluentColors.WarningAmber,
+                                                    modifier = Modifier.size(15.dp)
                                                 )
                                                 Text(
                                                     "${dailySummary.streakDays} ngày",
@@ -385,7 +387,7 @@ fun DashboardScreen(
                         ) {
                             BitcoinCoin3D(
                                 size = 54.dp,
-                                spinContinuously = true
+                                spinContinuously = goalMet && !dailyBountyClaimed
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(
@@ -411,7 +413,7 @@ fun DashboardScreen(
                                     iconSize = 19.dp
                                 )
                                 Text(
-                                    "Rank ${wallet.currentRank.rank}: ${wallet.currentRank.titleVi} · ${wallet.totalXp} XP",
+                                    "Rank ${wallet.currentRank.rank}: ${wallet.currentRank.titleVi} · ${wallet.totalXp} XP · ${dailySummary.todayXp}/$xpTarget XP hôm nay",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = FluentColors.TextSecondary
                                 )
@@ -525,64 +527,7 @@ fun DashboardScreen(
             }
         }
 
-        // TIER 2A+: Daily Bounty Chest 3D CTA
-        item {
-            val xpTarget = studyGoals.dailyTargetXp.coerceAtLeast(1)
-            val goalMet = dailySummary.todayXp >= xpTarget
-            Spatial3DCard(
-                containerColor = if (goalMet && !dailyBountyClaimed) FluentColors.WarningTint else FluentColors.SurfaceCard,
-                borderColor = if (goalMet && !dailyBountyClaimed) FluentColors.WarningAmber.copy(alpha = 0.55f) else FluentColors.SubtleBorder,
-                onClick = if (goalMet && !dailyBountyClaimed) onClaimDailyBounty else null
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (goalMet && !dailyBountyClaimed) {
-                        BitcoinCoin3D(
-                            size = 42.dp,
-                            spinContinuously = true
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (dailyBountyClaimed) Icons.Outlined.CheckCircle else Icons.Outlined.Flag,
-                            contentDescription = null,
-                            tint = if (dailyBountyClaimed) FluentColors.SuccessGreen else FluentColors.WarningAmber,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = when {
-                                dailyBountyClaimed -> "Đã nhận Thưởng Mục tiêu hôm nay"
-                                goalMet -> "Thưởng Xu Mục tiêu Ngày đã sẵn sàng!"
-                                else -> "Thưởng Mục tiêu Ngày (${dailySummary.todayXp}/$xpTarget XP)"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (goalMet && !dailyBountyClaimed) FluentColors.WarningAmber else FluentColors.TextPrimary
-                        )
-                        Text(
-                            text = when {
-                                dailyBountyClaimed -> "Hẹn gặp lại bạn ở mốc Mục tiêu Ngày mai nhé."
-                                goalMet -> "Chạm ngay để nhận thưởng Xu Bitcoin & +30 XP!"
-                                else -> "Đạt mục tiêu $xpTarget XP/ngày để nhận thưởng Xu hôm nay."
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FluentColors.TextSecondary
-                        )
-                    }
-                    if (goalMet && !dailyBountyClaimed) {
-                        TagPill("Nhận ngay", textColor = Color.White, bgColor = FluentColors.WarningAmber)
-                    }
-                }
-            }
-        }
-
-        // TIER 2B: 2x2 Bento Action Grid
+        // TIER 2B: Harmonized 2x2 Bento Action Grid (Removed duplicate Daily Bounty strip)
         item {
             val xpTarget = studyGoals.dailyTargetXp.coerceAtLeast(1)
             val xpGoalProgress = (dailySummary.todayXp.toFloat() / xpTarget).coerceIn(0f, 1f)
@@ -606,8 +551,8 @@ fun DashboardScreen(
                         title = "Cây Lộ trình",
                         subtitle = "4 Giai đoạn · Mở khóa kỹ năng",
                         icon = Icons.Outlined.AccountTree,
-                        accentColor = FluentColors.AccentViolet,
-                        tintColor = FluentColors.AccentVioletTint,
+                        accentColor = FluentColors.OneDriveBlue,
+                        tintColor = FluentColors.OneDriveBlueTint,
                         onClick = onOpenLearningTree
                     )
                 }
@@ -630,8 +575,8 @@ fun DashboardScreen(
                         title = "Đo trình độ",
                         subtitle = "Chẩn đoán nhanh & Lộ trình",
                         icon = Icons.Outlined.Quiz,
-                        accentColor = FluentColors.AccentCyan,
-                        tintColor = FluentColors.AccentCyanTint,
+                        accentColor = FluentColors.AccentTeal,
+                        tintColor = FluentColors.AccentTealTint,
                         onClick = onStartDiagnostic
                     )
                 }
@@ -1126,6 +1071,7 @@ private fun CoinEarnGuideRow(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = if (highlight) FluentColors.WarningTint else FluentColors.SurfaceCard,
+        shadowElevation = 2.dp,
         border = BorderStroke(
             1.dp,
             if (highlight) FluentColors.WarningAmber.copy(alpha = 0.65f) else FluentColors.SubtleBorder

@@ -87,6 +87,7 @@ data class PracticeSessionState(
     val shadowingSpokenText: String = "",
     val comboStreak: Int = 0,
     val eliminatedIndices: Set<Int> = emptySet(),
+    val revealedHint: Boolean = false,
     val tokensEarnedThisSession: Int = 0,
     val finished: Boolean = false
 )
@@ -119,6 +120,8 @@ data class SectionCheckState(
     val pronunciationResult: WordMatcher.MatchResult? = null,
     val spokenInput: String = "",
     val passedCount: Int = 0,
+    val onPaceCount: Int = 0,
+    val itemStartedAtMs: Long = System.currentTimeMillis(),
     val finished: Boolean = false,
     val gateTargetId: String? = null // e.g. "vocab_unit_0" or "grammar_stage_0"
 )
@@ -404,6 +407,14 @@ class ToeicViewModel @Inject constructor(
     val uiState: StateFlow<ToeicUiState> = _uiState.asStateFlow()
 
     private var mockTimerJob: Job? = null
+    @Volatile
+    private var lastUserInteractionEpochMs: Long = System.currentTimeMillis()
+    private var sessionCorrectWarmupCount: Int = 0
+    private var sessionVocabWarmupCount: Int = 0
+
+    fun markUserActivity() {
+        lastUserInteractionEpochMs = System.currentTimeMillis()
+    }
 
     init {
         loadSeedContent()
@@ -427,7 +438,8 @@ class ToeicViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val hasPerm = screenTimeTracker.hasUsageStatsPermission()
             val todayStr = java.time.LocalDate.now().toString()
-            if (addForegroundSeconds > 0) {
+            val isUserRecentlyActive = (System.currentTimeMillis() - lastUserInteractionEpochMs) <= 180_000L
+            if (addForegroundSeconds > 0 && isUserRecentlyActive) {
                 repository.addInternalSessionSeconds(addForegroundSeconds)
             }
             if (hasPerm) {
@@ -440,9 +452,9 @@ class ToeicViewModel @Inject constructor(
             val todayRec = history.firstOrNull { it.date == todayStr }
             val appMin = todayRec?.appMinutes ?: 0
             val phoneMin = todayRec?.phoneMinutes ?: appMin
-            // Reasonable cap: reward each 1h milestone up to 6h/day (600 XP) to prevent idle overnight farming
-            val completedHours = (appMin / 60).coerceIn(0, 6)
-            val newlyRewardedHour = repository.tryClaimHourlyReward(todayStr, completedHours)
+            // Anti-idle guard: hourly milestone awards require real active interaction in session
+            val completedHours = if (isUserRecentlyActive) (appMin / 60).coerceIn(0, 6) else 0
+            val newlyRewardedHour = if (completedHours > 0) repository.tryClaimHourlyReward(todayStr, completedHours) else null
 
             var celebration: RewardCelebrationState? = null
             var updatedBadges = _uiState.value.unlockedRewardBadges
@@ -692,6 +704,20 @@ class ToeicViewModel @Inject constructor(
 
     private fun syncWalletAndHandleRankUps(xpDelta: Int = 0, extraCelebration: RewardCelebrationState? = null) {
         val rankUps = if (xpDelta > 0) tokenEconomyManager.addXpAndCheckRankUps(xpDelta) else emptyList()
+        val acts = recentActivities.value
+        val todayStr = java.time.LocalDate.now().toString()
+        val yestStr = java.time.LocalDate.now().minusDays(1).toString()
+        val todayActXp = (acts.firstOrNull { it.activityDate == todayStr }?.xpEarned ?: 0) + xpDelta
+        val yestActXp = acts.firstOrNull { it.activityDate == yestStr }?.xpEarned ?: 0
+        val contractMsg = tokenEconomyManager.evaluateFocusContractIfNeeded(
+            todayXp = todayActXp,
+            dailyGoalXp = _uiState.value.studyGoals.dailyTargetXp,
+            yesterdayXp = yestActXp,
+            streakDays = dailySummary.value.streakDays
+        )
+        if (contractMsg != null) {
+            gameSoundManager.play(GameSfx.COIN)
+        }
         val updatedWallet = tokenEconomyManager.loadWallet()
         val rankCelebration = rankUps.lastOrNull()?.let { tier ->
             gameSoundManager.play(GameSfx.RANK_UP)
@@ -708,12 +734,14 @@ class ToeicViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(
                 wallet = updatedWallet,
-                rewardCelebration = extraCelebration ?: rankCelebration ?: state.rewardCelebration
+                rewardCelebration = extraCelebration ?: rankCelebration ?: state.rewardCelebration,
+                toastMessage = contractMsg ?: state.toastMessage
             )
         }
     }
 
     fun selectTab(index: Int) {
+        markUserActivity()
         ttsManager.stop()
         _uiState.update { it.copy(selectedTab = index) }
     }
@@ -1099,7 +1127,24 @@ class ToeicViewModel @Inject constructor(
         refreshSelectedWordPreviews()
     }
 
+    private fun rewardStudiedWord(word: WordItem?) {
+        if (word == null) return
+        val earnedTok = tokenEconomyManager.earnVocabWord(word.id, dailySummary.value.streakDays)
+        if (earnedTok > 0) {
+            gameSoundManager.play(GameSfx.COIN, 0.45f)
+            sessionVocabWarmupCount++
+            if (sessionVocabWarmupCount >= 5) {
+                val qw = tokenEconomyManager.tryClaimQuickWinWarmup(dailySummary.value.streakDays)
+                if (qw != null) {
+                    _uiState.update { it.copy(toastMessage = "Khởi động Thần tốc 5 từ: +$qw Xu Bitcoin thưởng nóng!") }
+                }
+            }
+        }
+        syncWalletAndHandleRankUps(xpDelta = if (earnedTok > 0) 2 else 0)
+    }
+
     fun selectWord(wordId: String) {
+        markUserActivity()
         val state = _uiState.value
         val allInBranch = filterWords(
             words = state.words,
@@ -1112,7 +1157,7 @@ class ToeicViewModel @Inject constructor(
         )
         val rawIdx = allInBranch.indexOfFirst { it.id == wordId }
         if (state.strictUnlockEnabled && !state.onlyDueWordsFilter && rawIdx >= 0 && rawIdx / VOCAB_UNIT_SIZE > state.unlockedVocabUnitMax) {
-            showToast("Phần ${rawIdx / VOCAB_UNIT_SIZE + 1} đang khóa! Hãy học xong Phần ${state.unlockedVocabUnitMax + 1} rồi kiểm tra hoặc mở bằng 60 Xu.")
+            showToast("Phần ${rawIdx / VOCAB_UNIT_SIZE + 1} đang khóa! Hãy học xong Phần ${state.unlockedVocabUnitMax + 1} rồi kiểm tra hoặc mở bằng Xu.")
             return
         }
         val filtered = accessibleWordsSlice(
@@ -1175,9 +1220,7 @@ class ToeicViewModel @Inject constructor(
         val alreadyLearned = learnedWordIds.value
         var justLearnedCurrent = false
         if (studiedWord != null && state.isCardFlipped) {
-            val earnedTok = tokenEconomyManager.earnVocabWord(studiedWord.id, dailySummary.value.streakDays)
-            if (earnedTok > 0) gameSoundManager.play(GameSfx.COIN, 0.45f)
-            syncWalletAndHandleRankUps(xpDelta = if (earnedTok > 0) 2 else 0)
+            rewardStudiedWord(studiedWord)
             if (studiedWord.id !in alreadyLearned) {
                 justLearnedCurrent = true
                 viewModelScope.launch(Dispatchers.IO) {
@@ -1218,8 +1261,15 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun flipCard() {
+        markUserActivity()
         gameSoundManager.play(GameSfx.FLIP, 0.65f)
-        _uiState.update { it.copy(isCardFlipped = !it.isCardFlipped) }
+        val state = _uiState.value
+        val flippingToBack = !state.isCardFlipped
+        _uiState.update { it.copy(isCardFlipped = flippingToBack) }
+        if (flippingToBack) {
+            val word = state.words.firstOrNull { it.id == state.selectedWordId }
+            rewardStudiedWord(word)
+        }
     }
 
     private fun refreshSelectedWordPreviews() {
@@ -1233,6 +1283,7 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun submitFsrsReview(rating: FsrsRating) {
+        markUserActivity()
         val state = _uiState.value
         val dueIds = dueWordIds.value
         val filtered = filterWords(
@@ -1246,6 +1297,7 @@ class ToeicViewModel @Inject constructor(
         )
         val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
         val word = filtered.getOrNull(idx) ?: return
+        rewardStudiedWord(word)
 
         viewModelScope.launch(Dispatchers.IO) {
             repository.recordWordReview(word.id, rating)
@@ -1482,6 +1534,7 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun selectPracticeOption(optionIndex: Int) {
+        markUserActivity()
         val active = _uiState.value.activePractice ?: return
         if (active.selectedOption != null) return
         val q = active.questions.getOrNull(active.currentIndex) ?: return
@@ -1490,7 +1543,8 @@ class ToeicViewModel @Inject constructor(
         val elapsedMs = rawElapsedMs.coerceAtLeast(500L)
         val isCorrect = optionIndex == q.correctIndex
         val nextCombo = if (isCorrect) active.comboStreak + 1 else 0
-        val isSpamTooFast = rawElapsedMs < 1500L
+        val minHumanMs = if (q.part == ToeicPart.PART_1 || q.part == ToeicPart.PART_2) 900L else 1200L
+        val isSpamTooFast = rawElapsedMs < minHumanMs
         val baseTok = if (isCorrect && !isSpamTooFast) (if (nextCombo >= 5) 8 else 5) else 0
         val precisionMult = if (baseTok > 0) {
             EconomyMath.precisionComboMultiplier(nextCombo, rawElapsedMs, q.part.targetSecondsPerQuestion)
@@ -1504,6 +1558,17 @@ class ToeicViewModel @Inject constructor(
             )
         } else 0
         if (isCorrect) gameSoundManager.play(GameSfx.COIN, 0.55f) else gameSoundManager.play(GameSfx.ERROR, 0.45f)
+
+        var quickWinNote: String? = null
+        if (isCorrect && !isSpamTooFast) {
+            sessionCorrectWarmupCount++
+            if (sessionCorrectWarmupCount >= 3) {
+                val qw = tokenEconomyManager.tryClaimQuickWinWarmup(dailySummary.value.streakDays)
+                if (qw != null) {
+                    quickWinNote = "Khởi động 3 câu chuẩn xác: +$qw Xu thưởng nóng!"
+                }
+            }
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
             repository.recordToeicAttempt(
@@ -1529,10 +1594,11 @@ class ToeicViewModel @Inject constructor(
                     comboStreak = nextCombo,
                     tokensEarnedThisSession = active.tokensEarnedThisSession + earnedTok
                 ),
-                toastMessage = if (isCorrect && isSpamTooFast) {
-                    "Trả lời quá nhanh (<1.5s): không tính Xu để chống spam!"
-                } else {
-                    it.toastMessage
+                toastMessage = when {
+                    quickWinNote != null -> quickWinNote
+                    isCorrect && isSpamTooFast ->
+                        "Phản xạ siêu nhanh! Hãy đọc kỹ tối thiểu ${minHumanMs / 1000.0}s để tích Xu chuẩn."
+                    else -> it.toastMessage
                 }
             )
         }
@@ -1569,6 +1635,7 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun nextPracticeQuestion() {
+        markUserActivity()
         val active = _uiState.value.activePractice ?: return
         ttsManager.stop()
         val nextIdx = active.currentIndex + 1
@@ -1579,13 +1646,22 @@ class ToeicViewModel @Inject constructor(
                 bonusTok = tokenEconomyManager.earnTokens(20, "Hoàn thành phiên luyện tập $acc%", dailySummary.value.streakDays)
                 gameSoundManager.play(GameSfx.CHEST)
             }
+            var extraToast: String? = null
+            if (active.sessionMode == "mistake_review" && active.correctCount > 0) {
+                tokenEconomyManager.clearCooldownsAfterReview()
+                extraToast = "Ôn Sổ lỗi tốt! Đã gỡ thời gian chờ thi mở khóa để bạn thử lại ngay."
+            } else if (active.questions.isNotEmpty()) {
+                val partLabel = active.questions.first().part.titleVi
+                extraToast = "Hoàn tất $partLabel ($acc%) · Củng cố phản xạ & điểm TOEIC dự đoán!"
+            }
             syncWalletAndHandleRankUps(xpDelta = if (bonusTok > 0) 20 else 5)
             _uiState.update {
                 it.copy(
                     activePractice = active.copy(
                         finished = true,
                         tokensEarnedThisSession = active.tokensEarnedThisSession + bonusTok
-                    )
+                    ),
+                    toastMessage = extraToast ?: it.toastMessage
                 )
             }
         } else {
@@ -1595,6 +1671,7 @@ class ToeicViewModel @Inject constructor(
                         currentIndex = nextIdx,
                         selectedOption = null,
                         eliminatedIndices = emptySet(),
+                        revealedHint = false,
                         questionStartedAtMs = System.currentTimeMillis(),
                         lastElapsedSec = 0,
                         shadowingResult = null,
@@ -1868,8 +1945,13 @@ class ToeicViewModel @Inject constructor(
             MissionAction.PART_PRACTICE -> startPartPractice(mission.targetPart ?: ToeicPart.PART_5, count = 10)
             MissionAction.SPEED_DRILL -> startPartPractice(mission.targetPart ?: ToeicPart.PART_5, count = 10, isSpeedDrill = true)
             MissionAction.MISTAKE_DRILL -> openMistakeNotebook()
-            MissionAction.MOCK_TEST -> selectTab(4)
+            MissionAction.MOCK_TEST -> openMockTestHub()
         }
+    }
+
+    fun openMockTestHub() {
+        markUserActivity()
+        _uiState.update { it.copy(selectedTab = 3, practiceHubTab = 4) }
     }
 
     // ==========================
@@ -2368,15 +2450,18 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun selectSectionCheckMcq(optionIndex: Int) {
+        markUserActivity()
         val check = _uiState.value.activeSectionCheck ?: return
         if (check.selectedOption != null) return
         val item = check.items.getOrNull(check.currentIndex) ?: return
         val ok = optionIndex == item.correctOptionIndex
+        val onPace = (System.currentTimeMillis() - check.itemStartedAtMs) <= 25_000L
         _uiState.update {
             it.copy(
                 activeSectionCheck = check.copy(
                     selectedOption = optionIndex,
-                    passedCount = check.passedCount + if (ok) 1 else 0
+                    passedCount = check.passedCount + if (ok) 1 else 0,
+                    onPaceCount = check.onPaceCount + if (ok && onPace) 1 else 0
                 )
             )
         }
@@ -2388,6 +2473,7 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun submitSectionCheckWriting() {
+        markUserActivity()
         val check = _uiState.value.activeSectionCheck ?: return
         if (check.writingPassed != null) return
         val item = check.items.getOrNull(check.currentIndex) ?: return
@@ -2395,27 +2481,32 @@ class ToeicViewModel @Inject constructor(
         if (trimmed.isEmpty()) return
         val ok = item.acceptedAnswers.any { it.equals(trimmed, ignoreCase = true) } ||
             item.expectedText.equals(trimmed, ignoreCase = true)
+        val onPace = (System.currentTimeMillis() - check.itemStartedAtMs) <= 35_000L
         _uiState.update {
             it.copy(
                 activeSectionCheck = check.copy(
                     writingPassed = ok,
-                    passedCount = check.passedCount + if (ok) 1 else 0
+                    passedCount = check.passedCount + if (ok) 1 else 0,
+                    onPaceCount = check.onPaceCount + if (ok && onPace) 1 else 0
                 )
             )
         }
     }
 
     fun evaluateSectionCheckPronunciation(spoken: String) {
+        markUserActivity()
         val check = _uiState.value.activeSectionCheck ?: return
         val item = check.items.getOrNull(check.currentIndex) ?: return
         val result = WordMatcher.match(item.expectedText, spoken)
         val alreadyPassed = check.pronunciationResult?.passed == true
+        val onPace = (System.currentTimeMillis() - check.itemStartedAtMs) <= 30_000L
         _uiState.update {
             it.copy(
                 activeSectionCheck = check.copy(
                     spokenInput = spoken,
                     pronunciationResult = result,
-                    passedCount = check.passedCount + if (!alreadyPassed && result.passed) 1 else 0
+                    passedCount = check.passedCount + if (!alreadyPassed && result.passed) 1 else 0,
+                    onPaceCount = check.onPaceCount + if (!alreadyPassed && result.passed && onPace) 1 else 0
                 )
             )
         }
@@ -2456,9 +2547,11 @@ class ToeicViewModel @Inject constructor(
                 }
                 else -> 1.0
             }
+            val speedCompliance = check.onPaceCount.toDouble() / check.items.size.coerceAtLeast(1)
             val masteryScore = EconomyMath.computeWeightedMasteryScore(
                 quizAccuracy = quizAcc,
-                unitCoverage = coverageRatio
+                unitCoverage = coverageRatio,
+                speedCompliance = speedCompliance
             )
             val masteryPct = (masteryScore * 100).toInt()
             val gatePassed = gateId != null && masteryScore >= 0.75
@@ -2563,7 +2656,8 @@ class ToeicViewModel @Inject constructor(
                         writingInput = "",
                         writingPassed = null,
                         pronunciationResult = null,
-                        spokenInput = ""
+                        spokenInput = "",
+                        itemStartedAtMs = System.currentTimeMillis()
                     )
                 )
             }
@@ -3893,8 +3987,6 @@ class ToeicViewModel @Inject constructor(
 
         val (ok, msg) = tokenEconomyManager.tryUnlockWithTokens(
             tokenCost = dynamicCost,
-            requiredGem = null,
-            gemCost = 0,
             reasonVi = "Mở nhanh Phần ${unitIndex + 2} Từ vựng"
         )
         if (ok) {
@@ -3931,8 +4023,6 @@ class ToeicViewModel @Inject constructor(
 
         val (ok, msg) = tokenEconomyManager.tryUnlockWithTokens(
             tokenCost = dynamicCost,
-            requiredGem = null,
-            gemCost = 0,
             reasonVi = "Mở nhanh Giai đoạn ${stageIndex + 2} Ngữ pháp"
         )
         if (ok) {
@@ -4001,6 +4091,24 @@ class ToeicViewModel @Inject constructor(
             it.copy(
                 wallet = tokenEconomyManager.loadWallet(),
                 activePractice = active.copy(eliminatedIndices = wrongIndices)
+            )
+        }
+    }
+
+    fun usePracticeHint() {
+        markUserActivity()
+        val active = _uiState.value.activePractice ?: return
+        if (active.selectedOption != null || active.revealedHint) return
+        if (!tokenEconomyManager.consumeHintCharge()) {
+            gameSoundManager.play(GameSfx.ERROR)
+            _uiState.update { it.copy(toastMessage = "Hết lượt Gợi ý! Hãy mua thêm trong Sàn Công cụ.") }
+            return
+        }
+        gameSoundManager.play(GameSfx.COIN, 0.5f)
+        _uiState.update {
+            it.copy(
+                wallet = tokenEconomyManager.loadWallet(),
+                activePractice = active.copy(revealedHint = true)
             )
         }
     }

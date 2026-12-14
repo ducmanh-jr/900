@@ -85,7 +85,6 @@ import com.englishlearning.app.ui.screens.LearningTreeScreen
 import com.englishlearning.app.ui.screens.MicroLessonRunnerScreen
 import com.englishlearning.app.ui.screens.MockExamRunnerScreen
 import com.englishlearning.app.ui.screens.MockResultScreen
-import com.englishlearning.app.ui.screens.MockTestScreen
 import com.englishlearning.app.ui.screens.OnboardingWelcomeDialog
 import com.englishlearning.app.ui.screens.PracticeHubScreen
 import com.englishlearning.app.ui.screens.PracticeRunnerScreen
@@ -305,16 +304,14 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         "Home" to Icons.Outlined.Home,
         "Từ vựng" to Icons.Outlined.Style,
         "Ngữ pháp" to Icons.Outlined.School,
-        "Luyện tập" to Icons.AutoMirrored.Outlined.MenuBook,
-        "Thi" to Icons.Outlined.Quiz,
+        "Luyện & Thi" to Icons.AutoMirrored.Outlined.MenuBook,
         "Cá nhân" to Icons.Outlined.Person
     )
     val titles = listOf(
         "TOEIC 990",
         "Từ vựng",
         "Ngữ pháp",
-        "Luyện tập",
-        "Thi thử",
+        "Luyện & Thi",
         "Cá nhân"
     )
 
@@ -456,16 +453,24 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             onDismissRequest = { viewModel.dismissCooldownDialog() },
             title = { Text("Đang trong thời gian hồi ải", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Bạn vừa trượt bài Thi mở khóa. Hãy ôn lại Sổ lỗi hoặc chờ thêm khoảng $mins phút để thi lại miễn phí, hoặc dùng $bypassFee Xu để thi lại ngay.")
+                Text("Hãy đợi $mins phút để thi lại miễn phí, dùng $bypassFee Xu thi lại ngay, hoặc vào Sổ lỗi sửa ít nhất 1 câu sai để mở khóa miễn phí tức thì!")
             },
             confirmButton = {
                 androidx.compose.material3.Button(onClick = { viewModel.bypassCooldownWithTokensAndStart(gateId) }) {
-                    CoinAmountRow(text = "Thi lại ngay ($bypassFee", textColor = androidx.compose.ui.graphics.Color.White, iconSize = 15.dp)
+                    CoinAmountRow(text = "Thi ngay ($bypassFee", textColor = androidx.compose.ui.graphics.Color.White, iconSize = 15.dp)
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { viewModel.dismissCooldownDialog() }) {
-                    Text("Để sau")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        viewModel.dismissCooldownDialog()
+                        viewModel.openMistakeNotebook()
+                    }) {
+                        Text("Sửa Sổ lỗi")
+                    }
+                    androidx.compose.material3.TextButton(onClick = { viewModel.dismissCooldownDialog() }) {
+                        Text("Để sau")
+                    }
                 }
             }
         )
@@ -551,31 +556,17 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                                 )
                             }
                             Surface(
-                                onClick = { viewModel.togglePreferredAccent() },
-                                shape = CircleShape,
-                                color = FluentColors.SurfaceCard,
-                                border = BorderStroke(1.dp, FluentColors.SubtleBorder)
-                            ) {
-                                Text(
-                                    text = if (uiState.preferredAccentIndex == 0) "US" else "UK",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = FluentColors.TextPrimary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            Surface(
                                 onClick = { viewModel.openShopDialog(subTab = 0) },
                                 shape = CircleShape,
                                 color = FluentColors.WarningTint,
                                 border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.45f))
                             ) {
                                 CoinAmountRow(
-                                    text = "R${uiState.wallet.currentRank.rank} · ${uiState.wallet.tokens}",
+                                    text = "${uiState.wallet.tokens}",
                                     textColor = FluentColors.WarningAmber,
                                     textStyle = MaterialTheme.typography.labelSmall,
                                     iconSize = 15.dp,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                 )
                             }
                         }
@@ -765,15 +756,11 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                         dashboard = dashboard,
                         uiState = uiState,
                         mistakes = mistakes,
-                        viewModel = viewModel
+                        viewModel = viewModel,
+                        activeMockSession = activeMockSession?.first,
+                        completedMockSessions = completedMocks
                     )
-                    4 -> MockTestScreen(
-                        uiState = uiState,
-                        activeSession = activeMockSession?.first,
-                        completedSessions = completedMocks,
-                        viewModel = viewModel
-                    )
-                    5 -> ProfileScreen(
+                    else -> ProfileScreen(
                         dashboard = dashboard,
                         uiState = uiState,
                         viewModel = viewModel,

@@ -618,7 +618,7 @@ private fun VocabResumeAndUnitsSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Lộ trình Từ vựng · Tiến độ cá nhân",
+                        "Lộ trình Từ vựng · Phủ ${((learnedCount * 100f) / totalWords).toInt()}% vốn đọc Part 5–7",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = FluentColors.OneDriveBlueDark

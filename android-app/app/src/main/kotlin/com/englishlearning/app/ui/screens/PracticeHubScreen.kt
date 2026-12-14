@@ -51,6 +51,7 @@ import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.ErrorCategory
 import com.englishlearning.core.model.MistakeRecord
+import com.englishlearning.core.model.MockTestSessionRecord
 import com.englishlearning.core.model.ToeicPart
 
 private data class PracticeLeaf(
@@ -75,7 +76,9 @@ fun PracticeHubScreen(
     dashboard: AdaptiveDashboard,
     uiState: ToeicUiState,
     mistakes: List<MistakeRecord>,
-    viewModel: ToeicViewModel
+    viewModel: ToeicViewModel,
+    activeMockSession: MockTestSessionRecord? = null,
+    completedMockSessions: List<MockTestSessionRecord> = emptyList()
 ) {
     val unresolvedCount = mistakes.count { !it.resolved }
 
@@ -90,7 +93,13 @@ fun PracticeHubScreen(
                 )
                 1 -> ListeningScreen(uiState = uiState, viewModel = viewModel)
                 2 -> ReadingScreen(uiState = uiState, viewModel = viewModel)
-                else -> MistakeNotebookScreen(uiState = uiState, mistakes = mistakes, viewModel = viewModel)
+                3 -> MistakeNotebookScreen(uiState = uiState, mistakes = mistakes, viewModel = viewModel)
+                else -> MockTestScreen(
+                    uiState = uiState,
+                    activeSession = activeMockSession,
+                    completedSessions = completedMockSessions,
+                    viewModel = viewModel
+                )
             }
         }
 
@@ -121,6 +130,11 @@ fun PracticeHubScreen(
                 selected = uiState.practiceHubTab == 3,
                 onClick = { viewModel.selectPracticeHubTab(3) },
                 label = { Text("Sổ lỗi ($unresolvedCount)") }
+            )
+            FilterChip(
+                selected = uiState.practiceHubTab == 4,
+                onClick = { viewModel.selectPracticeHubTab(4) },
+                label = { Text("Phòng Thi & Kiểm tra") }
             )
         }
     }

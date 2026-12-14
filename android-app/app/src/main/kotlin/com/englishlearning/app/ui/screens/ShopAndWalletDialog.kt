@@ -198,6 +198,7 @@ fun ShopAndWalletDialog(
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TagPill("Khiên: ${wallet.streakFreezes}/3", textColor = FluentColors.SuccessGreen, bgColor = FluentColors.SuccessTint)
                                         TagPill("50/50: ${wallet.lifeline5050}", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
+                                        TagPill("Gợi ý: ${wallet.hintCharges}", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
                                         if (wallet.isBoosterActive()) {
                                             val remMin = ((wallet.boosterExpiresAtMs - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)
                                             TagPill("x2 (${remMin}p)", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)

@@ -1,8 +1,8 @@
 {
-    "versionCode":  38,
-    "versionName":  "4.0.1",
+    "versionCode":  39,
+    "versionName":  "4.1.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "dbc0f2e463c9ec6dcc2976695f88f6538028b2026a6619a2c81da4c33fc04951",
-    "releaseNotes":  "Noi bat Trung tam Kiem Xu Bitcoin va Huong dan 4 buoc kiem coin truc tiep ngay tren Trang chu",
-    "publishedAt":  "2026-12-14T14:28:57.7051367+07:00"
+    "apkSha256":  "3ec725b4c3e342259d3a391c4a730b809dcc5d42559354a9ee0a66b5f6b36258",
+    "releaseNotes":  "Toi uu toan dien 20 diem toan hoc, tham my 5 tab va tam ly hanh vi giu nhip",
+    "publishedAt":  "2026-12-14T14:38:07.5769332+07:00"
 }

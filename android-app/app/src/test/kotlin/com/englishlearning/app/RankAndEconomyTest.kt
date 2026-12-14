@@ -108,15 +108,15 @@ class RankAndEconomyTest {
         assertTrue(mPassOnlyQuizNoStudy < 0.75)
         assertTrue(mPassWithStudy >= 0.75)
 
-        assertEquals(5, EconomyMath.computeBackoffCooldownMinutes(1))
-        assertEquals(10, EconomyMath.computeBackoffCooldownMinutes(2))
-        assertEquals(20, EconomyMath.computeBackoffCooldownMinutes(3))
-        assertEquals(40, EconomyMath.computeBackoffCooldownMinutes(4))
-        assertEquals(40, EconomyMath.computeBackoffCooldownMinutes(8))
+        assertEquals(2, EconomyMath.computeBackoffCooldownMinutes(1))
+        assertEquals(5, EconomyMath.computeBackoffCooldownMinutes(2))
+        assertEquals(10, EconomyMath.computeBackoffCooldownMinutes(3))
+        assertEquals(15, EconomyMath.computeBackoffCooldownMinutes(4))
+        assertEquals(15, EconomyMath.computeBackoffCooldownMinutes(8))
 
-        assertEquals(5, EconomyMath.computeCooldownBypassFee(30))
+        assertEquals(2, EconomyMath.computeCooldownBypassFee(30))
         assertEquals(10, EconomyMath.computeCooldownBypassFee(300))
-        assertEquals(40, EconomyMath.computeCooldownBypassFee(2400))
+        assertEquals(20, EconomyMath.computeCooldownBypassFee(2400))
     }
 
     @Test

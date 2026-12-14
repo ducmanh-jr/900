@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
@@ -420,15 +421,30 @@ fun PracticeRunnerScreen(
                     if (!isAnswered) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "Mẹo: Nhấn giữ đáp án để gạch bỏ.",
+                                "Nhấn giữ đáp án để gạch bỏ.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = FluentColors.TextSecondary,
                                 modifier = Modifier.weight(1f)
                             )
+                            OutlinedButton(
+                                onClick = { viewModel.usePracticeHint() },
+                                enabled = !state.revealedHint,
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Icon(Icons.Outlined.Lightbulb, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.WarningAmber)
+                                Spacer(Modifier.size(3.dp))
+                                Text(
+                                    "Gợi ý (${uiState.wallet.hintCharges})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.WarningAmber
+                                )
+                            }
                             OutlinedButton(
                                 onClick = { viewModel.usePracticeLifeline5050() },
                                 enabled = state.eliminatedIndices.isEmpty() && q.options.size >= 4,
@@ -437,11 +453,26 @@ fun PracticeRunnerScreen(
                                 modifier = Modifier.height(30.dp)
                             ) {
                                 Icon(Icons.Outlined.ContentCut, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.OneDriveBlueDark)
-                                Spacer(Modifier.size(4.dp))
+                                Spacer(Modifier.size(3.dp))
                                 Text(
                                     "50/50 (${uiState.wallet.lifeline5050})",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = FluentColors.OneDriveBlueDark
+                                )
+                            }
+                        }
+                        if (state.revealedHint) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = FluentColors.WarningTint,
+                                border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Gợi ý trọng tâm: ${q.tacticHint.ifBlank { q.evidence.ifBlank { q.skillTag } }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.TextPrimary,
+                                    modifier = Modifier.padding(10.dp)
                                 )
                             }
                         }

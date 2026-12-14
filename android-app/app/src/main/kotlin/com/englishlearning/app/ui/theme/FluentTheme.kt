@@ -124,10 +124,9 @@ fun FluentOneDriveTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val useDark = when {
-        activeThemeId == "theme_midnight_gold" && themeMode == 0 -> true
-        themeMode == 1 -> false
-        themeMode == 2 -> true
+    val useDark = when (themeMode) {
+        1 -> false
+        2 -> true
         else -> systemDark
     }
     FluentColors.isDark = useDark
