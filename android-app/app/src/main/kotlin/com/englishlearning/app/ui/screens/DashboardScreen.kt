@@ -352,7 +352,7 @@ fun DashboardScreen(
                                             color = FluentColors.OneDriveBlueDark
                                         )
                                         Text(
-                                            "Học xong từng từ & làm bài để tích 🪙 Xu mở khóa ải và đổi quà trong Cửa hàng 3D.",
+                                            "Học xong từng từ & làm bài để tích Xu mở khóa ải và đổi quà trong Cửa hàng 3D.",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = FluentColors.TextSecondary
                                         )

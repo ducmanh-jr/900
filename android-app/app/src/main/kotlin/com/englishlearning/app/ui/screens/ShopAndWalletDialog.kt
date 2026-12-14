@@ -68,6 +68,8 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
+import com.englishlearning.app.ui.effects.CoinAmountRow
+import com.englishlearning.app.ui.effects.CoinBitcoinIcon
 import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.theme.FluentColors
@@ -161,11 +163,11 @@ fun ShopAndWalletDialog(
                             border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.4f)),
                             modifier = Modifier.padding(end = 12.dp)
                         ) {
-                            Text(
-                                "${wallet.tokens} 🪙",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = FluentColors.WarningAmber,
+                            CoinAmountRow(
+                                text = "${wallet.tokens}",
+                                textColor = FluentColors.WarningAmber,
+                                textStyle = MaterialTheme.typography.labelLarge,
+                                iconSize = 17.dp,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -232,16 +234,27 @@ fun ShopAndWalletDialog(
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Ví Xu & Vật phẩm hỗ trợ", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TagPill("🪙 ${wallet.tokens} Xu", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
-                                        TagPill("🛡️ Khiên: ${wallet.streakFreezes}/3", textColor = FluentColors.SuccessGreen, bgColor = FluentColors.SuccessTint)
-                                        TagPill("✂️ 50/50: ${wallet.lifeline5050}", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = FluentColors.WarningTint
+                                        ) {
+                                            CoinAmountRow(
+                                                text = "${wallet.tokens} Xu",
+                                                textColor = FluentColors.WarningAmber,
+                                                textStyle = MaterialTheme.typography.labelSmall,
+                                                iconSize = 14.dp,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                        TagPill("Khiên: ${wallet.streakFreezes}/3", textColor = FluentColors.SuccessGreen, bgColor = FluentColors.SuccessTint)
+                                        TagPill("50/50: ${wallet.lifeline5050}", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
                                         if (wallet.isBoosterActive()) {
                                             val remMin = ((wallet.boosterExpiresAtMs - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)
-                                            TagPill("⚡ x2 (${remMin}p)", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
+                                            TagPill("x2 (${remMin}p)", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
                                         }
                                     }
                                     Text(
-                                        "Cách kiếm Xu đơn giản: lật & học xong mỗi từ (+3 🪙), làm đúng câu luyện tập (+5 🪙), mở Rương mỗi ngày (+60 🪙).",
+                                        "Cách kiếm Xu đơn giản: lật & học xong mỗi từ (+3 Xu), làm đúng câu luyện tập (+5 Xu), mở Rương mỗi ngày (+60 Xu).",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = FluentColors.TextSecondary
                                     )
@@ -261,8 +274,8 @@ fun ShopAndWalletDialog(
                                                 Text("Hợp đồng Kỷ luật Hôm nay", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.AccentViolet)
                                             }
                                             Text(
-                                                if (activeToday) "Đã đặt cọc ${wallet.focusContractStake} 🪙. Hoàn thành mục tiêu XP ngày để nhận lại 90 🪙 (nếu bỏ lỡ sẽ mất cọc)."
-                                                else "Tự chọn đặt cọc 50 🪙 cam kết đạt mục tiêu XP hôm nay. Thành công nhận 90 🪙 (+40 🪙 lời), thất bại mất cọc!",
+                                                if (activeToday) "Đã đặt cọc ${wallet.focusContractStake} Xu. Hoàn thành mục tiêu XP ngày để nhận lại 90 Xu (nếu bỏ lỡ sẽ mất cọc)."
+                                                else "Tự chọn đặt cọc 50 Xu cam kết đạt mục tiêu XP hôm nay. Thành công nhận 90 Xu (+40 Xu lời), thất bại mất cọc!",
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                             if (!activeToday) {
@@ -271,7 +284,7 @@ fun ShopAndWalletDialog(
                                                     topColor = FluentColors.AccentViolet,
                                                     edgeColor = Color(0xFF5B21B6)
                                                 ) {
-                                                    Text("Đặt cọc 50 🪙 Kỷ luật ngay", color = Color.White, fontWeight = FontWeight.Bold)
+                                                    CoinAmountRow(text = "Đặt cọc 50 Kỷ luật ngay", textColor = Color.White, iconSize = 16.dp)
                                                 }
                                             }
                                         }
@@ -305,7 +318,7 @@ fun ShopAndWalletDialog(
                                                 colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
                                                 shape = RoundedCornerShape(10.dp)
                                             ) {
-                                                Text("$finalPrice 🪙", fontWeight = FontWeight.Bold)
+                                                CoinAmountRow(text = "$finalPrice", textColor = Color.White, iconSize = 15.dp)
                                             }
                                         }
                                     }
@@ -355,13 +368,14 @@ fun ShopAndWalletDialog(
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Text("Rank ${tier.rank} · ${tier.titleVi} (${tier.minXp} XP)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                                     Text(tier.unlockFeatureVi, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                                                    Text(
-                                                        "Thưởng: +${tier.bonusTokens} 🪙" +
-                                                            (if (tier.bonus5050 > 0) " +${tier.bonus5050} 50/50" else "") +
-                                                            (if (tier.bonusFreeze > 0) " +${tier.bonusFreeze} Khiên" else ""),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = FluentColors.WarningAmber,
-                                                        fontWeight = FontWeight.SemiBold
+                                                    CoinAmountRow(
+                                                        text = "Thưởng: +${tier.bonusTokens}" +
+                                                            (if (tier.bonus5050 > 0) " · +${tier.bonus5050} 50/50" else "") +
+                                                            (if (tier.bonusFreeze > 0) " · +${tier.bonusFreeze} Khiên" else ""),
+                                                        textStyle = MaterialTheme.typography.labelSmall,
+                                                        textColor = FluentColors.WarningAmber,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        iconSize = 13.dp
                                                     )
                                                 }
                                             }
@@ -408,13 +422,11 @@ fun ShopAndWalletDialog(
                                                 ),
                                                 shape = RoundedCornerShape(10.dp)
                                             ) {
-                                                Text(
-                                                    when {
-                                                        equipped -> "Đang dùng"
-                                                        owned -> "Trang bị"
-                                                        else -> "$price 🪙"
-                                                    }
-                                                )
+                                                when {
+                                                    equipped -> Text("Đang dùng")
+                                                    owned -> Text("Trang bị")
+                                                    else -> CoinAmountRow(text = "$price", textColor = Color.White, iconSize = 15.dp)
+                                                }
                                             }
                                         }
                                     }
@@ -450,7 +462,12 @@ fun ShopAndWalletDialog(
                                                     tx.deltaTokens < 0 -> FluentColors.ErrorRed
                                                     else -> FluentColors.TextSecondary
                                                 }
-                                                Text("$sign${tx.deltaTokens} 🪙", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color)
+                                                CoinAmountRow(
+                                                    text = "$sign${tx.deltaTokens}",
+                                                    textStyle = MaterialTheme.typography.titleSmall,
+                                                    textColor = color,
+                                                    iconSize = 15.dp
+                                                )
                                             }
                                         }
                                     }

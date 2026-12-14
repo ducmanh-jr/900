@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Flag
@@ -295,7 +296,7 @@ fun PracticeRunnerScreen(
                     TagPill("Mức ${q.difficulty}", textColor = FluentColors.TextSecondary, bgColor = FluentColors.SubtleSurface)
                     if (state.comboStreak >= 2) {
                         TagPill(
-                            text = if (state.comboStreak >= 3) "🔥 Fever x1.5 (${state.comboStreak})" else "⚡ ${state.comboStreak}",
+                            text = if (state.comboStreak >= 3) "Combo ${state.comboStreak} (x1.5)" else "Chuỗi ${state.comboStreak}",
                             textColor = FluentColors.WarningAmber,
                             bgColor = FluentColors.WarningTint
                         )
@@ -435,8 +436,10 @@ fun PracticeRunnerScreen(
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                                 modifier = Modifier.height(30.dp)
                             ) {
+                                Icon(Icons.Outlined.ContentCut, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.OneDriveBlueDark)
+                                Spacer(Modifier.size(4.dp))
                                 Text(
-                                    "✂️ 50/50 (${uiState.wallet.lifeline5050})",
+                                    "50/50 (${uiState.wallet.lifeline5050})",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = FluentColors.OneDriveBlueDark
                                 )
@@ -907,7 +910,7 @@ fun MockExamRunnerScreen(
                                 border = BorderStroke(1.dp, if (flagged) FluentColors.WarningAmber else FluentColors.SubtleBorder)
                             ) {
                                 Text(
-                                    text = if (flagged) "${idx + 1}⚑" else "${idx + 1}",
+                                    text = if (flagged) "${idx + 1}*" else "${idx + 1}",
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
@@ -1813,7 +1816,7 @@ fun SectionCheckRunnerScreen(
                                 color = FluentColors.OneDriveBlueDark
                             )
                             Text(
-                                "Vượt qua tất cả bài kiểm tra để mở khóa ải mới + Rương 🪙.",
+                                "Vượt qua tất cả bài kiểm tra để mở khóa ải mới và nhận thưởng Xu.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = FluentColors.TextSecondary
                             )

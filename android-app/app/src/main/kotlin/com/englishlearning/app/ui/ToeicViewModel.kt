@@ -473,7 +473,7 @@ class ToeicViewModel @Inject constructor(
                     subtitle = "Hệ thống tự động ghi nhận thời gian học tập trung của bạn và trao thưởng mốc $newlyRewardedHour giờ.",
                     xpBonus = xp,
                     unlockedBadge = badgeSpec,
-                    unlockedNextLabel = "Mốc tiếp theo: ${newlyRewardedHour + 1} giờ (+100 XP · +120 🪙)",
+                    unlockedNextLabel = "Mốc tiếp theo: ${newlyRewardedHour + 1} giờ (+100 XP · +120 Xu)",
                     tokenBonus = earnedTok,
                     glbModelName = "coin_stack.glb"
                 )
@@ -510,7 +510,7 @@ class ToeicViewModel @Inject constructor(
                                 downloadedApkPath = cachedFile.absolutePath,
                                 updateDownloadProgress = 100,
                                 showUpdateDialog = !silent,
-                                toastMessage = if (silent) "✨ Đã tải sẵn bản mới v${res.info.versionName}. Chạm thanh thông báo để cài đặt!" else it.toastMessage
+                                toastMessage = if (silent) "Đã tải sẵn bản mới v${res.info.versionName}. Chạm thanh thông báo để cài đặt!" else it.toastMessage
                             )
                         }
                     } else {
@@ -699,7 +699,7 @@ class ToeicViewModel @Inject constructor(
                 subtitle = "Chúc mừng bạn đã vượt mốc ${tier.minXp} XP! ${tier.unlockFeatureVi}.",
                 xpBonus = 0,
                 unlockedBadge = null,
-                unlockedNextLabel = "Thưởng: +${tier.bonusTokens} 🪙",
+                unlockedNextLabel = "Thưởng: +${tier.bonusTokens} Xu",
                 tokenBonus = tier.bonusTokens,
                 glbModelName = "coin_stack.glb"
             )
@@ -985,7 +985,7 @@ class ToeicViewModel @Inject constructor(
     ) {
         val state = _uiState.value
         if (state.strictUnlockEnabled && unitIndex > state.unlockedVocabUnitMax) {
-            showToast("Hãy hoàn thành Unit ${state.unlockedVocabUnitMax + 1} rồi Kiểm tra hoặc dùng 60 🪙 để mở Unit ${unitIndex + 1}!")
+            showToast("Hãy hoàn thành Unit ${state.unlockedVocabUnitMax + 1} rồi Kiểm tra hoặc dùng 60 Xu để mở Unit ${unitIndex + 1}!")
             return
         }
         val learned = learnedWordIds.value
@@ -1111,7 +1111,7 @@ class ToeicViewModel @Inject constructor(
         )
         val rawIdx = allInBranch.indexOfFirst { it.id == wordId }
         if (state.strictUnlockEnabled && !state.onlyDueWordsFilter && rawIdx >= 0 && rawIdx / VOCAB_UNIT_SIZE > state.unlockedVocabUnitMax) {
-            showToast("Phần ${rawIdx / VOCAB_UNIT_SIZE + 1} đang khóa! Hãy học xong Phần ${state.unlockedVocabUnitMax + 1} rồi kiểm tra hoặc mở bằng 60 🪙.")
+            showToast("Phần ${rawIdx / VOCAB_UNIT_SIZE + 1} đang khóa! Hãy học xong Phần ${state.unlockedVocabUnitMax + 1} rồi kiểm tra hoặc mở bằng 60 Xu.")
             return
         }
         val filtered = accessibleWordsSlice(
@@ -1793,7 +1793,7 @@ class ToeicViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     activeMock = null,
-                    toastMessage = "+$earnedTok 🪙 từ bài thi ${savedRecord.mode.titleVi}!",
+                    toastMessage = "+$earnedTok Xu từ bài thi ${savedRecord.mode.titleVi}!",
                     mockResult = MockResultSummary(
                         mode = savedRecord.mode,
                         questions = mock.questions,
@@ -2496,12 +2496,12 @@ class ToeicViewModel @Inject constructor(
                     if (gateId != null) {
                         val (cdMin, pityGranted) = tokenEconomyManager.recordGateFailure(gateId)
                         gameSoundManager.play(GameSfx.ERROR)
-                        val pityNote = if (pityGranted) " Hệ thống Pity tặng bạn 1 lượt ✂️ 50/50!" else ""
+                        val pityNote = if (pityGranted) " Hệ thống Pity tặng bạn 1 lượt 50/50!" else ""
                         _uiState.update {
                             it.copy(
                                 activeSectionCheck = check.copy(finished = true),
                                 wallet = tokenEconomyManager.loadWallet(),
-                                toastMessage = "Chưa đạt ải ($gateId). Hồi ${cdMin}p (hoặc dùng 20 🪙 thi lại ngay).$pityNote"
+                                toastMessage = "Chưa đạt ải ($gateId). Hồi ${cdMin}p (hoặc dùng 20 Xu thi lại ngay).$pityNote"
                             )
                         }
                     } else {
@@ -3284,7 +3284,7 @@ class ToeicViewModel @Inject constructor(
                 repository.awardBonusXp(20, "grammar-$id")
             }
             syncWalletAndHandleRankUps(xpDelta = 20)
-            _uiState.update { it.copy(toastMessage = "+$earnedTok 🪙 · +20 XP!") }
+            _uiState.update { it.copy(toastMessage = "+$earnedTok Xu · +20 XP!") }
         }
     }
 
@@ -3940,7 +3940,7 @@ class ToeicViewModel @Inject constructor(
     fun bypassCooldownWithTokensAndStart(gateId: String) {
         if (!tokenEconomyManager.bypassGateCooldownWithTokens(gateId, 20)) {
             gameSoundManager.play(GameSfx.ERROR)
-            _uiState.update { it.copy(toastMessage = "Không đủ 20 🪙 để bỏ qua thời gian hồi.") }
+            _uiState.update { it.copy(toastMessage = "Không đủ 20 Xu để bỏ qua thời gian hồi.") }
             return
         }
         gameSoundManager.play(GameSfx.COIN)

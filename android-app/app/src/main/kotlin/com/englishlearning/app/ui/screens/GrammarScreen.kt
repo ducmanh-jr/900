@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.School
@@ -83,6 +84,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.CoinAmountRow
 import com.englishlearning.app.ui.effects.PulseHaloNode
 import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.ToeicUiState
@@ -406,9 +408,13 @@ private fun GrammarTreeRoadmapSection(
                                             border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.55f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text(
-                                                "🔑 Mở nhanh GĐ ${stageIdx + 2}: 120 🪙",
-                                                color = FluentColors.WarningAmber
+                                            Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp), tint = FluentColors.WarningAmber)
+                                            Spacer(Modifier.width(6.dp))
+                                            CoinAmountRow(
+                                                text = "Mở nhanh GĐ ${stageIdx + 2}: 120",
+                                                textColor = FluentColors.WarningAmber,
+                                                textStyle = MaterialTheme.typography.labelLarge,
+                                                iconSize = 16.dp
                                             )
                                         }
                                     }

@@ -44,7 +44,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,6 +55,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -61,7 +65,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -701,4 +707,124 @@ fun LottieFxBadge(
         progress = { progress },
         modifier = modifier
     )
+}
+
+/**
+ * Custom metallic gold vector coin icon modeled after Bitcoin's iconic circular emblem:
+ * specular gold gradient disc, engraved rim, and tilted double-barred ₿ monogram.
+ */
+@Composable
+fun CoinBitcoinIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val d = this.size.minDimension
+        val r = d * 0.5f
+        val center = Offset(r, r)
+
+        drawCircle(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFDE68A), Color(0xFFD97706), Color(0xFF92400E)),
+                start = Offset(0f, 0f),
+                end = Offset(d, d)
+            ),
+            radius = r,
+            center = center
+        )
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706)),
+                center = Offset(d * 0.34f, d * 0.30f),
+                radius = d * 0.72f
+            ),
+            radius = r * 0.88f,
+            center = center
+        )
+
+        drawCircle(
+            color = Color(0xFFFFFBEB).copy(alpha = 0.55f),
+            radius = r * 0.76f,
+            center = center,
+            style = Stroke(width = (d * 0.04f).coerceAtLeast(0.8f))
+        )
+
+        rotate(degrees = -12f, pivot = center) {
+            val sw = (d * 0.085f).coerceAtLeast(1.2f)
+            val glyphColor = Color(0xFFFFFBEB)
+            val shadowColor = Color(0xFF92400E).copy(alpha = 0.45f)
+
+            fun drawMonogram(dx: Float, dy: Float, tint: Color) {
+                val ox = center.x + dx
+                val oy = center.y + dy
+                val halfH = d * 0.23f
+                val leftX = ox - d * 0.11f
+                val midX = ox + d * 0.02f
+                val bowRTop = d * 0.095f
+                val bowRBot = d * 0.105f
+
+                val barX1 = ox - d * 0.05f
+                val barX2 = ox + d * 0.04f
+                drawLine(tint, Offset(barX1, oy - halfH - d * 0.07f), Offset(barX1, oy - halfH), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+                drawLine(tint, Offset(barX2, oy - halfH - d * 0.07f), Offset(barX2, oy - halfH), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+                drawLine(tint, Offset(barX1, oy + halfH), Offset(barX1, oy + halfH + d * 0.07f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+                drawLine(tint, Offset(barX2, oy + halfH), Offset(barX2, oy + halfH + d * 0.07f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(leftX, oy - halfH)
+                    lineTo(leftX, oy + halfH)
+                    moveTo(leftX, oy - halfH)
+                    lineTo(midX, oy - halfH)
+                    cubicTo(
+                        midX + bowRTop * 1.45f, oy - halfH,
+                        midX + bowRTop * 1.45f, oy - d * 0.01f,
+                        midX, oy - d * 0.01f
+                    )
+                    lineTo(leftX, oy - d * 0.01f)
+                    moveTo(leftX, oy - d * 0.01f)
+                    lineTo(midX + d * 0.02f, oy - d * 0.01f)
+                    cubicTo(
+                        midX + bowRBot * 1.55f, oy - d * 0.01f,
+                        midX + bowRBot * 1.55f, oy + halfH,
+                        midX + d * 0.02f, oy + halfH
+                    )
+                    lineTo(leftX, oy + halfH)
+                }
+                drawPath(
+                    path = path,
+                    color = tint,
+                    style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+            }
+
+            drawMonogram(d * 0.02f, d * 0.025f, shadowColor)
+            drawMonogram(0f, 0f, glyphColor)
+        }
+    }
+}
+
+@Composable
+fun CoinAmountRow(
+    text: String,
+    textColor: Color = Color(0xFFD97706),
+    textStyle: TextStyle = MaterialTheme.typography.labelLarge,
+    fontWeight: FontWeight = FontWeight.Bold,
+    iconSize: Dp = 16.dp,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = text,
+            style = textStyle,
+            fontWeight = fontWeight,
+            color = textColor,
+            maxLines = 1
+        )
+        CoinBitcoinIcon(size = iconSize)
+    }
 }

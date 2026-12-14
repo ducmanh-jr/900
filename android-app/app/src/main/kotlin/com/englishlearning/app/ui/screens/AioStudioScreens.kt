@@ -103,6 +103,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.englishlearning.app.ai.AiProviderMode
 import com.englishlearning.app.ai.TutorMode
 import com.englishlearning.app.ui.effects.CelebrationConfetti3DOverlay
+import com.englishlearning.app.ui.effects.CoinAmountRow
 import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Holographic3DCard
 import com.englishlearning.app.ui.effects.Tactile3DButton
@@ -1231,11 +1232,12 @@ fun RewardCelebrationDialog(
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (celebration.tokenBonus > 0) {
-                                        Text(
-                                            "+${celebration.tokenBonus} 🪙 Token",
-                                            style = MaterialTheme.typography.titleMedium,
+                                        CoinAmountRow(
+                                            text = "+${celebration.tokenBonus}",
+                                            textColor = FluentColors.WarningAmber,
+                                            textStyle = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = FluentColors.WarningAmber
+                                            iconSize = 20.dp
                                         )
                                     }
                                     if (celebration.xpBonus > 0) {
@@ -1660,7 +1662,7 @@ fun AiTutorDialog(
                                         }
                                         if (quiz.selectedIndex != null) {
                                             Text(
-                                                text = (if (quiz.selectedIndex == quiz.correctIndex) "✅ Chính xác! (+10 XP) " else "❌ Chưa đúng. ") + quiz.explanationVi,
+                                                text = (if (quiz.selectedIndex == quiz.correctIndex) "Chính xác! (+10 XP) " else "Chưa đúng. ") + quiz.explanationVi,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (quiz.selectedIndex == quiz.correctIndex) FluentColors.SuccessGreen else FluentColors.ErrorRed
                                             )
@@ -1856,7 +1858,7 @@ fun AllDaysUsageDialog(
                                     trackColor = FluentColors.SubtleSurface
                                 )
                                 if (rec.rewardedHours > 0) {
-                                    Text("🏆 Đã nhận thưởng ${rec.rewardedHours} mốc giờ (+${rec.rewardedHours * 100} XP)", style = MaterialTheme.typography.labelSmall, color = FluentColors.WarningAmber, fontWeight = FontWeight.SemiBold)
+                                    Text("Đã nhận thưởng ${rec.rewardedHours} mốc giờ (+${rec.rewardedHours * 100} XP)", style = MaterialTheme.typography.labelSmall, color = FluentColors.WarningAmber, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }

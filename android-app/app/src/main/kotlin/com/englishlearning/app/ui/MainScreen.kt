@@ -102,6 +102,7 @@ import com.englishlearning.app.ui.screens.TapWordLookupDialog
 import com.englishlearning.app.ui.screens.TextVocabExtractorDialog
 import com.englishlearning.app.ui.screens.VisualContextStudioDialog
 import com.englishlearning.app.ui.screens.VocabularyScreen
+import com.englishlearning.app.ui.effects.CoinAmountRow
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.ui.theme.FluentOneDriveTheme
 import com.englishlearning.core.model.MockTestMode
@@ -454,11 +455,11 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             onDismissRequest = { viewModel.dismissCooldownDialog() },
             title = { Text("Đang trong thời gian hồi ải", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Bạn vừa trượt bài Thi mở khóa. Hãy ôn lại Sổ lỗi hoặc chờ thêm khoảng $mins phút để thi lại miễn phí, hoặc dùng 20 🪙 để thi lại ngay.")
+                Text("Bạn vừa trượt bài Thi mở khóa. Hãy ôn lại Sổ lỗi hoặc chờ thêm khoảng $mins phút để thi lại miễn phí, hoặc dùng 20 Xu để thi lại ngay.")
             },
             confirmButton = {
                 androidx.compose.material3.Button(onClick = { viewModel.bypassCooldownWithTokensAndStart(gateId) }) {
-                    Text("Thi lại ngay (20 🪙)")
+                    CoinAmountRow(text = "Thi lại ngay (20", textColor = androidx.compose.ui.graphics.Color.White, iconSize = 15.dp)
                 }
             },
             dismissButton = {
@@ -568,12 +569,12 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                                 color = FluentColors.WarningTint,
                                 border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.45f))
                             ) {
-                                Text(
-                                    text = "R${uiState.wallet.currentRank.rank} · ${uiState.wallet.tokens} 🪙",
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = FluentColors.WarningAmber,
-                                    fontWeight = FontWeight.Bold
+                                CoinAmountRow(
+                                    text = "R${uiState.wallet.currentRank.rank} · ${uiState.wallet.tokens}",
+                                    textColor = FluentColors.WarningAmber,
+                                    textStyle = MaterialTheme.typography.labelSmall,
+                                    iconSize = 15.dp,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -664,7 +665,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     ) {
                         Text(
                             text = if (isReady) {
-                                "✨ Đã tải xong v${updInfo.versionName} · Chạm để Cài đặt & Khởi động lại!"
+                                "Đã tải xong v${updInfo.versionName} · Chạm để Cài đặt & Khởi động lại!"
                             } else {
                                 "Đang tự động cập nhật v${updInfo.versionName} (${uiState.updateDownloadProgress}%) · Bạn cứ học bình thường"
                             },

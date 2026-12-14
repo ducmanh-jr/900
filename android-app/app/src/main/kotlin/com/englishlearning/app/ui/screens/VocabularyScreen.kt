@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
@@ -79,6 +80,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
@@ -86,6 +88,7 @@ import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
 import com.englishlearning.app.ui.WordIllustration
+import com.englishlearning.app.ui.effects.CoinAmountRow
 import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.FsrsRating
@@ -166,7 +169,7 @@ fun VocabularyScreen(
                         interactive = false
                     )
                     Text(
-                        "Bạn đã học xong các từ trong Phần ${promptUnitIdx + 1}. Làm bài kiểm tra nhanh 4 câu để mở Phần ${promptUnitIdx + 2} miễn phí (+40 🪙), hoặc dùng 60 🪙 mở ngay!"
+                        "Bạn đã học xong các từ trong Phần ${promptUnitIdx + 1}. Làm bài kiểm tra nhanh 4 câu để mở Phần ${promptUnitIdx + 2} miễn phí (+40 Xu), hoặc dùng 60 Xu mở ngay!"
                     )
                 }
             },
@@ -178,7 +181,7 @@ fun VocabularyScreen(
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = { viewModel.unlockVocabUnitWithTokens(promptUnitIdx) }) {
-                        Text("Mở bằng 60 🪙")
+                        CoinAmountRow(text = "Mở bằng 60", textColor = FluentColors.WarningAmber, iconSize = 15.dp)
                     }
                     TextButton(onClick = { viewModel.dismissVocabUnlockPrompt() }) {
                         Text("Kiểm tra sau")
@@ -264,7 +267,7 @@ fun VocabularyScreen(
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Text("Mở nhanh 60 🪙")
+                                            CoinAmountRow(text = "Mở nhanh 60", textColor = FluentColors.WarningAmber, iconSize = 14.dp)
                                         }
                                     } else {
                                         OutlinedButton(
@@ -778,10 +781,13 @@ private fun VocabResumeAndUnitsSection(
                                             border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.55f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text(
-                                                "🔑 Mở nhanh Phần ${uIdx + 2}: 60 🪙",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = FluentColors.WarningAmber
+                                            Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(15.dp), tint = FluentColors.WarningAmber)
+                                            Spacer(Modifier.width(4.dp))
+                                            CoinAmountRow(
+                                                text = "Mở nhanh Phần ${uIdx + 2}: 60",
+                                                textColor = FluentColors.WarningAmber,
+                                                textStyle = MaterialTheme.typography.labelSmall,
+                                                iconSize = 14.dp
                                             )
                                         }
                                     }

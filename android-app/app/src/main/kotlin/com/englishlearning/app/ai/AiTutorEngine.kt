@@ -389,7 +389,7 @@ class AiTutorEngine @Inject constructor(
                     "Từ \"${matchedWord.lemma}\" (${matchedWord.pos} · ${matchedWord.ipaUs.ifBlank { matchedWord.ipaUk }}) có nghĩa là gì?"
                 }
                 return TutorReply(
-                    text = "📝 Mini-Quiz Từ vựng TOEIC:",
+                    text = "Mini-Quiz Từ vựng TOEIC:",
                     badge = "Quiz Tương tác (Offline)",
                     englishAudioText = matchedWord.exampleEn.ifBlank { matchedWord.lemma },
                     quiz = TutorQuizItem(
@@ -430,7 +430,7 @@ class AiTutorEngine @Inject constructor(
         }
 
         return TutorReply(
-            text = if (guide != null) "📝 Mini-Quiz Ngữ pháp (${guide.title}):" else "📝 Mini-Quiz TOEIC:",
+            text = if (guide != null) "Mini-Quiz Ngữ pháp (${guide.title}):" else "Mini-Quiz TOEIC:",
             badge = "Quiz Tương tác (Offline)",
             englishAudioText = guide?.exampleEn,
             quiz = fallbackQuiz
@@ -476,11 +476,11 @@ class AiTutorEngine @Inject constructor(
         }
         if (grammarHit != null) {
             val text = buildString {
-                appendLine("📘 Chuyên đề: ${grammarHit.title} (${grammarHit.level})")
+                appendLine("[Chuyên đề] ${grammarHit.title} (${grammarHit.level})")
                 appendLine("• Công thức: ${grammarHit.formula}")
                 appendLine("• Ví dụ: ${grammarHit.exampleEn}")
                 appendLine("  → ${grammarHit.exampleVi}")
-                if (grammarHit.pitfall.isNotBlank()) append("⚠️ Bẫy hay gặp: ${grammarHit.pitfall}")
+                if (grammarHit.pitfall.isNotBlank()) append("[Lưu ý bẫy hay gặp] ${grammarHit.pitfall}")
             }.trim()
             return TutorReply(text = text, badge = "Gia sư Ngữ pháp (Offline)", englishAudioText = grammarHit.exampleEn)
         }
@@ -490,7 +490,7 @@ class AiTutorEngine @Inject constructor(
         }
         if (tacticalHit != null) {
             return TutorReply(
-                text = "🎯 ${tacticalHit.title} (${tacticalHit.category}):\n${tacticalHit.ruleVi}\nVD: ${tacticalHit.exampleEn}",
+                text = "[Chiến thuật] ${tacticalHit.title} (${tacticalHit.category}):\n${tacticalHit.ruleVi}\nVD: ${tacticalHit.exampleEn}",
                 badge = "Chiến thuật TOEIC (Offline)",
                 englishAudioText = tacticalHit.exampleEn
             )
@@ -508,7 +508,7 @@ class AiTutorEngine @Inject constructor(
                 val col = collocations.firstOrNull { it.phrase.contains(w.lemma, true) }
                 val para = paraphrases.firstOrNull { it.termA.contains(w.lemma, true) || it.termB.contains(w.lemma, true) }
                 val text = buildString {
-                    appendLine("📖 ${w.lemma} (${w.pos}) · ${w.cefrLevel}")
+                    appendLine("[Từ vựng] ${w.lemma} (${w.pos}) · ${w.cefrLevel}")
                     appendLine("• IPA: US ${w.ipaUs.ifBlank { w.ipaUk }} | UK ${w.ipaUk.ifBlank { w.ipaUs }}")
                     appendLine("• Nghĩa: ${w.viMeaning}")
                     if (w.exampleEn.isNotBlank()) appendLine("• VD: ${w.exampleEn} (${w.exampleVi})")
@@ -588,15 +588,15 @@ class AiTutorEngine @Inject constructor(
             .map { "${it.key} → ${it.value}" }
 
         val replyText = buildString {
-            appendLine("✍️ Kết quả kiểm tra câu:")
+            appendLine("[Kiểm tra câu]")
             if (issues.isEmpty()) {
-                appendLine("✅ Cấu trúc cơ bản ổn, không phát hiện lỗi ngữ pháp phổ biến.")
+                appendLine("• Cấu trúc cơ bản ổn, không phát hiện lỗi ngữ pháp phổ biến.")
             } else {
-                issues.forEachIndexed { i, err -> appendLine("${i + 1}. ⚠️ $err") }
-                appendLine("➡️ Câu gợi ý: \"$corrected\"")
+                issues.forEachIndexed { i, err -> appendLine("${i + 1}. Lưu ý: $err") }
+                appendLine("• Câu gợi ý: \"$corrected\"")
             }
             if (upgradeHints.isNotEmpty()) {
-                append("💎 Nâng band TOEIC Business: ${upgradeHints.joinToString(", ")}")
+                append("• Nâng band TOEIC Business: ${upgradeHints.joinToString(", ")}")
             }
         }.trim()
 
@@ -638,7 +638,7 @@ class AiTutorEngine @Inject constructor(
         val hitPara = paraphrases.firstOrNull { lower.contains(it.termA.lowercase()) || lower.contains(it.termB.lowercase()) }
 
         val text = buildString {
-            appendLine("🔍 Phân tích câu: \"$sentence\"")
+            appendLine("[Phân tích câu] \"$sentence\"")
             if (patterns.isNotEmpty()) appendLine("• Cấu trúc phát hiện: ${patterns.joinToString(", ")}")
             if (vocabBreakdown.isNotEmpty()) {
                 appendLine("• Từ vựng trọng tâm:")
@@ -680,7 +680,7 @@ class AiTutorEngine @Inject constructor(
             )
         }
         return TutorReply(
-            text = "🗣️ Partner: \"$aiEn\"\n\n💡 $hintVi\n\"$suggestEn\"",
+            text = "Partner: \"$aiEn\"\n\nGợi ý: $hintVi\n\"$suggestEn\"",
             badge = "Hội thoại Công sở (Offline)",
             englishAudioText = aiEn
         )
@@ -694,14 +694,14 @@ class AiTutorEngine @Inject constructor(
             .take(3)
             .joinToString(", ") { "Part ${it.part.code} (${it.accuracyPercent}%)" }
         val text = buildString {
-            appendLine("📊 Lộ trình cá nhân hóa của bạn:")
+            appendLine("[Lộ trình cá nhân hóa của bạn]")
             appendLine("• Điểm ước tính: ${score.totalScore} / ${score.targetScore} (${score.stage.labelVi})")
             appendLine("• Từ đến hạn ôn FSRS: ${dashboard.dueVocabCount} từ · Lỗi chưa xử lý: ${dashboard.unresolvedMistakesCount} câu")
             if (weakParts.isNotBlank()) appendLine("• Part ưu tiên cải thiện: $weakParts")
             dashboard.topErrorCategory?.let {
                 appendLine("• Lỗi hay gặp nhất: ${it.labelVi} — ${it.adviceVi}")
             }
-            appendLine("📅 Kế hoạch 7 ngày gợi ý:")
+            appendLine("[Kế hoạch 7 ngày gợi ý]")
             appendLine("  - Ngày 1–2: Quét hết ${dashboard.dueVocabCount.coerceAtLeast(15)} từ FSRS + Sổ tay lỗi sai.")
             appendLine("  - Ngày 3–5: Luyện sâu Part yếu (${weakParts.ifBlank { "Part 5 & Part 7" }}) mỗi ngày 20 câu.")
             append("  - Ngày 6–7: Thi Mini Test 30 phút để đo lại tiến độ (${dashboard.recommendationHeadline}).")

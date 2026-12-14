@@ -327,7 +327,7 @@ class TokenEconomyManager @Inject constructor(
         val wallet = loadWallet()
         val discountedTokens = wallet.discountedPrice(tokenCost)
         if (wallet.tokens < discountedTokens) {
-            return false to "Cần $discountedTokens 🪙 (bạn hiện có ${wallet.tokens} 🪙)"
+            return false to "Cần $discountedTokens Xu (bạn hiện có ${wallet.tokens} Xu)"
         }
         if (requiredGem != null && gemCost > 0) {
             val currentGem = when (requiredGem) {
@@ -337,7 +337,7 @@ class TokenEconomyManager @Inject constructor(
                 SkillGemType.WRITING -> wallet.gemsWriting
             }
             if (currentGem < gemCost) {
-                return false to "Cần thêm $gemCost 💎 ${requiredGem.labelVi} (luyện/thi kỹ năng ${requiredGem.labelVi} để nhận)"
+                return false to "Cần thêm $gemCost ${requiredGem.labelVi}"
             }
             val key = "gem_${requiredGem.id}"
             prefs.edit().putInt(key, currentGem - gemCost).apply()
@@ -358,7 +358,7 @@ class TokenEconomyManager @Inject constructor(
         }
         val price = wallet.discountedPrice(item.basePriceTokens)
         if (!spendTokens(price, "Mua ${item.titleVi}")) {
-            return false to "Không đủ Token (cần $price 🪙)"
+            return false to "Không đủ Xu (cần $price Xu)"
         }
         val ed = prefs.edit()
         when (item.id) {
@@ -424,13 +424,13 @@ class TokenEconomyManager @Inject constructor(
             return false to "Bạn đã kích hoạt Hợp đồng Kỷ luật hôm nay rồi!"
         }
         if (!spendTokens(50, "Đặt cọc Hợp đồng Kỷ luật ($today)")) {
-            return false to "Cần 50 🪙 để đặt cọc Hợp đồng Kỷ luật"
+            return false to "Cần 50 Xu để đặt cọc Hợp đồng Kỷ luật"
         }
         prefs.edit()
             .putString("focus_contract_date", today)
             .putInt("focus_contract_stake", 50)
             .apply()
-        return true to "Đã đặt cọc 50 🪙! Đạt mục tiêu XP hôm nay để nhận lại 90 🪙."
+        return true to "Đã đặt cọc 50 Xu! Đạt mục tiêu XP hôm nay để nhận lại 90 Xu."
     }
 
     fun evaluateFocusContractIfNeeded(todayXp: Int, dailyGoalXp: Int, yesterdayXp: Int, streakDays: Int): String? {
@@ -447,7 +447,7 @@ class TokenEconomyManager @Inject constructor(
                 .putInt("focus_contract_stake", 0)
                 .apply()
             val payout = earnTokens(stake + 40, "Hoàn thành Hợp đồng Kỷ luật hôm nay", streakDays, allowBooster = false)
-            return "🔥 Hoàn thành Hợp đồng Kỷ luật! Nhận lại $payout 🪙!"
+            return "Hoàn thành Hợp đồng Kỷ luật! Nhận lại $payout Xu."
         }
         if (contractDate <= yesterday) {
             prefs.edit()
@@ -456,10 +456,10 @@ class TokenEconomyManager @Inject constructor(
                 .apply()
             return if (contractDate == yesterday && yesterdayXp >= dailyGoalXp) {
                 val payout = earnTokens(stake + 40, "Hoàn thành Hợp đồng Kỷ luật hôm qua", streakDays, allowBooster = false)
-                "🔥 Hoàn thành Hợp đồng Kỷ luật hôm qua! Nhận $payout 🪙!"
+                "Hoàn thành Hợp đồng Kỷ luật hôm qua! Nhận $payout Xu."
             } else {
-                appendTransaction(0, "Mất cọc $stake 🪙 (Chưa đạt Hợp đồng ngày $contractDate)")
-                "⚠️ Bạn đã trượt Hợp đồng Kỷ luật ngày $contractDate và mất $stake 🪙 cọc."
+                appendTransaction(0, "Mất cọc $stake Xu (Chưa đạt Hợp đồng ngày $contractDate)")
+                "Bạn đã trượt Hợp đồng Kỷ luật ngày $contractDate và mất $stake Xu cọc."
             }
         }
         return null
@@ -476,7 +476,7 @@ class TokenEconomyManager @Inject constructor(
             .putInt("streak_freezes", freezes - 1)
             .putString("last_freeze_protected_date", today)
             .apply()
-        appendTransaction(0, "🛡️ Tiêu hao 1 Khiên Streak bảo vệ chuỗi ngày học")
+        appendTransaction(0, "Tiêu hao 1 Khiên Streak bảo vệ chuỗi ngày học")
         return true
     }
 
@@ -498,7 +498,7 @@ class TokenEconomyManager @Inject constructor(
         }
         ed.apply()
         if (pityGranted) {
-            appendTransaction(0, "🛡️ Bảo hiểm Pity: Tặng 1x 50/50 sau khi trượt $fails lần")
+            appendTransaction(0, "Bảo hiểm Pity: Tặng 1x 50/50 sau khi trượt $fails lần")
         }
         return 15 to pityGranted
     }
