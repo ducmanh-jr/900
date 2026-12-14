@@ -534,25 +534,31 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                                 onClick = { viewModel.openAiTutor() },
                                 shape = CircleShape,
                                 color = FluentColors.AccentVioletTint,
-                                border = BorderStroke(1.dp, FluentColors.AccentViolet.copy(alpha = 0.25f))
+                                border = BorderStroke(1.dp, FluentColors.AccentViolet.copy(alpha = 0.25f)),
+                                modifier = Modifier.size(34.dp)
                             ) {
-                                LottieFxBadge(
-                                    assetName = "lottie_sparkles.json",
-                                    modifier = Modifier.padding(4.dp).size(20.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    LottieFxBadge(
+                                        assetName = "lottie_sparkles.json",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                             Surface(
                                 onClick = { viewModel.openGlobalSearch() },
                                 shape = CircleShape,
                                 color = FluentColors.SurfaceCard,
-                                border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                                border = BorderStroke(1.dp, FluentColors.SubtleBorder),
+                                modifier = Modifier.size(34.dp)
                             ) {
-                                Icon(
-                                    Icons.Outlined.Search,
-                                    contentDescription = "Tra từ nhanh",
-                                    tint = FluentColors.TextPrimary,
-                                    modifier = Modifier.padding(6.dp).size(17.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.Search,
+                                        contentDescription = "Tra từ nhanh",
+                                        tint = FluentColors.TextPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                             Surface(
                                 onClick = { viewModel.openShopDialog(subTab = 0) },
@@ -564,8 +570,8 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                                     text = "${uiState.wallet.tokens}",
                                     textColor = FluentColors.WarningAmber,
                                     textStyle = MaterialTheme.typography.labelSmall,
-                                    iconSize = 15.dp,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                    iconSize = 16.dp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                 )
                             }
                         }

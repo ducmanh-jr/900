@@ -66,6 +66,7 @@ import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
+import com.englishlearning.app.ui.effects.CoinBitcoinIcon
 import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.theme.FluentColors
@@ -222,8 +223,8 @@ fun ShopAndWalletDialog(
                                     val potentialReturn = (selectedStake * 1.45).toInt()
                                     FluentCard(containerColor = FluentColors.AccentVioletTint) {
                                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                LottieFxBadge(assetName = "lottie_gem.json", modifier = Modifier.size(22.dp))
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                CoinBitcoinIcon(size = 20.dp)
                                                 Text("Hợp đồng Staking Kỷ luật (+45% Lời)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.AccentViolet)
                                             }
                                             if (activeToday) {
@@ -321,13 +322,18 @@ fun ShopAndWalletDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                                if (reached) {
-                                                    LottieFxBadge(
-                                                        assetName = if (tier.rank >= 6) "lottie_crown.json" else "lottie_star.json",
-                                                        modifier = Modifier.size(22.dp)
+                                                val isCurrentTier = tier.rank == wallet.currentRank.rank
+                                                when {
+                                                    isCurrentTier -> LottieFxBadge(
+                                                        assetName = "lottie_crown.json",
+                                                        modifier = Modifier.size(24.dp)
                                                     )
-                                                } else {
-                                                    Icon(
+                                                    reached -> Icon(
+                                                        Icons.Outlined.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = FluentColors.SuccessGreen
+                                                    )
+                                                    else -> Icon(
                                                         Icons.Outlined.Lock,
                                                         contentDescription = null,
                                                         tint = FluentColors.TextSecondary

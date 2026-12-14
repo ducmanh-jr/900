@@ -1,8 +1,8 @@
 {
-    "versionCode":  41,
-    "versionName":  "4.1.2",
+    "versionCode":  42,
+    "versionName":  "4.1.3",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "b761fb2444e2e39b00d85fb2822659e6344859ce50309f47ede917edb74b1024",
-    "releaseNotes":  "Bo sung day du bo hieu ung 3D Lottie nho tinh te (sparkles, star, rocket, crown, gem, gift, party) vao cac diem nhan giao dien",
-    "publishedAt":  "2026-12-14T14:51:11.7801855+07:00"
+    "apkSha256":  "497d1874e998c8184c3b0a54b87ce19e7ba5bbd7872c1483c9626a7a0079d37d",
+    "releaseNotes":  "Tinh chinh 5 diem tham my micro-animation: tap trung vuong mien Rank hien tai, dong bo Bitcoin Staking, can giua popup thuong va can deu nut TopBar",
+    "publishedAt":  "2026-12-14T14:55:57.7803974+07:00"
 }

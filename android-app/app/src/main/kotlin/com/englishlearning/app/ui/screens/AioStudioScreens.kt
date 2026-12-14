@@ -1198,18 +1198,12 @@ fun RewardCelebrationDialog(
                             )
                         }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            LottieFxBadge(assetName = "lottie_party.json", modifier = Modifier.size(24.dp))
-                            Text(
-                                text = celebration.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = FluentColors.OneDriveBlueDark
-                            )
-                        }
+                        Text(
+                            text = celebration.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = FluentColors.OneDriveBlueDark
+                        )
                         Text(
                             text = celebration.subtitle,
                             style = MaterialTheme.typography.bodySmall,

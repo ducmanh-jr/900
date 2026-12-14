@@ -1836,13 +1836,13 @@ fun SectionCheckRunnerScreen(
                     borderColor = FluentColors.OneDriveBlue.copy(alpha = 0.25f)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        BitcoinCoin3D(
-                            size = 44.dp,
-                            spinContinuously = false
+                        LottieFxBadge(
+                            assetName = "lottie_trophy.json",
+                            modifier = Modifier.size(38.dp)
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -1857,10 +1857,6 @@ fun SectionCheckRunnerScreen(
                                 color = FluentColors.TextSecondary
                             )
                         }
-                        LottieFxBadge(
-                            assetName = "lottie_trophy.json",
-                            modifier = Modifier.size(42.dp)
-                        )
                     }
                 }
             }
