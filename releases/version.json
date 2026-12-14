@@ -1,8 +1,8 @@
 {
-    "versionCode":  37,
-    "versionName":  "4.0.0",
+    "versionCode":  38,
+    "versionName":  "4.0.1",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "4582d075556e77d6d4644df87eec03775c07568d6ff7280e903203319e830d42",
-    "releaseNotes":  "Quy ve dong Bitcoin TOEIC \u0026 he thong logic toan hoc chong spam, giu hieu ung 3D trai nghiem va am thanh game",
-    "publishedAt":  "2026-12-14T14:25:05.6733554+07:00"
+    "apkSha256":  "dbc0f2e463c9ec6dcc2976695f88f6538028b2026a6619a2c81da4c33fc04951",
+    "releaseNotes":  "Noi bat Trung tam Kiem Xu Bitcoin va Huong dan 4 buoc kiem coin truc tiep ngay tren Trang chu",
+    "publishedAt":  "2026-12-14T14:28:57.7051367+07:00"
 }
