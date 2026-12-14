@@ -15,15 +15,48 @@ import androidx.compose.ui.unit.dp
 
 object FluentColors {
     var isDark by mutableStateOf(false)
+    var activeThemeId by mutableStateOf("default")
 
-    // Primary: Royal Indigo & Cobalt (refined, crisp on porcelain white)
-    val OneDriveBlue: Color get() = if (isDark) Color(0xFF818CF8) else Color(0xFF4F46E5)
-    val OneDriveBlueDark: Color get() = if (isDark) Color(0xFFA5B4FC) else Color(0xFF3730A3)
-    val OneDriveBlueTint: Color get() = if (isDark) Color(0xFF1E1B4B) else Color(0xFFEEF2FF)
-    val OneDriveBlueIndicator: Color get() = if (isDark) Color(0xFF28265E) else Color(0xFFE0E7FF)
+    // Primary: adapts smoothly to unlocked Cosmetic Themes while keeping Porcelain White purity
+    val OneDriveBlue: Color
+        get() = when (activeThemeId) {
+            "theme_sakura" -> if (isDark) Color(0xFFF472B6) else Color(0xFFDB2777)
+            "theme_mint" -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+            "theme_midnight_gold" -> if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+            else -> if (isDark) Color(0xFF818CF8) else Color(0xFF4F46E5)
+        }
+    val OneDriveBlueDark: Color
+        get() = when (activeThemeId) {
+            "theme_sakura" -> if (isDark) Color(0xFFF9A8D4) else Color(0xFF9D174D)
+            "theme_mint" -> if (isDark) Color(0xFF5EEAD4) else Color(0xFF115E59)
+            "theme_midnight_gold" -> if (isDark) Color(0xFFFDE68A) else Color(0xFF78350F)
+            else -> if (isDark) Color(0xFFA5B4FC) else Color(0xFF3730A3)
+        }
+    val OneDriveBlueTint: Color
+        get() = when (activeThemeId) {
+            "theme_sakura" -> if (isDark) Color(0xFF311427) else Color(0xFFFDF2F8)
+            "theme_mint" -> if (isDark) Color(0xFF0E2C29) else Color(0xFFF0FDFA)
+            "theme_midnight_gold" -> if (isDark) Color(0xFF291F0B) else Color(0xFFFFFBEB)
+            else -> if (isDark) Color(0xFF1E1B4B) else Color(0xFFEEF2FF)
+        }
+    val OneDriveBlueIndicator: Color
+        get() = when (activeThemeId) {
+            "theme_sakura" -> if (isDark) Color(0xFF4A1B39) else Color(0xFFFCE7F3)
+            "theme_mint" -> if (isDark) Color(0xFF13403B) else Color(0xFFCCFBF1)
+            "theme_midnight_gold" -> if (isDark) Color(0xFF3F2E0E) else Color(0xFFFEF3C7)
+            else -> if (isDark) Color(0xFF28265E) else Color(0xFFE0E7FF)
+        }
 
     // White-dominant Porcelain Canvas + Elevated Pure White Cards
-    val CanvasBackground: Color get() = if (isDark) Color(0xFF0B0F19) else Color(0xFFF7F8FC)
+    val CanvasBackground: Color
+        get() = when {
+            activeThemeId == "theme_midnight_gold" && isDark -> Color(0xFF0A0906)
+            isDark -> Color(0xFF0B0F19)
+            activeThemeId == "theme_sakura" -> Color(0xFFFFFAFC)
+            activeThemeId == "theme_mint" -> Color(0xFFF7FCFB)
+            activeThemeId == "theme_midnight_gold" -> Color(0xFFFFFCF5)
+            else -> Color(0xFFF7F8FC)
+        }
     val SurfaceCard: Color get() = if (isDark) Color(0xFF131A29) else Color(0xFFFFFFFF)
     val SubtleSurface: Color get() = if (isDark) Color(0xFF1A2234) else Color(0xFFF1F4F9)
     val SubtleBorder: Color get() = if (isDark) Color(0xFF232E45) else Color(0xFFE6EAF2)
@@ -99,6 +132,7 @@ private val FluentShapes = Shapes(
 @Composable
 fun FluentOneDriveTheme(
     themeMode: Int = 0, // 0: System, 1: Light, 2: Dark
+    activeThemeId: String = "default",
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -108,6 +142,7 @@ fun FluentOneDriveTheme(
         else -> systemDark
     }
     FluentColors.isDark = useDark
+    FluentColors.activeThemeId = activeThemeId
     MaterialTheme(
         colorScheme = if (useDark) FluentDarkColorScheme else FluentLightColorScheme,
         shapes = FluentShapes,

@@ -94,6 +94,7 @@ import com.englishlearning.app.ui.SectionCheckState
 import com.englishlearning.app.ui.SectionCheckType
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.effects.AnimatedAudioWaveform
+import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.TappablePassageText
 import com.englishlearning.app.ui.TappedWordLookupState
 import com.englishlearning.app.ui.ToeicViewModel
@@ -117,6 +118,7 @@ fun PracticeRunnerScreen(
 ) {
     val q = state.questions.getOrNull(state.currentIndex)
     val ttsState by viewModel.ttsPlaybackState.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
     var shadowingInput by remember(state.currentIndex) { mutableStateOf("") }
     var selectedShadowIdx by remember(state.currentIndex) { mutableIntStateOf(0) }
     var drillElapsedSec by remember(state.currentIndex) { mutableIntStateOf(0) }
@@ -290,6 +292,13 @@ fun PracticeRunnerScreen(
                     TagPill("Câu ${state.currentIndex + 1}/${state.questions.size}")
                     TagPill("Part ${q.part.code}")
                     TagPill("Mức ${q.difficulty}", textColor = FluentColors.TextSecondary, bgColor = FluentColors.SubtleSurface)
+                    if (state.comboStreak >= 2) {
+                        TagPill(
+                            text = if (state.comboStreak >= 3) "🔥 Fever x1.5 (${state.comboStreak})" else "⚡ ${state.comboStreak}",
+                            textColor = FluentColors.WarningAmber,
+                            bgColor = FluentColors.WarningTint
+                        )
+                    }
                 }
                 if (state.isSpeedDrill) {
                     val targetSec = q.part.targetSecondsPerQuestion
@@ -407,14 +416,39 @@ fun PracticeRunnerScreen(
                     Text(q.skillTag, style = MaterialTheme.typography.labelMedium, color = FluentColors.OneDriveBlue)
                     Text(q.prompt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = FluentColors.TextPrimary)
                     if (!isAnswered) {
-                        Text("Mẹo: Nhấn giữ đáp án để gạch bỏ phương án sai.", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Mẹo: Nhấn giữ đáp án để gạch bỏ.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FluentColors.TextSecondary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedButton(
+                                onClick = { viewModel.usePracticeLifeline5050() },
+                                enabled = state.eliminatedIndices.isEmpty() && q.options.size >= 4,
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Text(
+                                    "✂️ 50/50 (${uiState.wallet.lifeline5050})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.OneDriveBlueDark
+                                )
+                            }
+                        }
                     }
 
                     q.options.forEachIndexed { idx, opt ->
                         val letter = ('A' + idx).toString()
                         val isSelected = state.selectedOption == idx
                         val isCorrectChoice = idx == q.correctIndex
-                        val isCrossed = practiceCrossed[idx] == true && !isAnswered
+                        val isEliminated = idx in state.eliminatedIndices && !isAnswered
+                        val isCrossed = (practiceCrossed[idx] == true && !isAnswered) || isEliminated
 
                         val borderColor = when {
                             !isAnswered -> FluentColors.SubtleBorder
@@ -433,9 +467,9 @@ fun PracticeRunnerScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .alpha(if (isCrossed) 0.45f else 1f)
+                                .alpha(if (isCrossed) 0.38f else 1f)
                                 .combinedClickable(
-                                    enabled = !isAnswered,
+                                    enabled = !isAnswered && !isEliminated,
                                     onClick = {
                                         haptic.performHapticFeedback(
                                             if (isCorrectChoice) HapticFeedbackType.TextHandleMove else HapticFeedbackType.LongPress
@@ -1754,6 +1788,43 @@ fun SectionCheckRunnerScreen(
                 color = FluentColors.OneDriveBlue,
                 trackColor = FluentColors.OneDriveBlueIndicator
             )
+
+            if (state.gateTargetId != null) {
+                FluentCard(
+                    containerColor = FluentColors.OneDriveBlueTint,
+                    borderColor = FluentColors.OneDriveBlue.copy(alpha = 0.25f)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilamentGlbStage(
+                            assetFileName = "character.glb",
+                            modifier = Modifier.size(54.dp),
+                            interactive = false
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Cổng Thử thách 4 Kỹ năng",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = FluentColors.OneDriveBlueDark
+                            )
+                            Text(
+                                "Vượt qua tất cả bài kiểm tra để mở khóa ải mới + Rương 🪙.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FluentColors.TextSecondary
+                            )
+                        }
+                        FilamentGlbStage(
+                            assetFileName = "shield_gold.glb",
+                            modifier = Modifier.size(46.dp),
+                            interactive = false
+                        )
+                    }
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TagPill("Mục ${state.currentIndex + 1}/${state.items.size}")

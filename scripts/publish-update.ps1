@@ -49,7 +49,7 @@ $UpdatedProps | Set-Content -Path $PropsPath -Encoding UTF8
 
 Write-Host "Building TOEIC 990 v$NewName (versionCode=$NewCode)..." -ForegroundColor Cyan
 $GradleBat = Get-ChildItem "$env:USERPROFILE\.gradle\wrapper\dists\gradle-9.1.0-bin\*\gradle-9.1.0\bin\gradle.bat" | Select-Object -First 1 -ExpandProperty FullName
-& $GradleBat -p android-app :core:srs:test :core:adaptive:test :app:assembleDebug --no-daemon "-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m" --console=plain
+& $GradleBat -p android-app :core:srs:test :core:adaptive:test :app:testDebugUnitTest :app:assembleDebug --no-daemon "-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m" --console=plain
 if ($LASTEXITCODE -ne 0) { throw "Gradle build/test failed." }
 
 New-Item -ItemType Directory -Force -Path (Join-Path $RepoRoot "releases") | Out-Null

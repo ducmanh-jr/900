@@ -138,6 +138,9 @@ fun GrammarScreen(
                     },
                     onLockedClick = { reqStage ->
                         viewModel.showToast("Hãy vượt qua bài Thi 4 Kỹ năng ở Giai đoạn $reqStage để mở khóa!")
+                    },
+                    onUnlockStageWithTokens = { sIdx ->
+                        viewModel.unlockGrammarStageWithTokens(sIdx)
                     }
                 )
             } else {
@@ -178,7 +181,8 @@ private fun GrammarTreeRoadmapSection(
     unlockedStageMax: Int,
     onOpenLesson: (Int) -> Unit,
     onStartStageGateExam: (Int, String, List<GrammarGuide>) -> Unit,
-    onLockedClick: (Int) -> Unit
+    onLockedClick: (Int) -> Unit,
+    onUnlockStageWithTokens: (Int) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     val expanded = remember {
@@ -380,16 +384,34 @@ private fun GrammarTreeRoadmapSection(
                                 }
                             }
                             if (isFrontierStage) {
-                                OutlinedButton(
-                                    onClick = {
-                                        onStartStageGateExam(stageIdx, stage.title, stage.items.map { it.second })
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(top = 4.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Thi 4 Kỹ năng để mở khóa Giai đoạn ${stageIdx + 2}")
+                                    OutlinedButton(
+                                        onClick = {
+                                            onStartStageGateExam(stageIdx, stage.title, stage.items.map { it.second })
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Thi 4 Kỹ năng để mở khóa Giai đoạn ${stageIdx + 2}")
+                                    }
+                                    if (strictUnlockEnabled) {
+                                        OutlinedButton(
+                                            onClick = { onUnlockStageWithTokens(stageIdx) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.55f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                "🔑 Mở nhanh GĐ ${stageIdx + 2}: 250 🪙 + 2 💎 Đọc",
+                                                color = FluentColors.WarningAmber
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

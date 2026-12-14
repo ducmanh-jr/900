@@ -7,6 +7,8 @@ import com.englishlearning.app.ai.AiProviderMode
 import com.englishlearning.app.ai.AiTutorEngine
 import com.englishlearning.app.ai.TutorChatMessage
 import com.englishlearning.app.ai.TutorMode
+import com.englishlearning.app.audio.GameSfx
+import com.englishlearning.app.audio.GameSoundManager
 import com.englishlearning.app.audio.TtsManager
 import com.englishlearning.app.audio.TtsPlaybackState
 import com.englishlearning.app.notification.StudyReminderScheduler
@@ -26,7 +28,10 @@ import com.englishlearning.core.database.DailyActivityEntity
 import com.englishlearning.core.database.LearningRepository
 import com.englishlearning.core.database.LicenseAttribution
 import com.englishlearning.core.database.SkillWeakness
+import com.englishlearning.core.database.SkillGemType
 import com.englishlearning.core.database.StudyGoalSettings
+import com.englishlearning.core.database.TokenEconomyManager
+import com.englishlearning.core.database.WalletState
 import com.englishlearning.core.database.VocabBookmark
 import com.englishlearning.core.model.AdaptiveDashboard
 import com.englishlearning.core.model.DailySummary
@@ -79,6 +84,9 @@ data class PracticeSessionState(
     val isSpeedDrill: Boolean = false,
     val shadowingResult: WordMatcher.MatchResult? = null,
     val shadowingSpokenText: String = "",
+    val comboStreak: Int = 0,
+    val eliminatedIndices: Set<Int> = emptySet(),
+    val tokensEarnedThisSession: Int = 0,
     val finished: Boolean = false
 )
 
@@ -141,7 +149,9 @@ data class RewardCelebrationState(
     val subtitle: String,
     val xpBonus: Int,
     val unlockedBadge: RewardBadgeSpec?,
-    val unlockedNextLabel: String
+    val unlockedNextLabel: String,
+    val tokenBonus: Int = 0,
+    val glbModelName: String = "chest_gold.glb"
 )
 
 data class HandsFreeAudioState(
@@ -299,6 +309,12 @@ data class ToeicUiState(
     val todayPhoneMinutes: Int = 0,
     val usageHistory: List<LearningRepository.DailyUsageRecord> = emptyList(),
     val showAllDaysUsageDialog: Boolean = false,
+    val wallet: WalletState = WalletState(),
+    val showShopDialog: Boolean = false,
+    val shopSubTab: Int = 0,
+    val pendingCooldownGateId: String? = null,
+    val pendingCooldownSec: Int = 0,
+    val gameSfxEnabled: Boolean = true,
     val handsFreeState: HandsFreeAudioState? = null,
     val aiTutorState: AiTutorState? = null,
     val availableUpdate: AppUpdateInfo? = null,
@@ -320,7 +336,9 @@ class ToeicViewModel @Inject constructor(
     private val studyReminderScheduler: StudyReminderScheduler,
     private val offlinePackManager: OfflinePackManager,
     private val aiTutorEngine: AiTutorEngine,
-    private val screenTimeTracker: ScreenTimeTracker
+    private val screenTimeTracker: ScreenTimeTracker,
+    private val tokenEconomyManager: TokenEconomyManager,
+    private val gameSoundManager: GameSoundManager
 ) : ViewModel() {
 
     val dailySummary: StateFlow<DailySummary> = repository.observeDailySummary()
@@ -428,7 +446,19 @@ class ToeicViewModel @Inject constructor(
             var updatedBadges = _uiState.value.unlockedRewardBadges
             if (newlyRewardedHour != null) {
                 val xp = 100
+                val hourlyTokens = when {
+                    newlyRewardedHour >= 3 -> 150
+                    newlyRewardedHour == 2 -> 120
+                    else -> 100
+                }
                 repository.awardBonusXp(xp, "Thưởng mốc ${newlyRewardedHour}h học tập")
+                val earnedTok = tokenEconomyManager.earnTokens(
+                    baseTokens = hourlyTokens,
+                    reasonVi = "Học tập trung mốc ${newlyRewardedHour}h hôm nay",
+                    streakDays = dailySummary.value.streakDays,
+                    allowBooster = false
+                )
+                tokenEconomyManager.addXpAndCheckRankUps(xp)
                 val badgeId = when {
                     newlyRewardedHour >= 3 -> "hourly_3h"
                     newlyRewardedHour == 2 -> "hourly_2h"
@@ -436,12 +466,15 @@ class ToeicViewModel @Inject constructor(
                 }
                 updatedBadges = repository.addRewardBadge(badgeId)
                 val badgeSpec = RewardCatalog.badges.firstOrNull { it.id == badgeId }
+                gameSoundManager.play(GameSfx.RANK_UP)
                 celebration = RewardCelebrationState(
                     title = "Đạt mốc $newlyRewardedHour giờ học hôm nay!",
                     subtitle = "Hệ thống tự động ghi nhận thời gian học tập trung của bạn và trao thưởng mốc $newlyRewardedHour giờ.",
                     xpBonus = xp,
                     unlockedBadge = badgeSpec,
-                    unlockedNextLabel = "Mốc tiếp theo: ${newlyRewardedHour + 1} giờ (+100 XP)"
+                    unlockedNextLabel = "Mốc tiếp theo: ${newlyRewardedHour + 1} giờ (+100 XP · +120 🪙)",
+                    tokenBonus = earnedTok,
+                    glbModelName = "coin_stack.glb"
                 )
             }
 
@@ -452,6 +485,7 @@ class ToeicViewModel @Inject constructor(
                     todayPhoneMinutes = phoneMin,
                     usageHistory = history,
                     unlockedRewardBadges = updatedBadges,
+                    wallet = tokenEconomyManager.loadWallet(),
                     rewardCelebration = celebration ?: state.rewardCelebration
                 )
             }
@@ -622,9 +656,51 @@ class ToeicViewModel @Inject constructor(
                     strictUnlockEnabled = repository.isStrictUnlockEnabled(),
                     unlockedVocabUnitMax = repository.getUnlockedVocabUnitMax(),
                     unlockedGrammarStageMax = repository.getUnlockedGrammarStageMax(),
-                    unlockedRewardBadges = repository.getUnlockedRewardBadges()
+                    unlockedRewardBadges = repository.getUnlockedRewardBadges(),
+                    gameSfxEnabled = gameSoundManager.soundEnabled
                 )
             }
+            val totalXp = repository.getTotalActivityXp()
+            val unlockedUnits = repository.getUnlockedVocabUnitMax() + repository.getUnlockedGrammarStageMax()
+            tokenEconomyManager.migrateLegacyUserIfNeeded(totalXp, unlockedUnits)
+            val acts = recentActivities.value
+            val todayAct = acts.firstOrNull { it.activityDate == java.time.LocalDate.now().toString() }
+            val yestAct = acts.firstOrNull { it.activityDate == java.time.LocalDate.now().minusDays(1).toString() }
+            val contractMsg = tokenEconomyManager.evaluateFocusContractIfNeeded(
+                todayXp = todayAct?.xpEarned ?: 0,
+                dailyGoalXp = goals.dailyTargetXp,
+                yesterdayXp = yestAct?.xpEarned ?: 0,
+                streakDays = dailySummary.value.streakDays
+            )
+            _uiState.update { state ->
+                state.copy(
+                    wallet = tokenEconomyManager.loadWallet(),
+                    toastMessage = contractMsg ?: state.toastMessage
+                )
+            }
+        }
+    }
+
+    private fun syncWalletAndHandleRankUps(xpDelta: Int = 0, extraCelebration: RewardCelebrationState? = null) {
+        val rankUps = if (xpDelta > 0) tokenEconomyManager.addXpAndCheckRankUps(xpDelta) else emptyList()
+        val updatedWallet = tokenEconomyManager.loadWallet()
+        val rankCelebration = rankUps.lastOrNull()?.let { tier ->
+            gameSoundManager.play(GameSfx.RANK_UP)
+            RewardCelebrationState(
+                title = "Thăng hạng Rank ${tier.rank}: ${tier.titleVi}!",
+                subtitle = "Chúc mừng bạn đã vượt mốc ${tier.minXp} XP! ${tier.unlockFeatureVi}.",
+                xpBonus = 0,
+                unlockedBadge = null,
+                unlockedNextLabel = "Thưởng: +${tier.bonusTokens} 🪙" + (tier.bonusGem?.let { " · +1 💎 ${it.labelVi}" } ?: ""),
+                tokenBonus = tier.bonusTokens,
+                glbModelName = "coin_stack.glb"
+            )
+        }
+        _uiState.update { state ->
+            state.copy(
+                wallet = updatedWallet,
+                rewardCelebration = extraCelebration ?: rankCelebration ?: state.rewardCelebration
+            )
         }
     }
 
@@ -1037,6 +1113,12 @@ class ToeicViewModel @Inject constructor(
         )
         if (filtered.isEmpty()) return
         val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
+        val studiedWord = filtered.getOrNull(idx)
+        if (studiedWord != null && state.isCardFlipped) {
+            val earnedTok = tokenEconomyManager.earnVocabWord(studiedWord.id, dailySummary.value.streakDays)
+            if (earnedTok > 0) gameSoundManager.play(GameSfx.COIN, 0.45f)
+            syncWalletAndHandleRankUps(xpDelta = if (earnedTok > 0) 2 else 0)
+        }
         val nextIdx = (idx + 1) % filtered.size
         selectWord(filtered[nextIdx].id)
     }
@@ -1311,6 +1393,17 @@ class ToeicViewModel @Inject constructor(
         val now = System.currentTimeMillis()
         val elapsedMs = (now - active.questionStartedAtMs).coerceAtLeast(500L)
         val isCorrect = optionIndex == q.correctIndex
+        val nextCombo = if (isCorrect) active.comboStreak + 1 else 0
+        val isFever = isCorrect && nextCombo >= 5
+        val baseTok = if (isCorrect) (if (isFever) 8 else 5) else 0
+        val earnedTok = if (baseTok > 0) {
+            tokenEconomyManager.earnTokens(
+                baseTokens = baseTok,
+                reasonVi = if (isFever) "Fever ${nextCombo}x Luyện tập Part ${q.part.code}" else "Trả lời đúng Part ${q.part.code}",
+                streakDays = dailySummary.value.streakDays
+            )
+        } else 0
+        if (isCorrect) gameSoundManager.play(GameSfx.COIN, 0.55f) else gameSoundManager.play(GameSfx.ERROR, 0.45f)
 
         viewModelScope.launch(Dispatchers.IO) {
             repository.recordToeicAttempt(
@@ -1320,6 +1413,10 @@ class ToeicViewModel @Inject constructor(
                 sessionId = active.sessionId,
                 sessionMode = active.sessionMode
             )
+            if (isCorrect) {
+                repository.awardBonusXp(5, "practice-correct")
+                syncWalletAndHandleRankUps(xpDelta = 5)
+            }
         }
 
         _uiState.update {
@@ -1328,7 +1425,9 @@ class ToeicViewModel @Inject constructor(
                     selectedOption = optionIndex,
                     correctCount = active.correctCount + if (isCorrect) 1 else 0,
                     wrongQuestionIds = if (isCorrect) active.wrongQuestionIds else active.wrongQuestionIds + q.id,
-                    lastElapsedSec = (elapsedMs / 1000L).toInt()
+                    lastElapsedSec = (elapsedMs / 1000L).toInt(),
+                    comboStreak = nextCombo,
+                    tokensEarnedThisSession = active.tokensEarnedThisSession + earnedTok
                 )
             )
         }
@@ -1369,13 +1468,30 @@ class ToeicViewModel @Inject constructor(
         ttsManager.stop()
         val nextIdx = active.currentIndex + 1
         if (nextIdx >= active.questions.size) {
-            _uiState.update { it.copy(activePractice = active.copy(finished = true)) }
+            val acc = if (active.questions.isNotEmpty()) (active.correctCount * 100) / active.questions.size else 0
+            var bonusTok = 0
+            if (active.questions.size >= 5 && acc >= 80) {
+                bonusTok = tokenEconomyManager.earnTokens(20, "Hoàn thành phiên luyện tập $acc%", dailySummary.value.streakDays)
+                val firstPart = active.questions.first().part
+                tokenEconomyManager.earnSkillGem(if (firstPart.isListening) SkillGemType.LISTENING else SkillGemType.READING, 1)
+                gameSoundManager.play(GameSfx.CHEST)
+            }
+            syncWalletAndHandleRankUps(xpDelta = if (bonusTok > 0) 20 else 5)
+            _uiState.update {
+                it.copy(
+                    activePractice = active.copy(
+                        finished = true,
+                        tokensEarnedThisSession = active.tokensEarnedThisSession + bonusTok
+                    )
+                )
+            }
         } else {
             _uiState.update {
                 it.copy(
                     activePractice = active.copy(
                         currentIndex = nextIdx,
                         selectedOption = null,
+                        eliminatedIndices = emptySet(),
                         questionStartedAtMs = System.currentTimeMillis(),
                         lastElapsedSec = 0,
                         shadowingResult = null,
@@ -1567,9 +1683,29 @@ class ToeicViewModel @Inject constructor(
                 )
             }
             val score = ToeicScoreEstimator.estimate(sessionAttempts)
+            val passRatio = if (mock.questions.isNotEmpty()) correctCount.toFloat() / mock.questions.size else 0f
+            val baseMockTok = when {
+                passRatio < 0.50f -> 25
+                savedRecord.mode == MockTestMode.FULL_MOCK_200 -> 250
+                savedRecord.mode == MockTestMode.MINI_READING_50 -> 100
+                else -> 60
+            }
+            val earnedTok = tokenEconomyManager.earnTokens(
+                baseTokens = baseMockTok,
+                reasonVi = "Hoàn thành ${savedRecord.mode.titleVi} ($correctCount/${mock.questions.size})",
+                streakDays = dailySummary.value.streakDays
+            )
+            if (passRatio >= 0.50f) {
+                tokenEconomyManager.earnSkillGem(SkillGemType.LISTENING, 1)
+                tokenEconomyManager.earnSkillGem(SkillGemType.READING, 1)
+            }
+            repository.awardBonusXp(50, "mock-${savedRecord.mode.code}")
+            gameSoundManager.play(GameSfx.CHEST)
+            syncWalletAndHandleRankUps(xpDelta = 50)
             _uiState.update {
                 it.copy(
                     activeMock = null,
+                    toastMessage = "+$earnedTok 🪙 từ bài thi ${savedRecord.mode.titleVi}!",
                     mockResult = MockResultSummary(
                         mode = savedRecord.mode,
                         questions = mock.questions,
@@ -2205,9 +2341,15 @@ class ToeicViewModel @Inject constructor(
                     repository.recordListeningPractice("section-check-${System.currentTimeMillis()}")
                 }
                 if (gatePassed && gateId != null) {
+                    tokenEconomyManager.clearGateFailure(gateId)
                     val isPerfect = check.passedCount == check.items.size
                     val bonusXp = if (isPerfect) 150 else 100
+                    val gateBaseTokens = if (isPerfect) 150 else 80
+                    val earnedTok = tokenEconomyManager.earnTokens(gateBaseTokens, "Vượt ải 4 Kỹ năng ($gateId)", dailySummary.value.streakDays)
+                    tokenEconomyManager.earnSkillGem(SkillGemType.SPEAKING, 1)
+                    tokenEconomyManager.earnSkillGem(SkillGemType.WRITING, 1)
                     repository.awardBonusXp(bonusXp, "gate-unlock-$gateId")
+                    gameSoundManager.play(GameSfx.CHEST)
 
                     var nextLabel = ""
                     var earnedBadgeId: String? = null
@@ -2245,24 +2387,40 @@ class ToeicViewModel @Inject constructor(
                         if (earnedBadgeId == null) earnedBadgeId = "four_skill_ace"
                     }
                     val badgeSpec = RewardCatalog.badges.firstOrNull { it.id == earnedBadgeId }
+                    val celebration = RewardCelebrationState(
+                        title = if (isPerfect) "Tuyệt đối 100%! Mở khóa thành công" else "Vượt ải 4 Kỹ năng thành công!",
+                        subtitle = "Bạn đạt ${check.passedCount}/${check.items.size} kỹ năng Nghe · Nói · Đọc · Viết.",
+                        xpBonus = bonusXp,
+                        unlockedBadge = badgeSpec,
+                        unlockedNextLabel = nextLabel,
+                        tokenBonus = earnedTok,
+                        glbModelName = "chest_gold.glb"
+                    )
 
                     _uiState.update {
                         it.copy(
                             activeSectionCheck = check.copy(finished = true),
                             unlockedVocabUnitMax = newVocabMax,
                             unlockedGrammarStageMax = newGrammarMax,
-                            unlockedRewardBadges = badges,
-                            rewardCelebration = RewardCelebrationState(
-                                title = if (isPerfect) "Tuyệt đối 100%! Mở khóa thành công" else "Vượt ải 4 Kỹ năng thành công!",
-                                subtitle = "Bạn đạt ${check.passedCount}/${check.items.size} kỹ năng Nghe · Nói · Đọc · Viết.",
-                                xpBonus = bonusXp,
-                                unlockedBadge = badgeSpec,
-                                unlockedNextLabel = nextLabel
-                            )
+                            unlockedRewardBadges = badges
                         )
                     }
+                    syncWalletAndHandleRankUps(xpDelta = bonusXp, extraCelebration = celebration)
                 } else {
-                    _uiState.update { it.copy(activeSectionCheck = check.copy(finished = true)) }
+                    if (gateId != null) {
+                        val (cdMin, pityGranted) = tokenEconomyManager.recordGateFailure(gateId)
+                        gameSoundManager.play(GameSfx.ERROR)
+                        val pityNote = if (pityGranted) " Hệ thống Pity tặng bạn 1 lượt ✂️ 50/50!" else ""
+                        _uiState.update {
+                            it.copy(
+                                activeSectionCheck = check.copy(finished = true),
+                                wallet = tokenEconomyManager.loadWallet(),
+                                toastMessage = "Chưa đạt ải ($gateId). Hồi ${cdMin}p (hoặc dùng 20 🪙 thi lại ngay).$pityNote"
+                            )
+                        }
+                    } else {
+                        _uiState.update { it.copy(activeSectionCheck = check.copy(finished = true)) }
+                    }
                 }
             }
         } else {
@@ -2957,8 +3115,19 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun markGrammarCompleted(id: String) {
+        val wasCompleted = id in _uiState.value.completedGrammarIds
         val updated = repository.markGrammarCompleted(id)
         _uiState.update { it.copy(completedGrammarIds = updated) }
+        if (!wasCompleted) {
+            val earnedTok = tokenEconomyManager.earnTokens(25, "Hoàn thành chuyên đề Ngữ pháp", dailySummary.value.streakDays)
+            tokenEconomyManager.earnSkillGem(SkillGemType.READING, 1)
+            gameSoundManager.play(GameSfx.COIN, 0.55f)
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.awardBonusXp(20, "grammar-$id")
+            }
+            syncWalletAndHandleRankUps(xpDelta = 20)
+            _uiState.update { it.copy(toastMessage = "+$earnedTok 🪙 · +1 💎 Đọc · +20 XP!") }
+        }
     }
 
     fun saveWordDirectlyToFsrs(surface: String) {
@@ -2989,6 +3158,12 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun startVocabUnitGateExam(unitIndex: Int) {
+        val gateId = "vocab_unit_$unitIndex"
+        val remSec = tokenEconomyManager.getGateCooldownRemainingSec(gateId)
+        if (remSec > 0) {
+            _uiState.update { it.copy(pendingCooldownGateId = gateId, pendingCooldownSec = remSec) }
+            return
+        }
         val state = _uiState.value
         val filtered = filterWords(
             words = state.words,
@@ -3078,6 +3253,12 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun startGrammarStageGateExam(stageIndex: Int, stageTitle: String, guidesInStage: List<GrammarGuide>) {
+        val gateId = "grammar_stage_$stageIndex"
+        val remSec = tokenEconomyManager.getGateCooldownRemainingSec(gateId)
+        if (remSec > 0) {
+            _uiState.update { it.copy(pendingCooldownGateId = gateId, pendingCooldownSec = remSec) }
+            return
+        }
         val state = _uiState.value
         val g1 = guidesInStage.firstOrNull() ?: state.grammarGuides.firstOrNull() ?: return
         val g2 = guidesInStage.getOrElse(1) { g1 }
@@ -3432,5 +3613,186 @@ class ToeicViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    // ==========================
+    // RPG TOKEN ECONOMY & 3D SHOP
+    // ==========================
+    fun openShopDialog(subTab: Int = 0) {
+        _uiState.update {
+            it.copy(
+                showShopDialog = true,
+                shopSubTab = subTab,
+                wallet = tokenEconomyManager.loadWallet()
+            )
+        }
+    }
+
+    fun closeShopDialog() {
+        _uiState.update { it.copy(showShopDialog = false) }
+    }
+
+    fun selectShopSubTab(idx: Int) {
+        _uiState.update { it.copy(shopSubTab = idx) }
+    }
+
+    fun buyOrEquipShopItem(itemId: String) {
+        val (ok, msg) = tokenEconomyManager.buyShopItem(itemId)
+        if (ok) gameSoundManager.play(GameSfx.COIN) else gameSoundManager.play(GameSfx.ERROR)
+        _uiState.update {
+            it.copy(
+                wallet = tokenEconomyManager.loadWallet(),
+                toastMessage = msg
+            )
+        }
+    }
+
+    fun equipDefaultCosmetic() {
+        tokenEconomyManager.equipCosmetic("default")
+        _uiState.update {
+            it.copy(
+                wallet = tokenEconomyManager.loadWallet(),
+                toastMessage = "Đã khôi phục giao diện Trắng sứ mặc định"
+            )
+        }
+    }
+
+    fun unlockVocabUnitWithTokens(unitIndex: Int) {
+        val (ok, msg) = tokenEconomyManager.tryUnlockWithTokens(
+            tokenCost = 120,
+            requiredGem = SkillGemType.LISTENING,
+            gemCost = 1,
+            reasonVi = "Mua Chìa khóa mở Unit ${unitIndex + 2} Từ vựng"
+        )
+        if (ok) {
+            val newMax = repository.unlockVocabUnitUpTo(unitIndex + 1)
+            gameSoundManager.play(GameSfx.CHEST)
+            _uiState.update {
+                it.copy(
+                    unlockedVocabUnitMax = newMax,
+                    wallet = tokenEconomyManager.loadWallet(),
+                    rewardCelebration = RewardCelebrationState(
+                        title = "Mở khóa bằng Chìa khóa Token!",
+                        subtitle = "Chìa khóa 3D đã mở cổng sang Unit ${unitIndex + 2}.",
+                        xpBonus = 0,
+                        unlockedBadge = null,
+                        unlockedNextLabel = "Đã mở khóa Unit ${unitIndex + 2} Từ vựng!",
+                        glbModelName = "key.glb"
+                    )
+                )
+            }
+        } else {
+            gameSoundManager.play(GameSfx.ERROR)
+            _uiState.update { it.copy(toastMessage = msg) }
+        }
+    }
+
+    fun unlockGrammarStageWithTokens(stageIndex: Int) {
+        val (ok, msg) = tokenEconomyManager.tryUnlockWithTokens(
+            tokenCost = 250,
+            requiredGem = SkillGemType.READING,
+            gemCost = 2,
+            reasonVi = "Mua Mở khóa Giai đoạn ${stageIndex + 2} Ngữ pháp"
+        )
+        if (ok) {
+            val newMax = repository.unlockGrammarStageUpTo(stageIndex + 1)
+            gameSoundManager.play(GameSfx.CHEST)
+            _uiState.update {
+                it.copy(
+                    unlockedGrammarStageMax = newMax,
+                    wallet = tokenEconomyManager.loadWallet(),
+                    rewardCelebration = RewardCelebrationState(
+                        title = "Mở khóa Giai đoạn Ngữ pháp!",
+                        subtitle = "Bạn đã mở cổng sang Giai đoạn ${stageIndex + 2}.",
+                        xpBonus = 0,
+                        unlockedBadge = null,
+                        unlockedNextLabel = "Đã mở khóa Giai đoạn ${stageIndex + 2} Ngữ pháp!",
+                        glbModelName = "key.glb"
+                    )
+                )
+            }
+        } else {
+            gameSoundManager.play(GameSfx.ERROR)
+            _uiState.update { it.copy(toastMessage = msg) }
+        }
+    }
+
+    fun claimDailyBountyChest() {
+        val earned = tokenEconomyManager.claimDailyBountyChest(dailySummary.value.streakDays)
+        if (earned == null) {
+            _uiState.update { it.copy(toastMessage = "Bạn đã mở Rương Kho báu hôm nay rồi!") }
+            return
+        }
+        gameSoundManager.play(GameSfx.CHEST)
+        syncWalletAndHandleRankUps(
+            xpDelta = 30,
+            extraCelebration = RewardCelebrationState(
+                title = "Mở Rương Kho báu Ngày!",
+                subtitle = "Chúc mừng bạn đã hoàn thành mục tiêu học hôm nay!",
+                xpBonus = 30,
+                unlockedBadge = null,
+                unlockedNextLabel = "Phần thưởng ngẫu nhiên trong rương",
+                tokenBonus = earned,
+                glbModelName = "chest_gold.glb"
+            )
+        )
+    }
+
+    fun startFocusContract() {
+        val (ok, msg) = tokenEconomyManager.startFocusContract()
+        if (ok) gameSoundManager.play(GameSfx.COIN) else gameSoundManager.play(GameSfx.ERROR)
+        _uiState.update { it.copy(wallet = tokenEconomyManager.loadWallet(), toastMessage = msg) }
+    }
+
+    fun usePracticeLifeline5050() {
+        val active = _uiState.value.activePractice ?: return
+        if (active.selectedOption != null || active.eliminatedIndices.isNotEmpty()) return
+        val q = active.questions.getOrNull(active.currentIndex) ?: return
+        val wrongIndices = q.options.indices.filter { it != q.correctIndex }.shuffled().take(2).toSet()
+        if (wrongIndices.isEmpty()) return
+        if (!tokenEconomyManager.consumeLifeline5050()) {
+            gameSoundManager.play(GameSfx.ERROR)
+            _uiState.update { it.copy(toastMessage = "Hết lượt 50/50! Hãy mua thêm trong Cửa hàng.") }
+            return
+        }
+        gameSoundManager.play(GameSfx.COIN, 0.5f)
+        _uiState.update {
+            it.copy(
+                wallet = tokenEconomyManager.loadWallet(),
+                activePractice = active.copy(eliminatedIndices = wrongIndices)
+            )
+        }
+    }
+
+    fun dismissCooldownDialog() {
+        _uiState.update { it.copy(pendingCooldownGateId = null, pendingCooldownSec = 0) }
+    }
+
+    fun bypassCooldownWithTokensAndStart(gateId: String) {
+        if (!tokenEconomyManager.bypassGateCooldownWithTokens(gateId, 20)) {
+            gameSoundManager.play(GameSfx.ERROR)
+            _uiState.update { it.copy(toastMessage = "Không đủ 20 🪙 để bỏ qua thời gian hồi.") }
+            return
+        }
+        gameSoundManager.play(GameSfx.COIN)
+        _uiState.update {
+            it.copy(
+                pendingCooldownGateId = null,
+                pendingCooldownSec = 0,
+                wallet = tokenEconomyManager.loadWallet()
+            )
+        }
+        if (gateId.startsWith("vocab_unit_")) {
+            val uIdx = gateId.removePrefix("vocab_unit_").toIntOrNull() ?: 0
+            startVocabUnitGateExam(uIdx)
+        } else {
+            _uiState.update { it.copy(toastMessage = "Đã bỏ qua thời gian hồi! Chạm Thi 4 Kỹ năng để bắt đầu.") }
+        }
+    }
+
+    fun toggleGameSfx() {
+        val next = !gameSoundManager.soundEnabled
+        gameSoundManager.soundEnabled = next
+        _uiState.update { it.copy(gameSfxEnabled = next) }
     }
 }

@@ -20,6 +20,9 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
@@ -70,6 +73,9 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.konfetti.compose)
+    implementation(libs.filament.android)
+    implementation(libs.filament.gltfio)
+    implementation(libs.filament.utils)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.compose.ui.tooling)

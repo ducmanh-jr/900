@@ -75,7 +75,8 @@ data class StudyGoalSettings(
 class LearningRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val userDb: UserDatabase,
-    private val seedReader: SeedContentReader
+    private val seedReader: SeedContentReader,
+    private val tokenEconomyManager: TokenEconomyManager
 ) {
     private val prefs by lazy {
         context.getSharedPreferences("toeic990_vocab_roadmap", Context.MODE_PRIVATE)
@@ -364,6 +365,9 @@ class LearningRepository @Inject constructor(
         )
     }
 
+    suspend fun getTotalActivityXp(): Int =
+        dao.getRecentActivity(localUserId).sumOf { it.xpEarned }
+
     /**
      * Local-first safeguard: never discards pending Outbox events while Cloud sync is offline.
      * Returns the count of preserved queued events.
@@ -552,6 +556,7 @@ class LearningRepository @Inject constructor(
                     }
                 }
             )
+            put("wallet", tokenEconomyManager.exportWalletJson())
         }
         return root.toString(2)
     }
@@ -701,6 +706,7 @@ class LearningRepository @Inject constructor(
                 }
             }
         }
+        tokenEconomyManager.importWalletJson(root.optJSONObject("wallet"))
         return BackupRestoreSummary(vocabCount, attemptCount, mistakeCount, mockCount)
     }
 

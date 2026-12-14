@@ -102,7 +102,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.englishlearning.app.ai.AiProviderMode
 import com.englishlearning.app.ai.TutorMode
 import com.englishlearning.app.ui.effects.CelebrationConfetti3DOverlay
+import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Holographic3DCard
+import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.effects.Trophy3DCoin
 import com.englishlearning.app.ui.AiTutorState
 import com.englishlearning.app.ui.FluentCard
@@ -1138,6 +1140,7 @@ fun OnboardingWelcomeDialog(
 @Composable
 fun RewardCelebrationDialog(
     celebration: RewardCelebrationState,
+    confettiStyleId: String = "default",
     onDismiss: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -1162,7 +1165,7 @@ fun RewardCelebrationDialog(
             contentAlignment = Alignment.Center
         ) {
             // Real Physics 3D Konfetti Cannons & Fireworks
-            CelebrationConfetti3DOverlay()
+            CelebrationConfetti3DOverlay(styleId = confettiStyleId)
 
             Holographic3DCard(
                 modifier = Modifier
@@ -1175,13 +1178,23 @@ fun RewardCelebrationDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Trophy3DCoin(
-                            size = 96.dp,
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = trophyScale
-                                scaleY = trophyScale
-                            }
-                        )
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                                .graphicsLayer {
+                                    scaleX = trophyScale
+                                    scaleY = trophyScale
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            FilamentGlbStage(
+                                assetFileName = celebration.glbModelName,
+                                modifier = Modifier.fillMaxSize(),
+                                interactive = false,
+                                autoRotateSpeedDegPerSec = 52f
+                            )
+                        }
 
                         Text(
                             text = celebration.title,
@@ -1214,12 +1227,24 @@ fun RewardCelebrationDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(
-                                    "+${celebration.xpBonus} XP Thưởng",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = FluentColors.OneDriveBlue
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (celebration.tokenBonus > 0) {
+                                        Text(
+                                            "+${celebration.tokenBonus} 🪙 Token",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = FluentColors.WarningAmber
+                                        )
+                                    }
+                                    if (celebration.xpBonus > 0) {
+                                        Text(
+                                            "+${celebration.xpBonus} XP",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = FluentColors.OneDriveBlue
+                                        )
+                                    }
+                                }
                                 celebration.unlockedBadge?.let { badge ->
                                     Text(
                                         "Huy hiệu mới (${badge.tierLabel}): ${badge.title}",

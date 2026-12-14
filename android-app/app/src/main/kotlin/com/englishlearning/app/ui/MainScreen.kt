@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -93,6 +95,7 @@ import com.englishlearning.app.ui.screens.RewardCelebrationDialog
 import com.englishlearning.app.ui.screens.RoadmapDialog
 import com.englishlearning.app.ui.screens.SectionCheckRunnerScreen
 import com.englishlearning.app.ui.screens.SentenceDictationRunnerScreen
+import com.englishlearning.app.ui.screens.ShopAndWalletDialog
 import com.englishlearning.app.ui.screens.StudyGoalsAndReminderDialog
 import com.englishlearning.app.ui.screens.TacticalCardsDialog
 import com.englishlearning.app.ui.screens.TapWordLookupDialog
@@ -118,7 +121,10 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
     val weakSkills by viewModel.weakSkills.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
 
-    FluentOneDriveTheme(themeMode = uiState.themeMode) {
+    FluentOneDriveTheme(
+        themeMode = uiState.themeMode,
+        activeThemeId = uiState.wallet.activeThemeId
+    ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val appContext = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -430,7 +436,36 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
     uiState.rewardCelebration?.let { celebration ->
         RewardCelebrationDialog(
             celebration = celebration,
+            confettiStyleId = uiState.wallet.activeConfettiId,
             onDismiss = { viewModel.dismissRewardCelebration() }
+        )
+    }
+
+    if (uiState.showShopDialog) {
+        ShopAndWalletDialog(
+            uiState = uiState,
+            viewModel = viewModel
+        )
+    }
+
+    uiState.pendingCooldownGateId?.let { gateId ->
+        val mins = (uiState.pendingCooldownSec / 60).coerceAtLeast(1)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.dismissCooldownDialog() },
+            title = { Text("Đang trong thời gian hồi ải", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Bạn vừa trượt bài Thi mở khóa. Hãy ôn lại Sổ lỗi hoặc chờ thêm khoảng $mins phút để thi lại miễn phí, hoặc dùng 20 🪙 để thi lại ngay.")
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(onClick = { viewModel.bypassCooldownWithTokensAndStart(gateId) }) {
+                    Text("Thi lại ngay (20 🪙)")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { viewModel.dismissCooldownDialog() }) {
+                    Text("Để sau")
+                }
+            }
         )
     }
 
@@ -528,16 +563,31 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                                 )
                             }
                             Surface(
+                                onClick = { viewModel.openShopDialog() },
                                 shape = CircleShape,
                                 color = FluentColors.WarningTint,
-                                border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.35f))
+                                border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.40f))
                             ) {
                                 Text(
-                                    text = "${summary.todayXp} XP",
+                                    text = "${uiState.wallet.tokens} 🪙",
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = FluentColors.WarningAmber,
                                     fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Surface(
+                                onClick = { viewModel.openShopDialog(subTab = 1) },
+                                shape = CircleShape,
+                                color = FluentColors.OneDriveBlueTint,
+                                border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                            ) {
+                                Text(
+                                    text = "R${uiState.wallet.currentRank.rank} · ${uiState.wallet.totalXp} XP",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.OneDriveBlueDark,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -661,7 +711,13 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedContent(
                     targetState = uiState.selectedTab,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = {
+                        if (targetState >= initialState) {
+                            (slideInHorizontally { it / 5 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 5 } + fadeOut())
+                        } else {
+                            (slideInHorizontally { -it / 5 } + fadeIn()) togetherWith (slideOutHorizontally { it / 5 } + fadeOut())
+                        }
+                    },
                     label = "mainTabTransition"
                 ) { currentTab ->
                     when (currentTab) {
@@ -703,6 +759,8 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                             runCatching { appContext.startActivity(viewModel.createUsageAccessIntent()) }
                         },
                         onOpenAllDaysUsage = { viewModel.openAllDaysUsageDialog() },
+                        dailyBountyClaimed = uiState.wallet.dailyBountyClaimedDate == java.time.LocalDate.now().toString(),
+                        onClaimDailyBounty = { viewModel.claimDailyBountyChest() },
                         onExportBackup = {
                             val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
                             exportBackupLauncher.launch("toeic990-backup-$stamp.json")

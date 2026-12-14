@@ -1,8 +1,17 @@
 package com.englishlearning.app.ui.effects
 
+import android.content.Context
 import android.graphics.RuntimeShader
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -18,7 +27,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,22 +98,30 @@ private const val HOLO_GOLD_AGSL = """
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun rememberHoloGoldBrush(timeSec: Float): Brush {
+private fun rememberHoloGoldBrush(timeSec: Float, boxSize: IntSize): Brush {
     val shader = remember { RuntimeShader(HOLO_GOLD_AGSL) }
-    return remember(timeSec) {
-        shader.setFloatUniform("resolution", 300f, 300f)
-        shader.setFloatUniform("time", timeSec)
-        ShaderBrush(shader)
-    }
+    val w = boxSize.width.coerceAtLeast(1).toFloat()
+    val h = boxSize.height.coerceAtLeast(1).toFloat()
+    shader.setFloatUniform("resolution", w, h)
+    shader.setFloatUniform("time", timeSec)
+    return remember(shader, timeSec, w, h) { ShaderBrush(shader) }
 }
 
 /**
- * Physics-based 3D tumbling confetti & dual firework cannons powered by Konfetti Compose.
+ * Physics-based 3D tumbling confetti & dual firework cannons powered by Konfetti Compose,
+ * supporting unlocked cosmetic confetti styles ("default", "confetti_galaxy", "confetti_golden").
  */
 @Composable
-fun CelebrationConfetti3DOverlay(modifier: Modifier = Modifier) {
-    val parties = remember {
-        val colors = listOf(0xFF0078D4.toInt(), 0xFFF59E0B.toInt(), 0xFF10B981.toInt(), 0xFFEC4899.toInt(), 0xFF8B5CF6.toInt())
+fun CelebrationConfetti3DOverlay(
+    modifier: Modifier = Modifier,
+    styleId: String = "default"
+) {
+    val parties = remember(styleId) {
+        val colors = when (styleId) {
+            "confetti_galaxy" -> listOf(0xFF7C3AED.toInt(), 0xFF38BDF8.toInt(), 0xFFC084FC.toInt(), 0xFF312E81.toInt(), 0xFFE0E7FF.toInt())
+            "confetti_golden" -> listOf(0xFFF59E0B.toInt(), 0xFFFDE68A.toInt(), 0xFFD97706.toInt(), 0xFFFEF3C7.toInt(), 0xFFB45309.toInt())
+            else -> listOf(0xFF4F46E5.toInt(), 0xFFF59E0B.toInt(), 0xFF059669.toInt(), 0xFFEC4899.toInt(), 0xFF7C3AED.toInt())
+        }
         listOf(
             // Center-top firework burst
             Party(
@@ -188,10 +205,11 @@ fun Trophy3DCoin(
         label = "shockwave"
     )
 
+    var coinSize by remember { mutableStateOf(IntSize(300, 300)) }
     val activeRotY = if (spinContinuously) angleY else 0f
     val activeRotX = if (spinContinuously) sin(shimmerTime) * 8f else 0f
     val faceBrush: Brush = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        rememberHoloGoldBrush(shimmerTime)
+        rememberHoloGoldBrush(shimmerTime, coinSize)
     } else {
         val sweep = (cos(shimmerTime) + 1f) * 0.5f
         Brush.linearGradient(
@@ -202,7 +220,9 @@ fun Trophy3DCoin(
     }
 
     Box(
-        modifier = modifier.size(size + 36.dp),
+        modifier = modifier
+            .size(size + 36.dp)
+            .onSizeChanged { coinSize = it },
         contentAlignment = Alignment.Center
     ) {
         // 3D Shockwave pulse rings
@@ -273,49 +293,56 @@ fun Trophy3DCoin(
 }
 
 /**
- * Interactive 3D perspective card with touch-driven tilt (rotationX/Y) + diagonal light sweep.
+ * Scroll-friendly 3D perspective card driven by the device Accelerometer/Gyroscope tilt
+ * (never intercepts vertical LazyColumn scrolling!).
  */
 @Composable
 fun Holographic3DCard(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val context = LocalContext.current
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(context) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val gx = event.values.getOrNull(0) ?: 0f
+                val gy = event.values.getOrNull(1) ?: 0f
+                tiltY = (-gx * 0.9f).coerceIn(-8f, 8f)
+                tiltX = ((gy - 5.5f) * 0.7f).coerceIn(-6f, 6f)
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (sm != null && sensor != null) {
+            sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        }
+        onDispose {
+            sm?.unregisterListener(listener)
+        }
+    }
+
     val animTiltX by animateFloatAsState(
         targetValue = tiltX,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
         label = "holoTiltX"
     )
     val animTiltY by animateFloatAsState(
         targetValue = tiltY,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
         label = "holoTiltY"
     )
 
     Box(
-        modifier = modifier
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDrag = { _, drag ->
-                        tiltY = (tiltY + drag.x * 0.14f).coerceIn(-14f, 14f)
-                        tiltX = (tiltX - drag.y * 0.14f).coerceIn(-12f, 12f)
-                    },
-                    onDragEnd = {
-                        tiltX = 0f
-                        tiltY = 0f
-                    },
-                    onDragCancel = {
-                        tiltX = 0f
-                        tiltY = 0f
-                    }
-                )
-            }
-            .graphicsLayer {
-                rotationX = animTiltX
-                rotationY = animTiltY
-                cameraDistance = 14f * density
-            },
+        modifier = modifier.graphicsLayer {
+            rotationX = animTiltX
+            rotationY = animTiltY
+            cameraDistance = 16f * density
+        },
         content = content
     )
 }

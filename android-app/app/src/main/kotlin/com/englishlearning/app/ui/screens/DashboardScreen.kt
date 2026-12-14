@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Holographic3DCard
 import com.englishlearning.app.ui.effects.Progress3DRing
 import com.englishlearning.app.ui.effects.Spatial3DCard
@@ -125,7 +126,9 @@ fun DashboardScreen(
     todayPhoneMinutes: Int = 0,
     usageHistory: List<LearningRepository.DailyUsageRecord> = emptyList(),
     onRequestUsagePermission: () -> Unit = {},
-    onOpenAllDaysUsage: () -> Unit = {}
+    onOpenAllDaysUsage: () -> Unit = {},
+    dailyBountyClaimed: Boolean = false,
+    onClaimDailyBounty: () -> Unit = {}
 ) {
     val score = dashboard.estimatedScore
     val animatedTotalScore by animateIntAsState(
@@ -372,6 +375,64 @@ fun DashboardScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+
+        // TIER 2A+: Daily Bounty Chest 3D CTA
+        item {
+            val xpTarget = studyGoals.dailyTargetXp.coerceAtLeast(1)
+            val goalMet = dailySummary.todayXp >= xpTarget
+            Spatial3DCard(
+                containerColor = if (goalMet && !dailyBountyClaimed) FluentColors.WarningTint else FluentColors.SurfaceCard,
+                borderColor = if (goalMet && !dailyBountyClaimed) FluentColors.WarningAmber.copy(alpha = 0.55f) else FluentColors.SubtleBorder,
+                onClick = if (goalMet && !dailyBountyClaimed) onClaimDailyBounty else null
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (goalMet && !dailyBountyClaimed) {
+                        FilamentGlbStage(
+                            assetFileName = "chest_gold.glb",
+                            modifier = Modifier.size(54.dp),
+                            interactive = false
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (dailyBountyClaimed) Icons.Outlined.CheckCircle else Icons.Outlined.Flag,
+                            contentDescription = null,
+                            tint = if (dailyBountyClaimed) FluentColors.SuccessGreen else FluentColors.WarningAmber,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = when {
+                                dailyBountyClaimed -> "Đã nhận Rương Kho báu hôm nay"
+                                goalMet -> "Rương Kho báu Ngày đã sẵn sàng!"
+                                else -> "Rương Kho báu Ngày (${dailySummary.todayXp}/$xpTarget XP)"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (goalMet && !dailyBountyClaimed) FluentColors.WarningAmber else FluentColors.TextPrimary
+                        )
+                        Text(
+                            text = when {
+                                dailyBountyClaimed -> "Hẹn gặp lại bạn ở Rương Kho báu ngày mai nhé."
+                                goalMet -> "Chạm ngay để mở Rương 3D nhận thưởng Token & +30 XP!"
+                                else -> "Đạt mục tiêu $xpTarget XP/ngày để mở rương thưởng ngẫu nhiên."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FluentColors.TextSecondary
+                        )
+                    }
+                    if (goalMet && !dailyBountyClaimed) {
+                        TagPill("Mở rương", textColor = Color.White, bgColor = FluentColors.WarningAmber)
+                    }
+                }
             }
         }
 

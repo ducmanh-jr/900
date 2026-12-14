@@ -1,8 +1,8 @@
 {
-    "versionCode":  31,
-    "versionName":  "2.6.0",
+    "versionCode":  32,
+    "versionName":  "3.0.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "05a8804e3ce5090a77df22aed3a17f7fc9a4208d54aaaa7bd21573e2140e8cf5",
-    "releaseNotes":  "Thêm tính năng đo thời gian học \u0026 sử dụng điện thoại (UsageStatsManager), biểu đồ đánh giá 1h-24h trên Trang chủ, thưởng +100 XP \u0026 Huy hiệu 3D mỗi mốc 1 giờ học, và xem lịch sử tất cả các ngày.",
-    "publishedAt":  "2026-12-14T12:05:10.5892615+07:00"
+    "apkSha256":  "177c288682f3a29872274c10dd4b1ab69722f05d44d96a1f13738ad49a1c71ca",
+    "releaseNotes":  "Kinh tế Token RPG, Rank 50/100/150 XP, 3D PBR Filament \u0026 SFX game CC0",
+    "publishedAt":  "2026-12-14T12:48:51.1599027+07:00"
 }

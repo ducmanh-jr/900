@@ -686,14 +686,28 @@ private fun VocabResumeAndUnitsSection(
                                     trackColor = FluentColors.SurfaceCard
                                 )
                                 if (isFrontier && uiState.strictUnlockEnabled) {
-                                    OutlinedButton(
-                                        onClick = { viewModel.startVocabUnitGateExam(uIdx) },
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(15.dp))
-                                        Spacer(Modifier.size(4.dp))
-                                        Text("Thi 4 Kỹ năng (Nghe·Nói·Đọc·Viết) để mở Unit ${uIdx + 2}", style = MaterialTheme.typography.labelSmall)
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(
+                                            onClick = { viewModel.startVocabUnitGateExam(uIdx) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(Modifier.size(4.dp))
+                                            Text("Thi 4 Kỹ năng (Nghe·Nói·Đọc·Viết) để mở Unit ${uIdx + 2}", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { viewModel.unlockVocabUnitWithTokens(uIdx) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.55f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                "🔑 Mở nhanh Unit ${uIdx + 2}: 120 🪙 + 1 💎 Nghe",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = FluentColors.WarningAmber
+                                            )
+                                        }
                                     }
                                 }
                             }

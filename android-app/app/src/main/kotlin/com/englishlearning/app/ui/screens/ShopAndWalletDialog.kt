@@ -1,0 +1,469 @@
+package com.englishlearning.app.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.englishlearning.app.ui.FluentCard
+import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.ToeicUiState
+import com.englishlearning.app.ui.ToeicViewModel
+import com.englishlearning.app.ui.effects.FilamentGlbStage
+import com.englishlearning.app.ui.effects.Tactile3DButton
+import com.englishlearning.app.ui.theme.FluentColors
+import com.englishlearning.core.database.RankLadder
+import com.englishlearning.core.database.ShopCatalog
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShopAndWalletDialog(
+    uiState: ToeicUiState,
+    viewModel: ToeicViewModel
+) {
+    val wallet = uiState.wallet
+    val subTab = uiState.shopSubTab
+    var previewGlb by remember { mutableStateOf("chest_gold.glb") }
+    var previewTitle by remember { mutableStateOf("Xoay 360° bằng ngón tay · KayKit PBR 3D") }
+
+    Dialog(
+        onDismissRequest = { viewModel.closeShopDialog() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Scaffold(
+            containerColor = FluentColors.CanvasBackground,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = FluentColors.CanvasBackground),
+                    navigationIcon = {
+                        IconButton(onClick = { viewModel.closeShopDialog() }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Đóng")
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text("Ví Token & Cửa hàng 3D", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Rank ${wallet.currentRank.rank}: ${wallet.currentRank.titleVi} · ${wallet.totalXp} XP",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FluentColors.OneDriveBlue
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { viewModel.toggleGameSfx() }) {
+                            Icon(
+                                if (uiState.gameSfxEnabled) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                                contentDescription = "Âm thanh Game",
+                                tint = FluentColors.OneDriveBlue
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = FluentColors.WarningTint,
+                            border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.4f)),
+                            modifier = Modifier.padding(end = 12.dp)
+                        ) {
+                            Text(
+                                "${wallet.tokens} 🪙",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = FluentColors.WarningAmber,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Real-time Google Filament 3D PBR Stage
+                        item {
+                            FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(previewTitle, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                                        TagPill("3D Thật")
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(170.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                Brush.radialGradient(
+                                                    listOf(FluentColors.SurfaceCard, FluentColors.OneDriveBlueTint)
+                                                )
+                                            )
+                                    ) {
+                                        FilamentGlbStage(
+                                            assetFileName = previewGlb,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf(
+                                            Triple("chest_gold.glb", "Rương Báu", "Rương Kho báu 3D"),
+                                            Triple("coin_stack.glb", "Kho Xu", "Kho Token 3D"),
+                                            Triple("shield_gold.glb", "Khiên & Kiếm", "Khiên Bảo vệ 3D"),
+                                            Triple("key.glb", "Chìa Khóa", "Chìa Mở khóa 3D"),
+                                            Triple("character.glb", "Nhân vật", "Học giả 3D"),
+                                            Triple("hex_island.glb", "Đảo Lộ trình", "Sa bàn Đảo 3D")
+                                        ).forEach { (glb, label, title) ->
+                                            FilterChip(
+                                                selected = previewGlb == glb,
+                                                onClick = {
+                                                    previewGlb = glb
+                                                    previewTitle = title
+                                                },
+                                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Gems & Inventory strip
+                        item {
+                            FluentCard {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Túi Tài nguyên & Ngọc Kỹ năng", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        TagPill("🎧 Nghe: ${wallet.gemsListening} 💎", textColor = FluentColors.AccentTeal, bgColor = FluentColors.AccentTealTint)
+                                        TagPill("🗣️ Nói: ${wallet.gemsSpeaking} 💎", textColor = FluentColors.AccentCoral, bgColor = FluentColors.AccentCoralTint)
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        TagPill("📖 Đọc: ${wallet.gemsReading} 💎", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
+                                        TagPill("✍️ Viết: ${wallet.gemsWriting} 💎", textColor = FluentColors.AccentViolet, bgColor = FluentColors.AccentVioletTint)
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TagPill("🛡️ Khiên: ${wallet.streakFreezes}/3", textColor = FluentColors.SuccessGreen, bgColor = FluentColors.SuccessTint)
+                                        TagPill("✂️ 50/50: ${wallet.lifeline5050}", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
+                                        if (wallet.isBoosterActive()) {
+                                            val remMin = ((wallet.boosterExpiresAtMs - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)
+                                            TagPill("⚡ x2 (${remMin}p)", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        when (subTab) {
+                            0 -> {
+                                // Focus Contract
+                                item {
+                                    val activeToday = wallet.focusContractStake > 0
+                                    FluentCard(containerColor = FluentColors.AccentVioletTint) {
+                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Icon(Icons.Outlined.Shield, contentDescription = null, tint = FluentColors.AccentViolet)
+                                                Text("Hợp đồng Kỷ luật Hôm nay", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.AccentViolet)
+                                            }
+                                            Text(
+                                                if (activeToday) "Đã đặt cọc ${wallet.focusContractStake} 🪙. Hoàn thành mục tiêu XP ngày để nhận lại 90 🪙 (nếu bỏ lỡ sẽ mất cọc)."
+                                                else "Tự chọn đặt cọc 50 🪙 cam kết đạt mục tiêu XP hôm nay. Thành công nhận 90 🪙 (+40 🪙 lời), thất bại mất cọc!",
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            if (!activeToday) {
+                                                Tactile3DButton(
+                                                    onClick = { viewModel.startFocusContract() },
+                                                    topColor = FluentColors.AccentViolet,
+                                                    edgeColor = Color(0xFF5B21B6)
+                                                ) {
+                                                    Text("Đặt cọc 50 🪙 Kỷ luật ngay", color = Color.White, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                items(ShopCatalog.items.filter { !it.isCosmetic }, key = { it.id }) { item ->
+                                    val finalPrice = wallet.discountedPrice(item.basePriceTokens)
+                                    val glb = when (item.id) {
+                                        "streak_freeze" -> "shield_gold.glb"
+                                        "booster_2x" -> "coin_stack.glb"
+                                        else -> "coin.glb"
+                                    }
+                                    FluentCard(onClick = {
+                                        previewGlb = glb
+                                        previewTitle = item.titleVi
+                                    }) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(item.titleVi, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                                Text(item.descriptionVi, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Button(
+                                                onClick = { viewModel.buyOrEquipShopItem(item.id) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text("$finalPrice 🪙", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            1 -> {
+                                // Rank Pass 50 -> 100 -> 150 ... 5000 XP
+                                item {
+                                    val next = wallet.nextRank
+                                    FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Lộ trình Thăng hạng (50 · 100 · 150 XP+)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                                            Text(
+                                                if (next != null) "Hiện tại: Rank ${wallet.currentRank.rank} (${wallet.totalXp} XP) · Còn ${next.minXp - wallet.totalXp} XP lên Rank ${next.rank}: ${next.titleVi}"
+                                                else "Bạn đã đạt đỉnh cao nhất Rank 9 · Huyền thoại 990!",
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            val frac = if (next != null) {
+                                                val span = (next.minXp - wallet.currentRank.minXp).coerceAtLeast(1)
+                                                ((wallet.totalXp - wallet.currentRank.minXp).toFloat() / span).coerceIn(0f, 1f)
+                                            } else 1f
+                                            LinearProgressIndicator(
+                                                progress = { frac },
+                                                modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                                                color = FluentColors.OneDriveBlue,
+                                                trackColor = FluentColors.SurfaceCard
+                                            )
+                                        }
+                                    }
+                                }
+
+                                items(RankLadder.tiers, key = { it.rank }) { tier ->
+                                    val reached = wallet.totalXp >= tier.minXp
+                                    FluentCard(containerColor = if (reached) FluentColors.SuccessTint else FluentColors.SurfaceCard) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                                Icon(
+                                                    if (reached) Icons.Outlined.CheckCircle else Icons.Outlined.Lock,
+                                                    contentDescription = null,
+                                                    tint = if (reached) FluentColors.SuccessGreen else FluentColors.TextSecondary
+                                                )
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("Rank ${tier.rank} · ${tier.titleVi} (${tier.minXp} XP)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                                    Text(tier.unlockFeatureVi, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                                    Text(
+                                                        "Thưởng: +${tier.bonusTokens} 🪙" +
+                                                            (tier.bonusGem?.let { " +1 💎 ${it.labelVi}" } ?: "") +
+                                                            (if (tier.bonus5050 > 0) " +${tier.bonus5050} 50/50" else "") +
+                                                            (if (tier.bonusFreeze > 0) " +${tier.bonusFreeze} Khiên" else ""),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = FluentColors.WarningAmber,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+                                            }
+                                            TagPill(
+                                                if (reached) "Đã đạt" else "Khóa",
+                                                textColor = if (reached) FluentColors.SuccessGreen else FluentColors.TextSecondary,
+                                                bgColor = FluentColors.SurfaceCard
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            2 -> {
+                                // Cosmetics (Themes & 3D Confetti)
+                                item {
+                                    OutlinedButton(
+                                        onClick = { viewModel.equipDefaultCosmetic() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text("Dùng lại Giao diện & Pháo hoa Mặc định (Trắng sứ)")
+                                    }
+                                }
+                                items(ShopCatalog.items.filter { it.isCosmetic }, key = { it.id }) { item ->
+                                    val owned = item.id in wallet.unlockedCosmetics
+                                    val equipped = wallet.activeThemeId == item.id || wallet.activeConfettiId == item.id
+                                    val price = wallet.discountedPrice(item.basePriceTokens)
+                                    FluentCard(containerColor = if (equipped) FluentColors.OneDriveBlueTint else FluentColors.SurfaceCard) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(item.titleVi, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                                Text(item.descriptionVi, style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Button(
+                                                onClick = { viewModel.buyOrEquipShopItem(item.id) },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (equipped) FluentColors.SuccessGreen else FluentColors.AccentViolet
+                                                ),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text(
+                                                    when {
+                                                        equipped -> "Đang dùng"
+                                                        owned -> "Trang bị"
+                                                        else -> "$price 🪙"
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            else -> {
+                                // Wallet Ledger
+                                if (wallet.recentTransactions.isEmpty()) {
+                                    item {
+                                        FluentCard {
+                                            Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text("Chưa có giao dịch Token nào. Hãy học từ vựng hoặc làm bài để nhận thưởng!", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    val fmt = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+                                    items(wallet.recentTransactions, key = { it.id }) { tx ->
+                                        FluentCard {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(tx.reasonVi, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                    Text(fmt.format(Date(tx.timestampMs)), style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                                }
+                                                val sign = if (tx.deltaTokens > 0) "+" else ""
+                                                val color = when {
+                                                    tx.deltaTokens > 0 -> FluentColors.SuccessGreen
+                                                    tx.deltaTokens < 0 -> FluentColors.ErrorRed
+                                                    else -> FluentColors.TextSecondary
+                                                }
+                                                Text("$sign${tx.deltaTokens} 🪙", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom sub-tabs (consistent thumb-friendly placement!)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = subTab == 0,
+                        onClick = { viewModel.selectShopSubTab(0) },
+                        leadingIcon = { Icon(Icons.Outlined.Storefront, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Cửa hàng") }
+                    )
+                    FilterChip(
+                        selected = subTab == 1,
+                        onClick = { viewModel.selectShopSubTab(1) },
+                        leadingIcon = { Icon(Icons.Outlined.EmojiEvents, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Rank Pass") }
+                    )
+                    FilterChip(
+                        selected = subTab == 2,
+                        onClick = { viewModel.selectShopSubTab(2) },
+                        leadingIcon = { Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Giao diện 3D") }
+                    )
+                    FilterChip(
+                        selected = subTab == 3,
+                        onClick = { viewModel.selectShopSubTab(3) },
+                        leadingIcon = { Icon(Icons.Outlined.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Lịch sử Ví") }
+                    )
+                }
+            }
+        }
+    }
+}
