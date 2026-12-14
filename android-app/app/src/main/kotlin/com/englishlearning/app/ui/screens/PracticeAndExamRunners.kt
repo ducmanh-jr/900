@@ -185,13 +185,19 @@ fun PracticeRunnerScreen(
             ) {
                 FluentCard {
                     Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            "Hoàn thành phiên luyện tập!",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = FluentColors.SuccessGreen
-                        )
                         val pct = if (state.questions.isEmpty()) 0 else (state.correctCount * 100) / state.questions.size
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LottieFxBadge(
+                                assetName = if (pct >= 80) "lottie_trophy.json" else "lottie_star.json",
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                "Hoàn thành phiên luyện tập!",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = FluentColors.SuccessGreen
+                            )
+                        }
                         Text(
                             "Kết quả: ${state.correctCount}/${state.questions.size} câu đúng ($pct%). Dữ liệu đã được cập nhật vào Adaptive Engine & Sổ lỗi.",
                             style = MaterialTheme.typography.bodyMedium

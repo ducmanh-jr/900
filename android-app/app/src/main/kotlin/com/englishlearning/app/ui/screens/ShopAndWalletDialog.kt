@@ -66,6 +66,7 @@ import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
+import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.database.RankLadder
@@ -222,7 +223,7 @@ fun ShopAndWalletDialog(
                                     FluentCard(containerColor = FluentColors.AccentVioletTint) {
                                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                Icon(Icons.Outlined.Shield, contentDescription = null, tint = FluentColors.AccentViolet)
+                                                LottieFxBadge(assetName = "lottie_gem.json", modifier = Modifier.size(22.dp))
                                                 Text("Hợp đồng Staking Kỷ luật (+45% Lời)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.AccentViolet)
                                             }
                                             if (activeToday) {
@@ -288,7 +289,10 @@ fun ShopAndWalletDialog(
                                     val next = wallet.nextRank
                                     FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
                                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text("Lộ trình Thăng hạng (50 · 100 · 150 XP+)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                LottieFxBadge(assetName = "lottie_crown.json", modifier = Modifier.size(24.dp))
+                                                Text("Lộ trình Thăng hạng (50 · 100 · 150 XP+)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                                            }
                                             Text(
                                                 if (next != null) "Hiện tại: Rank ${wallet.currentRank.rank} (${wallet.totalXp} XP) · Còn ${next.minXp - wallet.totalXp} XP lên Rank ${next.rank}: ${next.titleVi}"
                                                 else "Bạn đã đạt đỉnh cao nhất Rank 9 · Huyền thoại 990!",
@@ -317,11 +321,18 @@ fun ShopAndWalletDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                                Icon(
-                                                    if (reached) Icons.Outlined.CheckCircle else Icons.Outlined.Lock,
-                                                    contentDescription = null,
-                                                    tint = if (reached) FluentColors.SuccessGreen else FluentColors.TextSecondary
-                                                )
+                                                if (reached) {
+                                                    LottieFxBadge(
+                                                        assetName = if (tier.rank >= 6) "lottie_crown.json" else "lottie_star.json",
+                                                        modifier = Modifier.size(22.dp)
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        Icons.Outlined.Lock,
+                                                        contentDescription = null,
+                                                        tint = FluentColors.TextSecondary
+                                                    )
+                                                }
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Text("Rank ${tier.rank} · ${tier.titleVi} (${tier.minXp} XP)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                                     Text(tier.unlockFeatureVi, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)

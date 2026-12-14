@@ -106,6 +106,7 @@ import com.englishlearning.app.ui.effects.CelebrationConfetti3DOverlay
 import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
 import com.englishlearning.app.ui.effects.Holographic3DCard
+import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.effects.Trophy3DCoin
 import com.englishlearning.app.ui.AiTutorState
@@ -1197,12 +1198,18 @@ fun RewardCelebrationDialog(
                             )
                         }
 
-                        Text(
-                            text = celebration.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = FluentColors.OneDriveBlueDark
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            LottieFxBadge(assetName = "lottie_party.json", modifier = Modifier.size(24.dp))
+                            Text(
+                                text = celebration.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = FluentColors.OneDriveBlueDark
+                            )
+                        }
                         Text(
                             text = celebration.subtitle,
                             style = MaterialTheme.typography.bodySmall,
@@ -1228,7 +1235,8 @@ fun RewardCelebrationDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    LottieFxBadge(assetName = "lottie_gift.json", modifier = Modifier.size(22.dp))
                                     if (celebration.tokenBonus > 0) {
                                         CoinAmountRow(
                                             text = "+${celebration.tokenBonus}",

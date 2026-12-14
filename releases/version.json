@@ -1,8 +1,8 @@
 {
-    "versionCode":  40,
-    "versionName":  "4.1.1",
+    "versionCode":  41,
+    "versionName":  "4.1.2",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "ce0ca176f1c177d297af7091905aba331157f8994d4730bed09da39b06e605bc",
-    "releaseNotes":  "Khoi phuc hieu ung lua 3D Lottie o Hero Card va thu gon Vi Bitcoin xuong cuoi Trang chu",
-    "publishedAt":  "2026-12-14T14:47:53.7131970+07:00"
+    "apkSha256":  "b761fb2444e2e39b00d85fb2822659e6344859ce50309f47ede917edb74b1024",
+    "releaseNotes":  "Bo sung day du bo hieu ung 3D Lottie nho tinh te (sparkles, star, rocket, crown, gem, gift, party) vao cac diem nhan giao dien",
+    "publishedAt":  "2026-12-14T14:51:11.7801855+07:00"
 }

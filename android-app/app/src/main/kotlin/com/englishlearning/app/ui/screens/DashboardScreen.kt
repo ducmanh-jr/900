@@ -399,6 +399,7 @@ fun DashboardScreen(
                         title = "Mục tiêu ngày",
                         subtitle = "${dailySummary.todayXp}/${studyGoals.dailyTargetXp} XP · ${dailySummary.dueCount} từ ôn",
                         icon = Icons.Outlined.Flag,
+                        lottieAsset = "lottie_star.json",
                         accentColor = FluentColors.SuccessGreen,
                         tintColor = FluentColors.SuccessTint,
                         progress = xpGoalProgress,
@@ -409,6 +410,7 @@ fun DashboardScreen(
                         title = "Cây Lộ trình",
                         subtitle = "4 Giai đoạn · Mở khóa kỹ năng",
                         icon = Icons.Outlined.AccountTree,
+                        lottieAsset = "lottie_rocket.json",
                         accentColor = FluentColors.OneDriveBlue,
                         tintColor = FluentColors.OneDriveBlueTint,
                         onClick = onOpenLearningTree
@@ -804,6 +806,7 @@ fun DashboardScreen(
                                 )
                                 CoinEarnGuideRow(
                                     icon = Icons.Outlined.Flag,
+                                    lottieAsset = if (goalMet && !dailyBountyClaimed) "lottie_gift.json" else null,
                                     title = "3. Mục tiêu Ngày & Staking",
                                     detail = if (goalMet && !dailyBountyClaimed) "Đã đủ XP hôm nay — chạm để nhận thưởng ngay!"
                                     else "Đạt $xpTarget XP/ngày (+60 Xu) hoặc Staking lời +45%",
@@ -847,6 +850,7 @@ private fun BentoTileCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
+    lottieAsset: String? = null,
     accentColor: Color,
     tintColor: Color,
     progress: Float? = null,
@@ -867,7 +871,11 @@ private fun BentoTileCard(
                     .background(tintColor),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
+                if (lottieAsset != null) {
+                    LottieFxBadge(assetName = lottieAsset, modifier = Modifier.size(24.dp))
+                } else {
+                    Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
+                }
             }
             Text(
                 text = title,
@@ -1056,6 +1064,7 @@ private fun ScreenTimeDashboardCard(
 @Composable
 private fun CoinEarnGuideRow(
     icon: ImageVector,
+    lottieAsset: String? = null,
     title: String,
     detail: String,
     rewardLabel: String,
@@ -1087,12 +1096,16 @@ private fun CoinEarnGuideRow(
                     .background(if (highlight) FluentColors.WarningAmber else FluentColors.WarningTint),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (highlight) Color.White else FluentColors.WarningAmber,
-                    modifier = Modifier.size(17.dp)
-                )
+                if (lottieAsset != null) {
+                    LottieFxBadge(assetName = lottieAsset, modifier = Modifier.size(22.dp))
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (highlight) Color.White else FluentColors.WarningAmber,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
