@@ -1691,3 +1691,151 @@ fun AiTutorDialog(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AllDaysUsageDialog(
+    history: List<com.englishlearning.core.database.LearningRepository.DailyUsageRecord>,
+    hasUsagePermission: Boolean,
+    onRequestPermission: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val totalAppMinutes = history.sumOf { it.appMinutes }
+    val totalRewardedHours = history.sumOf { it.rewardedHours }
+    val bestDay = history.maxByOrNull { it.appMinutes }
+
+    fun formatDuration(mins: Int): String {
+        val h = mins / 60
+        val m = mins % 60
+        return if (h > 0) "${h}g ${m}p" else "${m} phút"
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Scaffold(
+            containerColor = FluentColors.CanvasBackground,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = FluentColors.CanvasBackground),
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Đóng")
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text("Lịch sử Thời gian học (Tất cả ngày)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Đánh giá theo mốc 1h – 24h · Thưởng +100 XP mỗi giờ", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (!hasUsagePermission) {
+                    item {
+                        FluentCard(containerColor = FluentColors.WarningTint) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "Chưa cấp quyền Truy cập Dữ liệu Sử dụng (Usage Access)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FluentColors.WarningAmber
+                                )
+                                Text(
+                                    "Hiện tại app đang đo thời gian mở app nội bộ. Cấp quyền để đo chính xác cả tổng thời gian dùng điện thoại và đồng bộ từ Android.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = FluentColors.TextPrimary
+                                )
+                                Button(
+                                    onClick = onRequestPermission,
+                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.WarningAmber),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Mở Cài đặt cấp quyền")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Tổng hợp ${history.size} ngày đã lưu", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text("Tổng học trên app", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                    Text(formatDuration(totalAppMinutes), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlue)
+                                }
+                                Column {
+                                    Text("Mốc giờ thưởng", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                    Text("$totalRewardedHours giờ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FluentColors.WarningAmber)
+                                }
+                                Column {
+                                    Text("Kỷ lục 1 ngày", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                    Text(formatDuration(bestDay?.appMinutes ?: 0), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FluentColors.SuccessGreen)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (history.isEmpty()) {
+                    item {
+                        FluentCard {
+                            Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Chưa có dữ liệu ngày nào. Hãy tiếp tục học để hệ thống ghi nhận!", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                            }
+                        }
+                    }
+                } else {
+                    items(history, key = { it.date }) { rec ->
+                        val evalLabel = when {
+                            rec.appMinutes >= 120 -> "Xuất sắc (≥ 2h)"
+                            rec.appMinutes >= 60 -> "Đạt chuẩn (≥ 1h)"
+                            rec.appMinutes >= 20 -> "Khá tốt"
+                            else -> "Khởi động"
+                        }
+                        val evalColor = when {
+                            rec.appMinutes >= 120 -> FluentColors.AccentViolet
+                            rec.appMinutes >= 60 -> FluentColors.SuccessGreen
+                            rec.appMinutes >= 20 -> FluentColors.OneDriveBlue
+                            else -> FluentColors.TextSecondary
+                        }
+                        FluentCard {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(rec.date, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    TagPill(evalLabel, textColor = evalColor, bgColor = evalColor.copy(alpha = 0.12f))
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Học TOEIC: ${formatDuration(rec.appMinutes)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
+                                    if (rec.phoneMinutes > 0) {
+                                        Text("Điện thoại: ${formatDuration(rec.phoneMinutes)}", style = MaterialTheme.typography.bodySmall, color = FluentColors.TextSecondary)
+                                    }
+                                }
+                                val barFraction = (rec.appMinutes / 180f).coerceIn(0.03f, 1f)
+                                LinearProgressIndicator(
+                                    progress = { barFraction },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = evalColor,
+                                    trackColor = FluentColors.SubtleSurface
+                                )
+                                if (rec.rewardedHours > 0) {
+                                    Text("🏆 Đã nhận thưởng ${rec.rewardedHours} mốc giờ (+${rec.rewardedHours * 100} XP)", style = MaterialTheme.typography.labelSmall, color = FluentColors.WarningAmber, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

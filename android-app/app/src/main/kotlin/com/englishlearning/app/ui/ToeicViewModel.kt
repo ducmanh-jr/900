@@ -15,6 +15,7 @@ import com.englishlearning.app.update.AppUpdateManager
 import com.englishlearning.app.update.OfflinePackManager
 import com.englishlearning.app.update.OfflinePackStatus
 import com.englishlearning.app.update.UpdateCheckResult
+import com.englishlearning.app.usage.ScreenTimeTracker
 import com.englishlearning.app.widget.ToeicAppWidgetProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.englishlearning.core.adaptive.MockExamBuilder
@@ -128,7 +129,10 @@ object RewardCatalog {
         RewardBadgeSpec("grammar_stage_1", "Nền tảng Vững chắc", "Mở khóa Giai đoạn 2 Ngữ pháp TOEIC", "Đồng"),
         RewardBadgeSpec("grammar_stage_2", "Chinh phục Trung cấp", "Mở khóa Giai đoạn 3 Ngữ pháp TOEIC", "Bạc"),
         RewardBadgeSpec("grammar_stage_3", "Bậc thầy 900+", "Mở khóa Giai đoạn 4 Tinh thông Ngữ pháp", "Vàng"),
-        RewardBadgeSpec("four_skill_ace", "Toàn diện Nghe·Nói·Đọc·Viết", "Đạt điểm tuyệt đối 100% trong bài thi mở khóa 4 kỹ năng", "Kim cương")
+        RewardBadgeSpec("four_skill_ace", "Toàn diện Nghe·Nói·Đọc·Viết", "Đạt điểm tuyệt đối 100% trong bài thi mở khóa 4 kỹ năng", "Kim cương"),
+        RewardBadgeSpec("hourly_1h", "Siêng năng 1 Giờ", "Học tập trung trên app đủ 1 giờ trong ngày", "Đồng"),
+        RewardBadgeSpec("hourly_2h", "Bền bỉ 2 Giờ", "Đạt mốc 2 giờ học tiếng Anh trong ngày", "Bạc"),
+        RewardBadgeSpec("hourly_3h", "Chiến thần 3+ Giờ", "Đạt mốc 3 giờ+ học tập trong một ngày", "Kim cương")
     )
 }
 
@@ -290,6 +294,11 @@ data class ToeicUiState(
     val unlockedGrammarStageMax: Int = 0,
     val unlockedRewardBadges: Set<String> = emptySet(),
     val rewardCelebration: RewardCelebrationState? = null,
+    val hasUsagePermission: Boolean = false,
+    val todayAppMinutes: Int = 0,
+    val todayPhoneMinutes: Int = 0,
+    val usageHistory: List<LearningRepository.DailyUsageRecord> = emptyList(),
+    val showAllDaysUsageDialog: Boolean = false,
     val handsFreeState: HandsFreeAudioState? = null,
     val aiTutorState: AiTutorState? = null,
     val availableUpdate: AppUpdateInfo? = null,
@@ -310,7 +319,8 @@ class ToeicViewModel @Inject constructor(
     private val appUpdateManager: AppUpdateManager,
     private val studyReminderScheduler: StudyReminderScheduler,
     private val offlinePackManager: OfflinePackManager,
-    private val aiTutorEngine: AiTutorEngine
+    private val aiTutorEngine: AiTutorEngine,
+    private val screenTimeTracker: ScreenTimeTracker
 ) : ViewModel() {
 
     val dailySummary: StateFlow<DailySummary> = repository.observeDailySummary()
@@ -378,6 +388,74 @@ class ToeicViewModel @Inject constructor(
     init {
         loadSeedContent()
         checkForAppUpdate(silent = true)
+        refreshScreenTime()
+    }
+
+    fun openAllDaysUsageDialog() {
+        refreshScreenTime()
+        _uiState.update { it.copy(showAllDaysUsageDialog = true) }
+    }
+
+    fun closeAllDaysUsageDialog() {
+        _uiState.update { it.copy(showAllDaysUsageDialog = false) }
+    }
+
+    fun createUsageAccessIntent(): android.content.Intent =
+        screenTimeTracker.createUsageAccessIntent()
+
+    fun refreshScreenTime(addForegroundSeconds: Int = 0) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val hasPerm = screenTimeTracker.hasUsageStatsPermission()
+            val todayStr = java.time.LocalDate.now().toString()
+            if (addForegroundSeconds > 0) {
+                repository.addInternalSessionSeconds(addForegroundSeconds)
+            }
+            if (hasPerm) {
+                val measured = screenTimeTracker.queryTodayAndRecentDays(daysBack = 30)
+                measured.forEach { day ->
+                    repository.upsertDailyUsage(day.date, day.appMinutes, day.phoneMinutes)
+                }
+            }
+            val history = repository.getUsageHistory()
+            val todayRec = history.firstOrNull { it.date == todayStr }
+            val appMin = todayRec?.appMinutes ?: 0
+            val phoneMin = todayRec?.phoneMinutes ?: appMin
+            // Reasonable cap: reward each 1h milestone up to 6h/day (600 XP) to prevent idle overnight farming
+            val completedHours = (appMin / 60).coerceIn(0, 6)
+            val newlyRewardedHour = repository.tryClaimHourlyReward(todayStr, completedHours)
+
+            var celebration: RewardCelebrationState? = null
+            var updatedBadges = _uiState.value.unlockedRewardBadges
+            if (newlyRewardedHour != null) {
+                val xp = 100
+                repository.awardBonusXp(xp, "Thưởng mốc ${newlyRewardedHour}h học tập")
+                val badgeId = when {
+                    newlyRewardedHour >= 3 -> "hourly_3h"
+                    newlyRewardedHour == 2 -> "hourly_2h"
+                    else -> "hourly_1h"
+                }
+                updatedBadges = repository.addRewardBadge(badgeId)
+                val badgeSpec = RewardCatalog.badges.firstOrNull { it.id == badgeId }
+                celebration = RewardCelebrationState(
+                    title = "Đạt mốc $newlyRewardedHour giờ học hôm nay!",
+                    subtitle = "Hệ thống tự động ghi nhận thời gian học tập trung của bạn và trao thưởng mốc $newlyRewardedHour giờ.",
+                    xpBonus = xp,
+                    unlockedBadge = badgeSpec,
+                    unlockedNextLabel = "Mốc tiếp theo: ${newlyRewardedHour + 1} giờ (+100 XP)"
+                )
+            }
+
+            _uiState.update { state ->
+                state.copy(
+                    hasUsagePermission = hasPerm,
+                    todayAppMinutes = appMin,
+                    todayPhoneMinutes = phoneMin,
+                    usageHistory = history,
+                    unlockedRewardBadges = updatedBadges,
+                    rewardCelebration = celebration ?: state.rewardCelebration
+                )
+            }
+        }
     }
 
     val currentAppVersionLabel: String

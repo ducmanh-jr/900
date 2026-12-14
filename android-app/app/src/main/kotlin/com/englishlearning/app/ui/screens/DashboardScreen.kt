@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.HistoryEdu
+import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Quiz
@@ -77,6 +78,7 @@ import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.core.database.DailyActivityEntity
+import com.englishlearning.core.database.LearningRepository
 import com.englishlearning.core.database.SkillWeakness
 import com.englishlearning.core.database.StudyGoalSettings
 import com.englishlearning.core.database.VocabBookmark
@@ -117,7 +119,13 @@ fun DashboardScreen(
     onResumeVocab: () -> Unit = {},
     studyGoals: StudyGoalSettings = StudyGoalSettings(),
     onOpenGoalsDialog: () -> Unit = {},
-    onOpenLearningTree: () -> Unit = {}
+    onOpenLearningTree: () -> Unit = {},
+    hasUsagePermission: Boolean = false,
+    todayAppMinutes: Int = 0,
+    todayPhoneMinutes: Int = 0,
+    usageHistory: List<LearningRepository.DailyUsageRecord> = emptyList(),
+    onRequestUsagePermission: () -> Unit = {},
+    onOpenAllDaysUsage: () -> Unit = {}
 ) {
     val score = dashboard.estimatedScore
     val animatedTotalScore by animateIntAsState(
@@ -496,6 +504,18 @@ fun DashboardScreen(
             }
         }
 
+        // TIER 3A-bis: Phone & App Screen Time 1h-24h Chart + Hourly Rewards
+        item {
+            ScreenTimeDashboardCard(
+                hasUsagePermission = hasUsagePermission,
+                todayAppMinutes = todayAppMinutes,
+                todayPhoneMinutes = todayPhoneMinutes,
+                usageHistory = usageHistory,
+                onRequestUsagePermission = onRequestUsagePermission,
+                onOpenAllDays = onOpenAllDaysUsage
+            )
+        }
+
         // TIER 3B: Collapsible Analytics & Weak Skills
         item {
             Spatial3DCard(onClick = { expandInsights = !expandInsights }) {
@@ -727,6 +747,160 @@ private fun BentoTileCard(
                     color = accentColor,
                     trackColor = tintColor
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScreenTimeDashboardCard(
+    hasUsagePermission: Boolean,
+    todayAppMinutes: Int,
+    todayPhoneMinutes: Int,
+    usageHistory: List<com.englishlearning.core.database.LearningRepository.DailyUsageRecord>,
+    onRequestUsagePermission: () -> Unit,
+    onOpenAllDays: () -> Unit
+) {
+    fun fmtMin(mins: Int): String {
+        val h = mins / 60
+        val m = mins % 60
+        return if (h > 0) "${h}g ${m}p" else "${m}p"
+    }
+
+    val completedHours = (todayAppMinutes / 60).coerceIn(0, 24)
+    val minsIntoCurrentHour = todayAppMinutes % 60
+    val nextMilestoneHour = (completedHours + 1).coerceAtMost(24)
+    val minsToNextReward = (60 - minsIntoCurrentHour).coerceIn(1, 60)
+    val evalText = when {
+        todayAppMinutes >= 120 -> "Xuất sắc (≥ 2h)"
+        todayAppMinutes >= 60 -> "Đạt chuẩn (≥ 1h)"
+        todayAppMinutes >= 20 -> "Đang tiến bộ"
+        else -> "Mới khởi động"
+    }
+
+    Spatial3DCard(onClick = onOpenAllDays) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.HourglassBottom, contentDescription = null, tint = FluentColors.AccentTeal, modifier = Modifier.size(20.dp))
+                    Column {
+                        Text("Thời gian học & Điện thoại", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Chạm để xem tất cả các ngày", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlue)
+                    }
+                }
+                TagPill(
+                    text = evalText,
+                    textColor = if (todayAppMinutes >= 60) FluentColors.SuccessGreen else FluentColors.OneDriveBlueDark,
+                    bgColor = if (todayAppMinutes >= 60) FluentColors.SuccessTint else FluentColors.OneDriveBlueTint
+                )
+            }
+
+            if (!hasUsagePermission) {
+                Surface(
+                    onClick = onRequestUsagePermission,
+                    shape = RoundedCornerShape(10.dp),
+                    color = FluentColors.WarningTint,
+                    border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Cấp quyền đo thời gian sử dụng điện thoại",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = FluentColors.WarningAmber,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text("Cấp quyền →", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = FluentColors.WarningAmber)
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Học trên app", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                    Text(fmtMin(todayAppMinutes), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlue)
+                }
+                if (hasUsagePermission) {
+                    Column {
+                        Text("Tổng ĐT hôm nay", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        Text(fmtMin(todayPhoneMinutes), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FluentColors.AccentTeal)
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Thưởng mỗi 1h", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                    Text(
+                        if (completedHours >= 6) "Đạt tối đa 6h (+600 XP)"
+                        else "Còn ${minsToNextReward}p → ${nextMilestoneHour}h (+100 XP)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = FluentColors.WarningAmber
+                    )
+                }
+            }
+
+            // Dynamic 1h-24h 7-day evaluation bar chart
+            val today = LocalDate.now()
+            val byDate = usageHistory.associateBy { it.date }
+            val recent7 = (6 downTo 0).map { offset ->
+                val d = today.minusDays(offset.toLong())
+                val rec = byDate[d.toString()]
+                d to (rec?.appMinutes ?: 0)
+            }
+            val maxHoursScale = maxOf(3f, (recent7.maxOfOrNull { it.second } ?: 0) / 60f).coerceAtMost(24f)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                recent7.forEach { (date, mins) ->
+                    val hours = mins / 60f
+                    val frac = (hours / maxHoursScale).coerceIn(0.06f, 1f)
+                    val barColor = when {
+                        mins >= 120 -> FluentColors.AccentViolet
+                        mins >= 60 -> FluentColors.SuccessGreen
+                        mins > 0 -> FluentColors.OneDriveBlue
+                        else -> FluentColors.SubtleSurface
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        Text(
+                            if (mins >= 60) "${hours.toInt()}h" else if (mins > 0) "${mins}p" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FluentColors.TextSecondary
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.65f)
+                                .height((44 * frac).dp)
+                                .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                                .background(barColor)
+                        )
+                        Text(
+                            date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("vi", "VN")).take(2),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (date == today) FluentColors.OneDriveBlue else FluentColors.TextSecondary,
+                            fontWeight = if (date == today) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
             }
         }
     }

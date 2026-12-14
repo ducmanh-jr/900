@@ -246,6 +246,94 @@ class LearningRepository @Inject constructor(
         goalPrefs.edit().putString("custom_ai_endpoint", endpoint.trim()).apply()
     }
 
+    data class DailyUsageRecord(
+        val date: String,
+        val appMinutes: Int,
+        val phoneMinutes: Int,
+        val rewardedHours: Int = 0
+    )
+
+    fun getUsageHistory(): List<DailyUsageRecord> {
+        val raw = goalPrefs.getString("daily_usage_history_v1", "[]") ?: "[]"
+        return try {
+            val arr = org.json.JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+                val date = obj.optString("date", "")
+                if (date.isBlank()) null
+                else DailyUsageRecord(
+                    date = date,
+                    appMinutes = obj.optInt("appMinutes", 0),
+                    phoneMinutes = obj.optInt("phoneMinutes", 0),
+                    rewardedHours = obj.optInt("rewardedHours", 0)
+                )
+            }.sortedByDescending { it.date }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveUsageHistory(records: List<DailyUsageRecord>) {
+        val arr = org.json.JSONArray()
+        records.sortedByDescending { it.date }.take(365).forEach { r ->
+            arr.put(
+                org.json.JSONObject()
+                    .put("date", r.date)
+                    .put("appMinutes", r.appMinutes)
+                    .put("phoneMinutes", r.phoneMinutes)
+                    .put("rewardedHours", r.rewardedHours)
+            )
+        }
+        goalPrefs.edit().putString("daily_usage_history_v1", arr.toString()).apply()
+    }
+
+    fun upsertDailyUsage(date: String, appMinutes: Int, phoneMinutes: Int) {
+        val list = getUsageHistory().toMutableList()
+        val idx = list.indexOfFirst { it.date == date }
+        if (idx >= 0) {
+            val existing = list[idx]
+            list[idx] = existing.copy(
+                appMinutes = maxOf(existing.appMinutes, appMinutes).coerceIn(0, 24 * 60),
+                phoneMinutes = maxOf(existing.phoneMinutes, phoneMinutes).coerceIn(0, 24 * 60)
+            )
+        } else {
+            list.add(
+                DailyUsageRecord(
+                    date = date,
+                    appMinutes = appMinutes.coerceIn(0, 24 * 60),
+                    phoneMinutes = phoneMinutes.coerceIn(0, 24 * 60),
+                    rewardedHours = 0
+                )
+            )
+        }
+        saveUsageHistory(list)
+    }
+
+    fun addInternalSessionSeconds(seconds: Int): Int {
+        if (seconds <= 0) return getUsageHistory().firstOrNull { it.date == LocalDate.now().toString() }?.appMinutes ?: 0
+        val today = LocalDate.now().toString()
+        val key = "internal_sec_$today"
+        val totalSec = goalPrefs.getInt(key, 0) + seconds
+        goalPrefs.edit().putInt(key, totalSec).apply()
+        val mins = (totalSec / 60).coerceIn(0, 24 * 60)
+        upsertDailyUsage(today, mins, mins)
+        return mins
+    }
+
+    fun tryClaimHourlyReward(date: String, completedHours: Int): Int? {
+        if (completedHours < 1) return null
+        val list = getUsageHistory().toMutableList()
+        val idx = list.indexOfFirst { it.date == date }
+        val current = if (idx >= 0) list[idx] else DailyUsageRecord(date, completedHours * 60, completedHours * 60, 0)
+        if (completedHours > current.rewardedHours) {
+            val updated = current.copy(rewardedHours = completedHours)
+            if (idx >= 0) list[idx] = updated else list.add(updated)
+            saveUsageHistory(list)
+            return completedHours
+        }
+        return null
+    }
+
     suspend fun awardBonusXp(xpAmount: Int, reason: String) {
         if (xpAmount <= 0) return
         val today = LocalDate.now().toString()

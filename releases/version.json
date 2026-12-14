@@ -1,8 +1,8 @@
 {
-    "versionCode":  30,
-    "versionName":  "2.5.1",
+    "versionCode":  31,
+    "versionName":  "2.6.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "bc03dfd3fe2ed3e1a080bb859ada3c213b549f5758241a727dba570af3cb3a0b",
-    "releaseNotes":  "Tinh chỉnh hoàn thiện: rút gọn tiêu đề TopAppBar không bị cắt chữ (...), đồng bộ màu Teal/Indigo/Violet/Rose cho Cây Luyện tập và nâng cấp nút Học tiếp Ngữ pháp lên nút nổi 3D.",
-    "publishedAt":  "2026-12-12T21:27:29.3467976+07:00"
+    "apkSha256":  "05a8804e3ce5090a77df22aed3a17f7fc9a4208d54aaaa7bd21573e2140e8cf5",
+    "releaseNotes":  "Thêm tính năng đo thời gian học \u0026 sử dụng điện thoại (UsageStatsManager), biểu đồ đánh giá 1h-24h trên Trang chủ, thưởng +100 XP \u0026 Huy hiệu 3D mỗi mốc 1 giờ học, và xem lịch sử tất cả các ngày.",
+    "publishedAt":  "2026-12-14T12:05:10.5892615+07:00"
 }

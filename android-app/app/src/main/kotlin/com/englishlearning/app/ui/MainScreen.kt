@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.englishlearning.app.ui.screens.AiTutorDialog
 import com.englishlearning.app.ui.screens.AppUpdateDialog
 import com.englishlearning.app.ui.screens.CreditsLicensesDialog
+import com.englishlearning.app.ui.screens.AllDaysUsageDialog
 import com.englishlearning.app.ui.screens.DashboardScreen
 import com.englishlearning.app.ui.screens.GlobalDictionarySearchDialog
 import com.englishlearning.app.ui.screens.GrammarScreen
@@ -169,10 +170,19 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 resumeTick++
+                viewModel.refreshScreenTime()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(lifecycleOwner) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000L)
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                viewModel.refreshScreenTime(addForegroundSeconds = 30)
+            }
+        }
     }
     LaunchedEffect(uiState.toastMessage) {
         val msg = uiState.toastMessage
@@ -438,6 +448,17 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
         )
     }
 
+    if (uiState.showAllDaysUsageDialog) {
+        AllDaysUsageDialog(
+            history = uiState.usageHistory,
+            hasUsagePermission = uiState.hasUsagePermission,
+            onRequestPermission = {
+                runCatching { appContext.startActivity(viewModel.createUsageAccessIntent()) }
+            },
+            onDismiss = { viewModel.closeAllDaysUsageDialog() }
+        )
+    }
+
     Scaffold(
         containerColor = FluentColors.CanvasBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -674,6 +695,14 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                         studyGoals = uiState.studyGoals,
                         onOpenGoalsDialog = { viewModel.openGoalsDialog() },
                         onOpenLearningTree = { viewModel.openLearningTreeDialog() },
+                        hasUsagePermission = uiState.hasUsagePermission,
+                        todayAppMinutes = uiState.todayAppMinutes,
+                        todayPhoneMinutes = uiState.todayPhoneMinutes,
+                        usageHistory = uiState.usageHistory,
+                        onRequestUsagePermission = {
+                            runCatching { appContext.startActivity(viewModel.createUsageAccessIntent()) }
+                        },
+                        onOpenAllDaysUsage = { viewModel.openAllDaysUsageDialog() },
                         onExportBackup = {
                             val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
                             exportBackupLauncher.launch("toeic990-backup-$stamp.json")
