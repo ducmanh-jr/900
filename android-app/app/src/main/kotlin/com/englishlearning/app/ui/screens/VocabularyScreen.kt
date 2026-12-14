@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -47,7 +48,6 @@ import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -860,17 +860,35 @@ private fun VocabResumeAndUnitsSection(
                                 }
                             }
                         } else if (!isLocked && !isFrontier) {
+                            val nextAlreadyUnlocked = uiState.strictUnlockEnabled && (uIdx + 1) <= uiState.unlockedVocabUnitMax && (uIdx + 1) < units.size
                             OutlinedButton(
                                 onClick = { viewModel.startVocabUnitGateExam(uIdx) },
                                 shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (nextAlreadyUnlocked) FluentColors.SuccessTint else Color.Transparent
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (nextAlreadyUnlocked) FluentColors.SuccessGreen.copy(alpha = 0.45f) else FluentColors.SubtleBorder
+                                ),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(30.dp)
+                                    .height(32.dp)
                             ) {
-                                Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.TextSecondary)
-                                Spacer(Modifier.width(4.dp))
-                                Text("Kiểm tra ôn Unit ${uIdx + 1}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                Icon(
+                                    if (nextAlreadyUnlocked) Icons.Outlined.CheckCircle else Icons.Outlined.Quiz,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = if (nextAlreadyUnlocked) FluentColors.SuccessGreen else FluentColors.TextSecondary
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    if (nextAlreadyUnlocked) "Đã mở Unit ${uIdx + 2} · Kiểm tra lại" else "Kiểm tra Unit ${uIdx + 1}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (nextAlreadyUnlocked) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (nextAlreadyUnlocked) FluentColors.SuccessGreen else FluentColors.TextSecondary
+                                )
                             }
                         }
                     }

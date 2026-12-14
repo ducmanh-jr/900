@@ -448,20 +448,38 @@ private fun GrammarTreeRoadmapSection(
                             }
                         }
                     } else if (!isStageLocked) {
+                        val nextStageUnlocked = strictUnlockEnabled && (stageIdx + 1) <= unlockedStageMax && (stageIdx + 1) < filteredStages.size
                         OutlinedButton(
                             onClick = {
                                 onStartStageGateExam(stageIdx, stage.title, stage.items.map { it.second })
                             },
                             shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (nextStageUnlocked) FluentColors.SuccessTint else Color.Transparent
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                if (nextStageUnlocked) FluentColors.SuccessGreen.copy(alpha = 0.45f) else FluentColors.SubtleBorder
+                            ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 6.dp)
-                                .height(30.dp)
+                                .height(32.dp)
                         ) {
-                            Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.TextSecondary)
-                            Spacer(Modifier.width(4.dp))
-                            Text("Kiểm tra nhanh Giai đoạn ${stageIdx + 1}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                            Icon(
+                                if (nextStageUnlocked) Icons.Outlined.CheckCircle else Icons.Outlined.Quiz,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = if (nextStageUnlocked) FluentColors.SuccessGreen else FluentColors.TextSecondary
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                if (nextStageUnlocked) "Đã mở GĐ ${stageIdx + 2} · Kiểm tra lại" else "Kiểm tra nhanh Giai đoạn ${stageIdx + 1}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (nextStageUnlocked) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (nextStageUnlocked) FluentColors.SuccessGreen else FluentColors.TextSecondary
+                            )
                         }
                     }
                 }

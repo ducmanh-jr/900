@@ -1,8 +1,8 @@
 {
-    "versionCode":  43,
-    "versionName":  "4.1.4",
+    "versionCode":  44,
+    "versionName":  "4.1.5",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "cb7ca01b0de1bf9b34704ffa674145a72ce140bf82a4b59a5839b3d027247eb7",
-    "releaseNotes":  "Hien thi gon nut Kiem tra \u0026 Mo nhanh ngay giua phan dang hoc va phan sau o ca Tu vung va Ngu phap",
-    "publishedAt":  "2026-12-14T16:14:26.4975608+07:00"
+    "apkSha256":  "d69c2d4684f1d86f83befac792c343176463c354ff95c5524b1417ae518610ac",
+    "releaseNotes":  "Phan biet mau xanh thanh cong cho nut Kiem tra giua cac phan da mo, giu nut kiem tra o dung cac phan da mo",
+    "publishedAt":  "2026-12-14T16:16:24.0675535+07:00"
 }
