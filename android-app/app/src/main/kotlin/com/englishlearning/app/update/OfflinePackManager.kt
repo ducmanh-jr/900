@@ -31,7 +31,7 @@ data class OfflinePackStatus(
     val downloadProgressCount: Int = 0,
     val downloadTotalCount: Int = 0,
     val pro3dModelCount: Int = 0,
-    val pro3dExpectedCount: Int = 8,
+    val pro3dExpectedCount: Int = 14,
     val pro3dSizeMb: Float = 0f,
     val proResourcesVersion: Int = 0,
     val isUpdatingProResources: Boolean = false,
@@ -110,7 +110,7 @@ class OfflinePackManager @Inject constructor(
             missingImagePaths = missing,
             downloadedSizeMb = totalImgBytes / (1024f * 1024f),
             pro3dModelCount = proModelFiles.size,
-            pro3dExpectedCount = prefs.getInt("expected_models", 8).coerceAtLeast(8),
+            pro3dExpectedCount = prefs.getInt("expected_models", 14).coerceAtLeast(14),
             pro3dSizeMb = totalProBytes / (1024f * 1024f),
             proResourcesVersion = prefs.getInt("pro_version", 0)
         )
@@ -142,23 +142,33 @@ class OfflinePackManager @Inject constructor(
             val packs = root.optJSONArray("packs") ?: return@withContext Result.success(0)
 
             var totalExtracted = 0
-            var expectedModels = 8
-            val rootCanonical = proDir.canonicalPath
+            var expectedModels = 14
+            val proCanonical = proDir.canonicalPath
+            val offlineCanonical = offlineDir.canonicalPath
 
             for (i in 0 until packs.length()) {
                 val pack = packs.getJSONObject(i)
+                val packId = pack.optString("id", "pack_$i")
                 val title = pack.optString("titleVi", "Gói Tài nguyên Pro")
+                val targetDirName = pack.optString("targetDir", "pro_resources")
+                val destRoot = if (targetDirName == "vocab_images_offline") offlineDir else proDir
+                val destCanonical = if (targetDirName == "vocab_images_offline") offlineCanonical else proCanonical
                 val url = pack.optString("url", "")
                 val expectedSha = pack.optString("sha256", "")
                 val modelList = pack.optJSONArray("modelFiles")
-                if (modelList != null) expectedModels = modelList.length().coerceAtLeast(8)
+                if (modelList != null) expectedModels = modelList.length().coerceAtLeast(14)
                 if (url.isBlank()) continue
 
-                onStatus("Đang tải: $title...")
+                if (expectedSha.isNotBlank() && prefs.getString("pack_sha_$packId", "") == expectedSha) {
+                    onStatus("Đã có sẵn (${i + 1}/${packs.length()}): $title")
+                    continue
+                }
+
+                onStatus("Đang tải (${i + 1}/${packs.length()}): $title...")
                 val tmpZip = File(context.cacheDir, "pro_pack_$i.zip")
                 val zConn = (URL("$url?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15_000
-                    readTimeout = 60_000
+                    readTimeout = 90_000
                     setRequestProperty("User-Agent", "TOEIC990-Android")
                 }
                 try {
@@ -188,13 +198,13 @@ class OfflinePackManager @Inject constructor(
                     zConn.disconnect()
                 }
 
-                onStatus("Đang giải nén $title...")
+                onStatus("Đang giải nén (${i + 1}/${packs.length()}): $title...")
                 ZipInputStream(tmpZip.inputStream().buffered()).use { zis ->
                     var entry = zis.nextEntry
                     while (entry != null) {
                         if (!entry.isDirectory) {
-                            val outFile = File(proDir, entry.name)
-                            if (outFile.canonicalPath.startsWith(rootCanonical + File.separator)) {
+                            val outFile = File(destRoot, entry.name)
+                            if (outFile.canonicalPath.startsWith(destCanonical + File.separator)) {
                                 outFile.parentFile?.mkdirs()
                                 FileOutputStream(outFile).use { fos ->
                                     zis.copyTo(fos)
@@ -207,6 +217,9 @@ class OfflinePackManager @Inject constructor(
                     }
                 }
                 tmpZip.delete()
+                if (expectedSha.isNotBlank()) {
+                    prefs.edit().putString("pack_sha_$packId", expectedSha).apply()
+                }
             }
 
             prefs.edit()

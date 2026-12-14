@@ -455,6 +455,7 @@ fun FilamentGlbStage(
     var dragYawDeg by remember(assetFileName) { mutableFloatStateOf(-22f) }
     var dragPitchDeg by remember(assetFileName) { mutableFloatStateOf(-14f) }
     var autoYawDeg by remember(assetFileName) { mutableFloatStateOf(0f) }
+    var inertiaYawVel by remember(assetFileName) { mutableFloatStateOf(0f) }
 
     LaunchedEffect(assetFileName) {
         val cached = GlbMeshCache.get(assetFileName)
@@ -476,13 +477,21 @@ fun FilamentGlbStage(
     }
 
     LaunchedEffect(mesh, autoRotateSpeedDegPerSec, reducedMotion) {
-        if (mesh == null || reducedMotion || autoRotateSpeedDegPerSec == 0f) return@LaunchedEffect
+        if (mesh == null) return@LaunchedEffect
         var prevNanos = 0L
         while (true) {
             withFrameNanos { frameNanos ->
                 if (prevNanos != 0L) {
                     val dt = ((frameNanos - prevNanos) / 1_000_000_000.0f).coerceIn(0f, 0.05f)
-                    autoYawDeg = (autoYawDeg + autoRotateSpeedDegPerSec * dt) % 360f
+                    if (!reducedMotion && autoRotateSpeedDegPerSec != 0f) {
+                        autoYawDeg = (autoYawDeg + autoRotateSpeedDegPerSec * dt) % 360f
+                    }
+                    if (abs(inertiaYawVel) > 0.05f) {
+                        dragYawDeg = (dragYawDeg + inertiaYawVel * dt * 60f) % 360f
+                        inertiaYawVel *= 0.92f
+                    } else {
+                        inertiaYawVel = 0f
+                    }
                 }
                 prevNanos = frameNanos
             }
@@ -516,8 +525,10 @@ fun FilamentGlbStage(
         Modifier.pointerInput(assetFileName) {
             detectDragGestures { change, dragAmount ->
                 change.consume()
-                dragYawDeg = (dragYawDeg + dragAmount.x * 0.55f) % 360f
+                val stepYaw = dragAmount.x * 0.55f
+                dragYawDeg = (dragYawDeg + stepYaw) % 360f
                 dragPitchDeg = (dragPitchDeg + dragAmount.y * 0.45f).coerceIn(-52f, 35f)
+                inertiaYawVel = stepYaw.coerceIn(-12f, 12f)
             }
         }
     } else Modifier

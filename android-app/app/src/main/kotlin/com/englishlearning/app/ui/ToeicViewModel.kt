@@ -1217,6 +1217,7 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun flipCard() {
+        gameSoundManager.play(GameSfx.FLIP, 0.65f)
         _uiState.update { it.copy(isCardFlipped = !it.isCardFlipped) }
     }
 
@@ -3189,10 +3190,13 @@ class ToeicViewModel @Inject constructor(
             }
 
             val finalStatus = offlinePackManager.inspectStatus(words)
-            if (proOkCount > 0) gameSoundManager.play(GameSfx.CHEST)
+            if (proOkCount > 0) {
+                gameSoundManager.reloadProAudio()
+                gameSoundManager.play(GameSfx.CHEST)
+            }
             val summaryMsg = when {
                 proErr != null -> "Ảnh: +$downloadedImgs · Gói 3D Pro lỗi: $proErr"
-                else -> "Cập nhật hoàn tất: +$proOkCount tài nguyên 3D Pro & +$downloadedImgs ảnh!"
+                else -> "Cập nhật hoàn tất: +$proOkCount tài nguyên 3D Pro & Ảnh Full HD!"
             }
             _uiState.update {
                 it.copy(
@@ -3830,7 +3834,7 @@ class ToeicViewModel @Inject constructor(
         )
         if (ok) {
             val newMax = repository.unlockVocabUnitUpTo(unitIndex + 1)
-            gameSoundManager.play(GameSfx.CHEST)
+            gameSoundManager.play(GameSfx.UNLOCK)
             _uiState.update {
                 it.copy(
                     unlockedVocabUnitMax = newMax,

@@ -105,7 +105,15 @@ fun ShopAndWalletDialog(
             Triple("barbarian.glb", "Chiến binh Pro", "Chiến binh Mạnh mẽ 3D"),
             Triple("sword_shield_gold.glb", "Kiếm Khiên Pro", "Kiếm & Khiên Hoàng gia"),
             Triple("candle_triple.glb", "Đèn Nến Pro", "Chân nến Thư viện"),
-            Triple("table_study.glb", "Bàn Học Pro", "Bàn Nghiên cứu Hoàng gia")
+            Triple("banner_shield_blue.glb", "Huy hiệu Pro", "Cờ Khiên Danh dự"),
+            Triple("table_study.glb", "Bàn Học Pro", "Bàn Nghiên cứu Hoàng gia"),
+            Triple("shelf_candles.glb", "Kệ Sách Pro", "Kệ Sách Tri thức"),
+            Triple("pillar_decorated.glb", "Trụ Đá Pro", "Cột Đền Danh vọng"),
+            Triple("chest_wood.glb", "Rương Gỗ Pro", "Rương Cổ điển"),
+            Triple("keyring.glb", "Chùm Chìa Pro", "Chùm Chìa khóa Ải"),
+            Triple("torch_mounted.glb", "Đuốc Tường Pro", "Ngọn Đuốc Thắp sáng"),
+            Triple("candle_lit.glb", "Nến Bàn Pro", "Ngọn Nến Tập trung"),
+            Triple("bottle_b_green.glb", "Bình Thuốc Pro", "Thuốc Năng lượng 3D")
         )
         proModels.forEach { entry ->
             if (File(context.filesDir, "pro_resources/models/${entry.first}").exists()) {

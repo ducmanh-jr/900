@@ -50,6 +50,7 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.RewardCatalog
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Holographic3DCard
 import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.ToeicUiState
@@ -90,10 +91,11 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        FluentIconBadge(
-                            icon = Icons.Outlined.Person,
-                            tint = FluentColors.OneDriveBlue,
-                            bg = Color.White
+                        FilamentGlbStage(
+                            assetFileName = if (pack.pro3dModelCount >= 1) "knight.glb" else "mage.glb",
+                            modifier = Modifier.size(64.dp),
+                            interactive = true,
+                            autoRotateSpeedDegPerSec = 36f
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

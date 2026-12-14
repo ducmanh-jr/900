@@ -1,24 +1,76 @@
 {
-  "version": 1,
+  "version": 2,
   "updatedAt": "2026-12-14",
   "packs": [
     {
       "id": "pack_3d_pro",
-      "titleVi": "Kho Nhân vật & Vật phẩm 3D PBR Studio Pro",
-      "descriptionVi": "Bao gồm Knight, Rogue, Barbarian 3D có xương chuyển động + Bàn học, Nến vàng, Cờ hiệp sĩ & Khiên vàng HD.",
+      "titleVi": "Kho 14 Model 3D PBR Pro & 4 SFX CC0",
+      "descriptionVi": "Bổ sung Knight, Rogue, Barbarian, Kiếm Khiên Hoàng gia, Chân nến, Bàn học, Trụ đá & SFX game.",
+      "targetDir": "pro_resources",
       "url": "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/pack_3d_pro.zip",
-      "sizeBytes": 3591487,
-      "sha256": "9d9f8903230a8c6e5d4a80c94370a883e69a1da619e8376abed1ba7837510551",
+      "sizeBytes": 3770548,
+      "sha256": "98996c4b280f1b9c71c051e2398c045daad3aa996414e9262e128bf3c3802df9",
       "modelFiles": [
         "banner_shield_blue.glb",
         "barbarian.glb",
+        "bottle_b_green.glb",
+        "candle_lit.glb",
         "candle_triple.glb",
+        "chest_wood.glb",
+        "keyring.glb",
         "knight.glb",
+        "pillar_decorated.glb",
         "rogue.glb",
         "shelf_candles.glb",
         "sword_shield_gold.glb",
-        "table_study.glb"
+        "table_study.glb",
+        "torch_mounted.glb"
       ]
+    },
+    {
+      "id": "pack_images_1",
+      "titleVi": "Gói Ảnh Ngữ cảnh Offline #1 (Full HD)",
+      "descriptionVi": "Tải trọn bộ ảnh minh họa từ vựng để học nhanh 100% không cần mạng.",
+      "targetDir": "vocab_images_offline",
+      "url": "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/pack_vocab_images_1.zip",
+      "sizeBytes": 35568809,
+      "sha256": "88bd2b16f4fc22aacdcd3a2b56fd7f08e4d6604b9817e10bec7ab44f53cd83dc"
+    },
+    {
+      "id": "pack_images_2",
+      "titleVi": "Gói Ảnh Ngữ cảnh Offline #2 (Full HD)",
+      "descriptionVi": "Tải trọn bộ ảnh minh họa từ vựng để học nhanh 100% không cần mạng.",
+      "targetDir": "vocab_images_offline",
+      "url": "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/pack_vocab_images_2.zip",
+      "sizeBytes": 35559352,
+      "sha256": "f3a51e1661cce593cd2999b962ab52dd369b0af0aa9b97a226cd034c06779b1f"
+    },
+    {
+      "id": "pack_images_3",
+      "titleVi": "Gói Ảnh Ngữ cảnh Offline #3 (Full HD)",
+      "descriptionVi": "Tải trọn bộ ảnh minh họa từ vựng để học nhanh 100% không cần mạng.",
+      "targetDir": "vocab_images_offline",
+      "url": "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/pack_vocab_images_3.zip",
+      "sizeBytes": 35459071,
+      "sha256": "48c5663a32ec663a815d6794a21574d55f1db462cbce1bbcf48b8dac7c07f356"
+    },
+    {
+      "id": "pack_images_4",
+      "titleVi": "Gói Ảnh Ngữ cảnh Offline #4 (Full HD)",
+      "descriptionVi": "Tải trọn bộ ảnh minh họa từ vựng để học nhanh 100% không cần mạng.",
+      "targetDir": "vocab_images_offline",
+      "url": "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/pack_vocab_images_4.zip",
+      "sizeBytes": 35622679,
+      "sha256": "166c376227aefbc3a36f73d07c4773774741ab10bb1f2c41d2def41ba34f2fad"
+    },
+    {
+      "id": "pack_images_5",
+      "titleVi": "Gói Ảnh Ngữ cảnh Offline #5 (Full HD)",
+      "descriptionVi": "Tải trọn bộ ảnh minh họa từ vựng để học nhanh 100% không cần mạng.",
+      "targetDir": "vocab_images_offline",
+      "url": "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/pack_vocab_images_5.zip",
+      "sizeBytes": 23402617,
+      "sha256": "fd892433790d92f9480de1fc2934ac5ec11cfb14728c2425ba5c002bbb831392"
     }
   ]
 }

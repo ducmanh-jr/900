@@ -1,8 +1,8 @@
 {
-    "versionCode":  34,
-    "versionName":  "3.2.0",
+    "versionCode":  35,
+    "versionName":  "3.3.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "358b2ab7c43e9b89e67d595639aa8723ca749a1beb90c7a3ece5b861314fdfe9",
-    "releaseNotes":  "Engine 3D GLB trên Compose GPU (hiển thị 100%), thống nhất 1 tiền tệ Xu, khóa chặt Từ vựng từng Phần \u0026 kiểm tra nhanh 4 câu",
-    "publishedAt":  "2026-12-14T13:44:53.4255330+07:00"
+    "apkSha256":  "6533a15473fa29a36a5d4829d8c6c53bef200c7d59c312bffa3c45760a97f3f9",
+    "releaseNotes":  "Kho tài nguyên 161MB trong Tab Cá nhân (14 model 3D PBR Pro + 4 SFX Kenney CC0 + 2.704 ảnh HD) và hiệu ứng quán tính 3D",
+    "publishedAt":  "2026-12-14T13:52:21.8115267+07:00"
 }
