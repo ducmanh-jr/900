@@ -47,20 +47,46 @@ object FluentColors {
             else -> if (isDark) Color(0xFF28265E) else Color(0xFFE0E7FF)
         }
 
-    // White-dominant Porcelain Canvas + Elevated Pure White Cards
+    // White-dominant Porcelain Canvas + Elevated Cards adapting to activeThemeId
     val CanvasBackground: Color
         get() = when {
             activeThemeId == "theme_midnight_gold" && isDark -> Color(0xFF0A0906)
             isDark -> Color(0xFF0B0F19)
-            activeThemeId == "theme_sakura" -> Color(0xFFFFFAFC)
-            activeThemeId == "theme_mint" -> Color(0xFFF7FCFB)
-            activeThemeId == "theme_midnight_gold" -> Color(0xFFFFFCF5)
+            activeThemeId == "theme_sakura" -> Color(0xFFFFF8FB)
+            activeThemeId == "theme_mint" -> Color(0xFFF4FCFA)
+            activeThemeId == "theme_midnight_gold" -> Color(0xFFFFFBF0)
             else -> Color(0xFFF7F8FC)
         }
-    val SurfaceCard: Color get() = if (isDark) Color(0xFF131A29) else Color(0xFFFFFFFF)
-    val SubtleSurface: Color get() = if (isDark) Color(0xFF1A2234) else Color(0xFFF1F4F9)
-    val SubtleBorder: Color get() = if (isDark) Color(0xFF232E45) else Color(0xFFE6EAF2)
-    val Divider: Color get() = if (isDark) Color(0xFF1D2638) else Color(0xFFEEF1F7)
+    val SurfaceCard: Color
+        get() = when {
+            activeThemeId == "theme_midnight_gold" && isDark -> Color(0xFF17130B)
+            isDark -> Color(0xFF131A29)
+            else -> Color(0xFFFFFFFF)
+        }
+    val SubtleSurface: Color
+        get() = when {
+            activeThemeId == "theme_midnight_gold" && isDark -> Color(0xFF241D0F)
+            isDark -> Color(0xFF1A2234)
+            activeThemeId == "theme_sakura" -> Color(0xFFFDF0F6)
+            activeThemeId == "theme_mint" -> Color(0xFFECFAF7)
+            activeThemeId == "theme_midnight_gold" -> Color(0xFFFEF7E4)
+            else -> Color(0xFFF1F4F9)
+        }
+    val SubtleBorder: Color
+        get() = when {
+            activeThemeId == "theme_midnight_gold" && isDark -> Color(0xFF3B2E16)
+            isDark -> Color(0xFF232E45)
+            activeThemeId == "theme_sakura" -> Color(0xFFFBCFE8)
+            activeThemeId == "theme_mint" -> Color(0xFFA7F3D0)
+            activeThemeId == "theme_midnight_gold" -> Color(0xFFFDE68A)
+            else -> Color(0xFFE6EAF2)
+        }
+    val Divider: Color
+        get() = when {
+            activeThemeId == "theme_midnight_gold" && isDark -> Color(0xFF2C2210)
+            isDark -> Color(0xFF1D2638)
+            else -> Color(0xFFEEF1F7)
+        }
 
     // Typography
     val TextPrimary: Color get() = if (isDark) Color(0xFFF1F5F9) else Color(0xFF111827)
@@ -84,44 +110,6 @@ object FluentColors {
     val AccentCoralTint: Color get() = if (isDark) Color(0xFF2E1B0E) else Color(0xFFFFF7ED)
 }
 
-private val FluentLightColorScheme = lightColorScheme(
-    primary = Color(0xFF4F46E5),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFEEF2FF),
-    onPrimaryContainer = Color(0xFF3730A3),
-    secondary = Color(0xFF7C3AED),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF5F3FF),
-    onSecondaryContainer = Color(0xFF5B21B6),
-    background = Color(0xFFF7F8FC),
-    onBackground = Color(0xFF111827),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF111827),
-    surfaceVariant = Color(0xFFF1F4F9),
-    onSurfaceVariant = Color(0xFF64748B),
-    outline = Color(0xFFE6EAF2),
-    outlineVariant = Color(0xFFEEF1F7)
-)
-
-private val FluentDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF818CF8),
-    onPrimary = Color(0xFF1E1B4B),
-    primaryContainer = Color(0xFF1E1B4B),
-    onPrimaryContainer = Color(0xFFC7D2FE),
-    secondary = Color(0xFFA78BFA),
-    onSecondary = Color(0xFF1E1B4B),
-    secondaryContainer = Color(0xFF241B42),
-    onSecondaryContainer = Color(0xFFDDD6FE),
-    background = Color(0xFF0B0F19),
-    onBackground = Color(0xFFF1F5F9),
-    surface = Color(0xFF131A29),
-    onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Color(0xFF1A2234),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF232E45),
-    outlineVariant = Color(0xFF1D2638)
-)
-
 private val FluentShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(18.dp),
@@ -136,15 +124,55 @@ fun FluentOneDriveTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val useDark = when (themeMode) {
-        1 -> false
-        2 -> true
+    val useDark = when {
+        activeThemeId == "theme_midnight_gold" && themeMode == 0 -> true
+        themeMode == 1 -> false
+        themeMode == 2 -> true
         else -> systemDark
     }
     FluentColors.isDark = useDark
     FluentColors.activeThemeId = activeThemeId
+    val colorScheme = if (useDark) {
+        darkColorScheme(
+            primary = FluentColors.OneDriveBlue,
+            onPrimary = Color(0xFF111827),
+            primaryContainer = FluentColors.OneDriveBlueTint,
+            onPrimaryContainer = FluentColors.OneDriveBlueDark,
+            secondary = FluentColors.AccentViolet,
+            onSecondary = Color(0xFF1E1B4B),
+            secondaryContainer = FluentColors.AccentVioletTint,
+            onSecondaryContainer = Color(0xFFDDD6FE),
+            background = FluentColors.CanvasBackground,
+            onBackground = FluentColors.TextPrimary,
+            surface = FluentColors.SurfaceCard,
+            onSurface = FluentColors.TextPrimary,
+            surfaceVariant = FluentColors.SubtleSurface,
+            onSurfaceVariant = FluentColors.TextSecondary,
+            outline = FluentColors.SubtleBorder,
+            outlineVariant = FluentColors.Divider
+        )
+    } else {
+        lightColorScheme(
+            primary = FluentColors.OneDriveBlue,
+            onPrimary = Color.White,
+            primaryContainer = FluentColors.OneDriveBlueTint,
+            onPrimaryContainer = FluentColors.OneDriveBlueDark,
+            secondary = FluentColors.AccentViolet,
+            onSecondary = Color.White,
+            secondaryContainer = FluentColors.AccentVioletTint,
+            onSecondaryContainer = Color(0xFF5B21B6),
+            background = FluentColors.CanvasBackground,
+            onBackground = FluentColors.TextPrimary,
+            surface = FluentColors.SurfaceCard,
+            onSurface = FluentColors.TextPrimary,
+            surfaceVariant = FluentColors.SubtleSurface,
+            onSurfaceVariant = FluentColors.TextSecondary,
+            outline = FluentColors.SubtleBorder,
+            outlineVariant = FluentColors.Divider
+        )
+    }
     MaterialTheme(
-        colorScheme = if (useDark) FluentDarkColorScheme else FluentLightColorScheme,
+        colorScheme = colorScheme,
         shapes = FluentShapes,
         content = content
     )

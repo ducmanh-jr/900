@@ -11,10 +11,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.ZipInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,15 +29,26 @@ data class OfflinePackStatus(
     val downloadedSizeMb: Float = 0f,
     val isDownloading: Boolean = false,
     val downloadProgressCount: Int = 0,
-    val downloadTotalCount: Int = 0
+    val downloadTotalCount: Int = 0,
+    val pro3dModelCount: Int = 0,
+    val pro3dExpectedCount: Int = 8,
+    val pro3dSizeMb: Float = 0f,
+    val proResourcesVersion: Int = 0,
+    val isUpdatingProResources: Boolean = false,
+    val proUpdateMessage: String = ""
 )
 
 @Singleton
 class OfflinePackManager @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    private val prefs = context.getSharedPreferences("toeic990_pro_resources", Context.MODE_PRIVATE)
+
     private val offlineDir: File
         get() = File(context.filesDir, "vocab_images_offline").apply { mkdirs() }
+
+    private val proDir: File
+        get() = File(context.filesDir, "pro_resources").apply { mkdirs() }
 
     private fun toLocalFileName(imagePath: String): String = when {
         imagePath.startsWith("atlas:") -> "wa_${imagePath.removePrefix("atlas:")}"
@@ -83,13 +98,126 @@ class OfflinePackManager @Inject constructor(
                 missing += path
             }
         }
-        val totalBytes = downloadedFiles.values.sumOf { it.length() }
+        val totalImgBytes = downloadedFiles.values.sumOf { it.length() }
+
+        val modelsDir = File(proDir, "models")
+        val proModelFiles = modelsDir.listFiles()?.filter { it.extension.equals("glb", true) && it.length() > 0L } ?: emptyList()
+        val totalProBytes = proDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
         OfflinePackStatus(
             totalVisualWords = uniquePaths.size,
             availableOfflineCount = available,
             missingImagePaths = missing,
-            downloadedSizeMb = totalBytes / (1024f * 1024f)
+            downloadedSizeMb = totalImgBytes / (1024f * 1024f),
+            pro3dModelCount = proModelFiles.size,
+            pro3dExpectedCount = prefs.getInt("expected_models", 8).coerceAtLeast(8),
+            pro3dSizeMb = totalProBytes / (1024f * 1024f),
+            proResourcesVersion = prefs.getInt("pro_version", 0)
         )
+    }
+
+    suspend fun downloadProResourcePacks(
+        onStatus: (String) -> Unit
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            onStatus("Đang kiểm tra gói tài nguyên 3D & Studio mới nhất...")
+            val manifestUrl = "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/resource_manifest.json?t=${System.currentTimeMillis()}"
+            val conn = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("User-Agent", "TOEIC990-Android")
+            }
+            val manifestText = try {
+                if (conn.responseCode !in 200..299) {
+                    return@withContext Result.failure(IllegalStateException("HTTP ${conn.responseCode} khi tải manifest tài nguyên"))
+                }
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+
+            val root = JSONObject(manifestText.trim().trimStart('\uFEFF'))
+            val remoteVer = root.optInt("version", 1)
+            val packs = root.optJSONArray("packs") ?: return@withContext Result.success(0)
+
+            var totalExtracted = 0
+            var expectedModels = 8
+            val rootCanonical = proDir.canonicalPath
+
+            for (i in 0 until packs.length()) {
+                val pack = packs.getJSONObject(i)
+                val title = pack.optString("titleVi", "Gói Tài nguyên Pro")
+                val url = pack.optString("url", "")
+                val expectedSha = pack.optString("sha256", "")
+                val modelList = pack.optJSONArray("modelFiles")
+                if (modelList != null) expectedModels = modelList.length().coerceAtLeast(8)
+                if (url.isBlank()) continue
+
+                onStatus("Đang tải: $title...")
+                val tmpZip = File(context.cacheDir, "pro_pack_$i.zip")
+                val zConn = (URL("$url?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                    setRequestProperty("User-Agent", "TOEIC990-Android")
+                }
+                try {
+                    if (zConn.responseCode !in 200..299) {
+                        return@withContext Result.failure(IllegalStateException("Tải gói $title thất bại (HTTP ${zConn.responseCode})"))
+                    }
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    val buf = ByteArray(16 * 1024)
+                    zConn.inputStream.use { input ->
+                        FileOutputStream(tmpZip).use { out ->
+                            while (coroutineContext.isActive) {
+                                val read = input.read(buf)
+                                if (read <= 0) break
+                                out.write(buf, 0, read)
+                                digest.update(buf, 0, read)
+                            }
+                        }
+                    }
+                    if (expectedSha.isNotBlank()) {
+                        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                        if (!actual.equals(expectedSha.trim(), ignoreCase = true)) {
+                            tmpZip.delete()
+                            return@withContext Result.failure(IllegalStateException("Gói $title không khớp SHA-256"))
+                        }
+                    }
+                } finally {
+                    zConn.disconnect()
+                }
+
+                onStatus("Đang giải nén $title...")
+                ZipInputStream(tmpZip.inputStream().buffered()).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        if (!entry.isDirectory) {
+                            val outFile = File(proDir, entry.name)
+                            if (outFile.canonicalPath.startsWith(rootCanonical + File.separator)) {
+                                outFile.parentFile?.mkdirs()
+                                FileOutputStream(outFile).use { fos ->
+                                    zis.copyTo(fos)
+                                }
+                                totalExtracted++
+                            }
+                        }
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                    }
+                }
+                tmpZip.delete()
+            }
+
+            prefs.edit()
+                .putInt("pro_version", remoteVer)
+                .putInt("expected_models", expectedModels)
+                .apply()
+
+            Result.success(totalExtracted)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     suspend fun downloadMissingImages(

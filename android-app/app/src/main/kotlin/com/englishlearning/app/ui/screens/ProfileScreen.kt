@@ -51,6 +51,7 @@ import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.RewardCatalog
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.effects.Holographic3DCard
+import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.theme.FluentColors
@@ -124,7 +125,7 @@ fun ProfileScreen(
             }
         }
 
-        // 2. Offline Data Pack Manager ("Tải tiếp bộ dữ liệu còn thiếu")
+        // 2. Unified Resource Pack Updater ("Cập nhật Tài nguyên & Kho 3D Pro")
         item {
             FluentCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -135,92 +136,94 @@ fun ProfileScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.CloudDownload, contentDescription = null, tint = FluentColors.OneDriveBlue)
-                            Text("Kho Dữ liệu Offline", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Cập nhật Tài nguyên & Kho 3D Pro", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         }
                         TagPill(
-                            text = if (missingCount == 0 && pack.totalVisualWords > 0) "Đủ 100%" else "${pack.availableOfflineCount}/${pack.totalVisualWords} ảnh",
-                            textColor = if (missingCount == 0 && pack.totalVisualWords > 0) FluentColors.SuccessGreen else FluentColors.OneDriveBlueDark,
-                            bgColor = if (missingCount == 0 && pack.totalVisualWords > 0) FluentColors.SuccessTint else FluentColors.OneDriveBlueTint
+                            text = if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) "Đủ 100%" else "${pack.availableOfflineCount + pack.pro3dModelCount} mục",
+                            textColor = if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) FluentColors.SuccessGreen else FluentColors.OneDriveBlueDark,
+                            bgColor = if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) FluentColors.SuccessTint else FluentColors.OneDriveBlueTint
                         )
                     }
 
                     Text(
-                        "Ứng dụng giữ file cài đặt gọn (< 80 MB) với 550 ảnh ngữ cảnh sẵn có, 5.000 từ vựng, 5.684 câu Tatoeba & 1.124 câu TOEIC. Bạn có thể tải thêm toàn bộ ${pack.totalVisualWords} ảnh minh họa về máy để học 100% không cần mạng.",
+                        "Tải thêm kho Nhân vật & Vật phẩm 3D PBR mở rộng (${pack.pro3dModelCount}/${pack.pro3dExpectedCount} model HD), Lottie hiệu ứng & toàn bộ ${pack.totalVisualWords} ảnh ngữ cảnh từ vựng để học offline.",
                         style = MaterialTheme.typography.bodySmall,
                         color = FluentColors.TextSecondary
                     )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TagPill(
+                            text = "3D Pro: ${pack.pro3dModelCount}/${pack.pro3dExpectedCount}" +
+                                if (pack.pro3dSizeMb > 0.1f) String.format(Locale.US, " (%.1f MB)", pack.pro3dSizeMb) else "",
+                            textColor = FluentColors.AccentViolet,
+                            bgColor = FluentColors.AccentVioletTint
+                        )
+                        TagPill(
+                            text = "Ảnh: ${pack.availableOfflineCount}/${pack.totalVisualWords}" +
+                                if (pack.downloadedSizeMb > 0.1f) String.format(Locale.US, " (%.1f MB)", pack.downloadedSizeMb) else "",
+                            textColor = FluentColors.OneDriveBlueDark,
+                            bgColor = FluentColors.OneDriveBlueTint
+                        )
+                    }
 
                     LinearProgressIndicator(
                         progress = {
                             if (pack.isDownloading && pack.downloadTotalCount > 0) {
                                 (pack.downloadProgressCount.toFloat() / pack.downloadTotalCount).coerceIn(0f, 1f)
                             } else {
-                                (pack.availableOfflineCount.toFloat() / totalVisual).coerceIn(0f, 1f)
+                                val doneTotal = pack.availableOfflineCount + pack.pro3dModelCount
+                                val allTotal = (pack.totalVisualWords + pack.pro3dExpectedCount).coerceAtLeast(1)
+                                (doneTotal.toFloat() / allTotal).coerceIn(0f, 1f)
                             }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(7.dp)
                             .clip(CircleShape),
-                        color = if (missingCount == 0 && pack.totalVisualWords > 0) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
+                        color = if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
                         trackColor = FluentColors.SubtleSurface
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (pack.isDownloading) {
-                                "Đang tải ${pack.downloadProgressCount} / ${pack.downloadTotalCount} ảnh còn thiếu..."
-                            } else if (missingCount == 0 && pack.totalVisualWords > 0) {
-                                "Đã có đầy đủ toàn bộ ảnh ngữ cảnh offline!"
-                            } else {
-                                "Còn thiếu $missingCount ảnh minh họa"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FluentColors.TextPrimary,
-                            fontWeight = FontWeight.Medium
-                        )
-                        if (pack.downloadedSizeMb > 0.05f) {
-                            Text(
-                                text = String.format(Locale.US, "Đã lưu: %.1f MB", pack.downloadedSizeMb),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = FluentColors.TextSecondary
-                            )
-                        }
-                    }
+                    Text(
+                        text = when {
+                            pack.isUpdatingProResources -> pack.proUpdateMessage.ifBlank { "Đang cập nhật tài nguyên..." }
+                            pack.isDownloading -> "Đang tải ${pack.downloadProgressCount}/${pack.downloadTotalCount} ảnh còn thiếu..."
+                            missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount -> "Đã cài đặt đầy đủ 100% Tài nguyên 3D Pro & Ảnh offline!"
+                            else -> "Sẵn sàng cập nhật gói 3D Pro & $missingCount ảnh từ vựng còn thiếu"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FluentColors.TextPrimary,
+                        fontWeight = FontWeight.Medium
+                    )
 
-                    if (pack.isDownloading) {
+                    if (pack.isDownloading || pack.isUpdatingProResources) {
                         OutlinedButton(
                             onClick = { viewModel.cancelMissingImagesDownload() },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("Tạm dừng tải (sẽ giữ nguyên phần đã tải)")
+                            Text("Tạm dừng tải (giữ nguyên phần đã tải)")
                         }
-                    } else if (missingCount > 0) {
+                    } else {
                         Button(
-                            onClick = { viewModel.downloadAllMissingImages() },
+                            onClick = { viewModel.updateAllProResourcesAndImages() },
                             colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Tải $missingCount ảnh còn thiếu về máy")
-                        }
-                    } else if (pack.totalVisualWords > 0) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = FluentColors.SuccessGreen, modifier = Modifier.size(18.dp))
-                            Text("Kho ảnh ngữ cảnh đã đầy đủ 100% offline.", style = MaterialTheme.typography.bodySmall, color = FluentColors.SuccessGreen, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (missingCount == 0 && pack.pro3dModelCount >= pack.pro3dExpectedCount) {
+                                    "Kiểm tra & Cập nhật Tài nguyên Pro"
+                                } else {
+                                    "Cập nhật Tài nguyên Pro + Ảnh ngay"
+                                }
+                            )
                         }
                     }
 
-                    if (!pack.isDownloading && pack.downloadedSizeMb > 0.1f) {
+                    if (!pack.isDownloading && !pack.isUpdatingProResources && pack.downloadedSizeMb > 0.1f) {
                         OutlinedButton(
                             onClick = { viewModel.clearDownloadedOfflineImages() },
                             modifier = Modifier.fillMaxWidth(),
@@ -380,12 +383,19 @@ fun ProfileScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Outlined.EmojiEvents,
-                                        contentDescription = null,
-                                        tint = if (earned) FluentColors.WarningAmber else FluentColors.TextSecondary.copy(alpha = 0.4f),
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                                    if (earned) {
+                                        LottieFxBadge(
+                                            assetName = "lottie_trophy.json",
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Outlined.EmojiEvents,
+                                            contentDescription = null,
+                                            tint = FluentColors.TextSecondary.copy(alpha = 0.4f),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(badge.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (earned) FluentColors.TextPrimary else FluentColors.TextSecondary)
                                         Text(badge.description, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)

@@ -274,11 +274,19 @@ fun VocabularyScreen(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                val dupLemmas = remember(windowWords) {
+                                    windowWords.groupingBy { it.lemma.lowercase() }.eachCount().filterValues { it > 1 }.keys
+                                }
                                 windowWords.forEach { w ->
+                                    val label = if (w.lemma.lowercase() in dupLemmas && w.pos.isNotBlank()) {
+                                        "${w.lemma} (${w.pos})"
+                                    } else {
+                                        w.lemma
+                                    }
                                     FilterChip(
                                         selected = w.id == activeWord.id,
                                         onClick = { viewModel.selectWord(w.id) },
-                                        label = { Text(w.lemma) }
+                                        label = { Text(label) }
                                     )
                                 }
                             }

@@ -3048,6 +3048,76 @@ class ToeicViewModel @Inject constructor(
         }
     }
 
+    fun updateAllProResourcesAndImages() {
+        if (offlineDownloadJob?.isActive == true) return
+        val words = _uiState.value.words
+        offlineDownloadJob = viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    offlinePackStatus = state.offlinePackStatus.copy(
+                        isUpdatingProResources = true,
+                        proUpdateMessage = "Đang kết nối kho tài nguyên 3D & ảnh HD..."
+                    )
+                )
+            }
+            val proRes = offlinePackManager.downloadProResourcePacks { msg ->
+                _uiState.update { state ->
+                    state.copy(
+                        offlinePackStatus = state.offlinePackStatus.copy(
+                            isUpdatingProResources = true,
+                            proUpdateMessage = msg
+                        )
+                    )
+                }
+            }
+            val proOkCount = proRes.getOrNull() ?: 0
+            val proErr = proRes.exceptionOrNull()?.localizedMessage
+
+            val status = offlinePackManager.inspectStatus(words)
+            val missing = status.missingImagePaths
+            var downloadedImgs = 0
+            if (missing.isNotEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        offlinePackStatus = status.copy(
+                            isUpdatingProResources = true,
+                            isDownloading = true,
+                            downloadProgressCount = 0,
+                            downloadTotalCount = missing.size,
+                            proUpdateMessage = "Đang tải ${missing.size} ảnh từ vựng offline..."
+                        )
+                    )
+                }
+                downloadedImgs = offlinePackManager.downloadMissingImages(missing) { done, total ->
+                    _uiState.update { state ->
+                        state.copy(
+                            offlinePackStatus = state.offlinePackStatus.copy(
+                                isUpdatingProResources = true,
+                                isDownloading = true,
+                                downloadProgressCount = done,
+                                downloadTotalCount = total,
+                                proUpdateMessage = "Đang tải ảnh $done/$total..."
+                            )
+                        )
+                    }
+                }
+            }
+
+            val finalStatus = offlinePackManager.inspectStatus(words)
+            if (proOkCount > 0) gameSoundManager.play(GameSfx.CHEST)
+            val summaryMsg = when {
+                proErr != null -> "Ảnh: +$downloadedImgs · Gói 3D Pro lỗi: $proErr"
+                else -> "Cập nhật hoàn tất: +$proOkCount tài nguyên 3D Pro & +$downloadedImgs ảnh!"
+            }
+            _uiState.update {
+                it.copy(
+                    offlinePackStatus = finalStatus,
+                    toastMessage = summaryMsg
+                )
+            }
+        }
+    }
+
     // ==========================
     // UX SETTINGS, GRAMMAR ROADMAP, GLOBAL SEARCH & ONBOARDING
     // ==========================

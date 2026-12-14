@@ -71,8 +71,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.TagPill
-import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Holographic3DCard
+import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.effects.Progress3DRing
 import com.englishlearning.app.ui.effects.Spatial3DCard
 import com.englishlearning.app.ui.effects.Tactile3DButton
@@ -233,11 +233,9 @@ fun DashboardScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(
-                                                    Icons.Outlined.LocalFireDepartment,
-                                                    contentDescription = null,
-                                                    tint = FluentColors.WarningAmber,
-                                                    modifier = Modifier.size(14.dp)
+                                                LottieFxBadge(
+                                                    assetName = "lottie_fire.json",
+                                                    modifier = Modifier.size(16.dp)
                                                 )
                                                 Text(
                                                     "${dailySummary.streakDays} ngày",
@@ -395,10 +393,9 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (goalMet && !dailyBountyClaimed) {
-                        FilamentGlbStage(
-                            assetFileName = "chest_gold.glb",
-                            modifier = Modifier.size(54.dp),
-                            interactive = false
+                        LottieFxBadge(
+                            assetName = "lottie_gift.json",
+                            modifier = Modifier.size(46.dp)
                         )
                     } else {
                         Icon(

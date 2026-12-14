@@ -2,6 +2,7 @@ package com.englishlearning.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Bolt
@@ -29,9 +31,11 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import java.io.File
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,10 +83,37 @@ fun ShopAndWalletDialog(
     uiState: ToeicUiState,
     viewModel: ToeicViewModel
 ) {
+    val context = LocalContext.current
     val wallet = uiState.wallet
     val subTab = uiState.shopSubTab
     var previewGlb by remember { mutableStateOf("chest_gold.glb") }
-    var previewTitle by remember { mutableStateOf("Xoay 360° bằng ngón tay · KayKit PBR 3D") }
+    var previewTitle by remember { mutableStateOf("Rương Kho báu 3D · Chạm để xoay 360°") }
+    val showroomItems = remember {
+        val base = mutableListOf(
+            Triple("chest_gold.glb", "Rương Báu", "Rương Kho báu 3D"),
+            Triple("mage.glb", "Pháp sư 3D", "Học giả Pháp sư · Có chuyển động"),
+            Triple("coin_stack.glb", "Kho Xu", "Kho Token 3D"),
+            Triple("shield_gold.glb", "Khiên Vàng", "Khiên Bảo vệ 3D"),
+            Triple("key.glb", "Chìa Khóa", "Chìa Mở khóa 3D"),
+            Triple("potion_green.glb", "Thuốc x2", "Thuốc Tăng tốc Token 3D"),
+            Triple("torch_lit.glb", "Ngọn Đuốc", "Ngọn Đuốc Streak 3D"),
+            Triple("banner_blue.glb", "Cờ Rank", "Cờ Huy hiệu 3D")
+        )
+        val proModels = listOf(
+            Triple("knight.glb", "Hiệp sĩ Pro", "Hiệp sĩ Giáp vàng 3D"),
+            Triple("rogue.glb", "Lữ khách Pro", "Lữ khách Bí ẩn 3D"),
+            Triple("barbarian.glb", "Chiến binh Pro", "Chiến binh Mạnh mẽ 3D"),
+            Triple("sword_shield_gold.glb", "Kiếm Khiên Pro", "Kiếm & Khiên Hoàng gia"),
+            Triple("candle_triple.glb", "Đèn Nến Pro", "Chân nến Thư viện"),
+            Triple("table_study.glb", "Bàn Học Pro", "Bàn Nghiên cứu Hoàng gia")
+        )
+        proModels.forEach { entry ->
+            if (File(context.filesDir, "pro_resources/models/${entry.first}").exists()) {
+                base += entry
+            }
+        }
+        base
+    }
 
     Dialog(
         onDismissRequest = { viewModel.closeShopDialog() },
@@ -155,13 +186,9 @@ fun ShopAndWalletDialog(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(170.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(
-                                                Brush.radialGradient(
-                                                    listOf(FluentColors.SurfaceCard, FluentColors.OneDriveBlueTint)
-                                                )
-                                            )
+                                            .height(190.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Color(0xFF101730))
                                     ) {
                                         FilamentGlbStage(
                                             assetFileName = previewGlb,
@@ -172,14 +199,7 @@ fun ShopAndWalletDialog(
                                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        listOf(
-                                            Triple("chest_gold.glb", "Rương Báu", "Rương Kho báu 3D"),
-                                            Triple("coin_stack.glb", "Kho Xu", "Kho Token 3D"),
-                                            Triple("shield_gold.glb", "Khiên & Kiếm", "Khiên Bảo vệ 3D"),
-                                            Triple("key.glb", "Chìa Khóa", "Chìa Mở khóa 3D"),
-                                            Triple("character.glb", "Nhân vật", "Học giả 3D"),
-                                            Triple("hex_island.glb", "Đảo Lộ trình", "Sa bàn Đảo 3D")
-                                        ).forEach { (glb, label, title) ->
+                                        showroomItems.forEach { (glb, label, title) ->
                                             FilterChip(
                                                 selected = previewGlb == glb,
                                                 onClick = {
@@ -252,8 +272,9 @@ fun ShopAndWalletDialog(
                                     val finalPrice = wallet.discountedPrice(item.basePriceTokens)
                                     val glb = when (item.id) {
                                         "streak_freeze" -> "shield_gold.glb"
-                                        "booster_2x" -> "coin_stack.glb"
-                                        else -> "coin.glb"
+                                        "booster_2x" -> "potion_green.glb"
+                                        "pack_5050" -> "key.glb"
+                                        else -> "torch_lit.glb"
                                     }
                                     FluentCard(onClick = {
                                         previewGlb = glb
@@ -430,38 +451,58 @@ fun ShopAndWalletDialog(
                     }
                 }
 
-                // Bottom sub-tabs (consistent thumb-friendly placement!)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Fixed 4-column bottom dock so all labels fit cleanly on 360dp screens
+                Surface(
+                    color = FluentColors.SurfaceCard,
+                    shadowElevation = 8.dp,
+                    border = BorderStroke(1.dp, FluentColors.Divider)
                 ) {
-                    FilterChip(
-                        selected = subTab == 0,
-                        onClick = { viewModel.selectShopSubTab(0) },
-                        leadingIcon = { Icon(Icons.Outlined.Storefront, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text("Cửa hàng") }
-                    )
-                    FilterChip(
-                        selected = subTab == 1,
-                        onClick = { viewModel.selectShopSubTab(1) },
-                        leadingIcon = { Icon(Icons.Outlined.EmojiEvents, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text("Rank Pass") }
-                    )
-                    FilterChip(
-                        selected = subTab == 2,
-                        onClick = { viewModel.selectShopSubTab(2) },
-                        leadingIcon = { Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text("Giao diện 3D") }
-                    )
-                    FilterChip(
-                        selected = subTab == 3,
-                        onClick = { viewModel.selectShopSubTab(3) },
-                        leadingIcon = { Icon(Icons.Outlined.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text("Lịch sử Ví") }
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val navItems = listOf(
+                            Triple(0, "Cửa hàng", Icons.Outlined.Storefront),
+                            Triple(1, "Rank Pass", Icons.Outlined.EmojiEvents),
+                            Triple(2, "Giao diện", Icons.Outlined.Palette),
+                            Triple(3, "Lịch sử", Icons.AutoMirrored.Outlined.ReceiptLong)
+                        )
+                        navItems.forEach { (idx, label, icon) ->
+                            val selected = subTab == idx
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { viewModel.selectShopSubTab(idx) },
+                                color = if (selected) FluentColors.OneDriveBlueIndicator else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        tint = if (selected) FluentColors.OneDriveBlueDark else FluentColors.TextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) FluentColors.OneDriveBlueDark else FluentColors.TextSecondary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

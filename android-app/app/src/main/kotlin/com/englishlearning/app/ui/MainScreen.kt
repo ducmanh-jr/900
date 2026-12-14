@@ -519,7 +519,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                             modifier = Modifier.weight(1f)
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
@@ -532,7 +532,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                                     Icons.Outlined.AutoAwesome,
                                     contentDescription = "Gia sư AI",
                                     tint = FluentColors.AccentViolet,
-                                    modifier = Modifier.padding(7.dp).size(18.dp)
+                                    modifier = Modifier.padding(6.dp).size(17.dp)
                                 )
                             }
                             Surface(
@@ -545,7 +545,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                                     Icons.Outlined.Search,
                                     contentDescription = "Tra từ nhanh",
                                     tint = FluentColors.TextPrimary,
-                                    modifier = Modifier.padding(7.dp).size(18.dp)
+                                    modifier = Modifier.padding(6.dp).size(17.dp)
                                 )
                             }
                             Surface(
@@ -556,38 +556,24 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                             ) {
                                 Text(
                                     text = if (uiState.preferredAccentIndex == 0) "US" else "UK",
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = FluentColors.TextPrimary,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
                             Surface(
-                                onClick = { viewModel.openShopDialog() },
+                                onClick = { viewModel.openShopDialog(subTab = 0) },
                                 shape = CircleShape,
                                 color = FluentColors.WarningTint,
-                                border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.40f))
+                                border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.45f))
                             ) {
                                 Text(
-                                    text = "${uiState.wallet.tokens} 🪙",
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = "R${uiState.wallet.currentRank.rank} · ${uiState.wallet.tokens} 🪙",
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = FluentColors.WarningAmber,
                                     fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Surface(
-                                onClick = { viewModel.openShopDialog(subTab = 1) },
-                                shape = CircleShape,
-                                color = FluentColors.OneDriveBlueTint,
-                                border = BorderStroke(1.dp, FluentColors.SubtleBorder)
-                            ) {
-                                Text(
-                                    text = "R${uiState.wallet.currentRank.rank} · ${uiState.wallet.totalXp} XP",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = FluentColors.OneDriveBlueDark,
-                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }

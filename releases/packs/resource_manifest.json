@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-14",
+  "packs": [
+    {
+      "id": "pack_3d_pro",
+      "titleVi": "Kho Nhân vật & Vật phẩm 3D PBR Studio Pro",
+      "descriptionVi": "Bao gồm Knight, Rogue, Barbarian 3D có xương chuyển động + Bàn học, Nến vàng, Cờ hiệp sĩ & Khiên vàng HD.",
+      "url": "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/packs/pack_3d_pro.zip",
+      "sizeBytes": 3591487,
+      "sha256": "9d9f8903230a8c6e5d4a80c94370a883e69a1da619e8376abed1ba7837510551",
+      "modelFiles": [
+        "banner_shield_blue.glb",
+        "barbarian.glb",
+        "candle_triple.glb",
+        "knight.glb",
+        "rogue.glb",
+        "shelf_candles.glb",
+        "sword_shield_gold.glb",
+        "table_study.glb"
+      ]
+    }
+  ]
+}

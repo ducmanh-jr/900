@@ -14,6 +14,7 @@ work = "2.9.1"
 coroutines = "1.9.0"
 konfetti = "2.0.5"
 filament = "1.56.0"
+lottie = "6.7.1"
 junit = "4.13.2"
 
 [libraries]
@@ -44,6 +45,7 @@ konfetti-compose = { group = "nl.dionsegijn", name = "konfetti-compose", version
 filament-android = { group = "com.google.android.filament", name = "filament-android", version.ref = "filament" }
 filament-gltfio = { group = "com.google.android.filament", name = "gltfio-android", version.ref = "filament" }
 filament-utils = { group = "com.google.android.filament", name = "filament-utils-android", version.ref = "filament" }
+lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

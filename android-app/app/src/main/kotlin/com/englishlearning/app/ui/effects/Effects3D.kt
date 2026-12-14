@@ -69,7 +69,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.englishlearning.app.ui.theme.FluentColors
+import java.io.File
 import nl.dionsegijn.konfetti.compose.KonfettiView
 import nl.dionsegijn.konfetti.core.Angle
 import nl.dionsegijn.konfetti.core.Party
@@ -662,4 +668,37 @@ fun PulseHaloNode(
         }
         content()
     }
+}
+
+/**
+ * High-FPS hardware vector Lottie animation wrapper loading from `pro_resources/lottie/`
+ * if downloaded via Resource Updater, otherwise from bundled `assets/lottie/`.
+ */
+@Composable
+fun LottieFxBadge(
+    assetName: String,
+    modifier: Modifier = Modifier,
+    iterations: Int = LottieConstants.IterateForever,
+    speed: Float = 1f
+) {
+    val context = LocalContext.current
+    val proFile = remember(assetName) { File(context.filesDir, "pro_resources/lottie/$assetName") }
+    val spec = remember(assetName, proFile.exists()) {
+        if (proFile.exists() && proFile.length() > 0L) {
+            LottieCompositionSpec.File(proFile.absolutePath)
+        } else {
+            LottieCompositionSpec.Asset("lottie/$assetName")
+        }
+    }
+    val composition by rememberLottieComposition(spec)
+    val progress by animateLottieCompositionAsState(
+        composition = composition,
+        iterations = iterations,
+        speed = speed
+    )
+    LottieAnimation(
+        composition = composition,
+        progress = { progress },
+        modifier = modifier
+    )
 }

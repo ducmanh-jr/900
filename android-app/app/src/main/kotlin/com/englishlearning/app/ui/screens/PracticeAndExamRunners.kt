@@ -95,6 +95,7 @@ import com.englishlearning.app.ui.SectionCheckType
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.effects.AnimatedAudioWaveform
 import com.englishlearning.app.ui.effects.FilamentGlbStage
+import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.TappablePassageText
 import com.englishlearning.app.ui.TappedWordLookupState
 import com.englishlearning.app.ui.ToeicViewModel
@@ -1800,8 +1801,8 @@ fun SectionCheckRunnerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         FilamentGlbStage(
-                            assetFileName = "character.glb",
-                            modifier = Modifier.size(54.dp),
+                            assetFileName = "mage.glb",
+                            modifier = Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)),
                             interactive = false
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1817,10 +1818,9 @@ fun SectionCheckRunnerScreen(
                                 color = FluentColors.TextSecondary
                             )
                         }
-                        FilamentGlbStage(
-                            assetFileName = "shield_gold.glb",
-                            modifier = Modifier.size(46.dp),
-                            interactive = false
+                        LottieFxBadge(
+                            assetName = "lottie_trophy.json",
+                            modifier = Modifier.size(42.dp)
                         )
                     }
                 }

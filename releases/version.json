@@ -1,8 +1,8 @@
 {
-    "versionCode":  32,
-    "versionName":  "3.0.0",
+    "versionCode":  33,
+    "versionName":  "3.1.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "177c288682f3a29872274c10dd4b1ab69722f05d44d96a1f13738ad49a1c71ca",
-    "releaseNotes":  "Kinh tế Token RPG, Rank 50/100/150 XP, 3D PBR Filament \u0026 SFX game CC0",
-    "publishedAt":  "2026-12-14T12:48:51.1599027+07:00"
+    "apkSha256":  "d2170938be7dbf16d8d291dbc2d8e27bea40d9af34e6ed9d45f75422cd8585e7",
+    "releaseNotes":  "Sửa lỗi hiển thị 3D Filament PBR, thêm Lottie 120fps, sửa tab Cửa hàng/TopBar/Từ vựng và Trung tâm Cập nhật Tài nguyên Pro",
+    "publishedAt":  "2026-12-14T13:06:07.0672479+07:00"
 }
