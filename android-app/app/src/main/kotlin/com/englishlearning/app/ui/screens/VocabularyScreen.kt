@@ -89,8 +89,8 @@ import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
 import com.englishlearning.app.ui.WordIllustration
-import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
+import com.englishlearning.app.ui.effects.CoinBitcoinIcon
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.database.EconomyMath
 import com.englishlearning.core.model.FsrsRating
@@ -172,10 +172,7 @@ fun VocabularyScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    BitcoinCoin3D(
-                        size = 76.dp,
-                        spinContinuously = true
-                    )
+                    CoinBitcoinIcon(size = 64.dp)
                     Text(
                         "Bạn đã học xong các từ trong Phần ${promptUnitIdx + 1}. Làm bài kiểm tra tổng hợp 10 câu để mở Phần ${promptUnitIdx + 2} miễn phí (+80~150 Xu), hoặc dùng $promptPrice Xu mở ngay!"
                     )

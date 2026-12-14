@@ -96,8 +96,7 @@ import com.englishlearning.app.ui.SectionCheckState
 import com.englishlearning.app.ui.SectionCheckType
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.effects.AnimatedAudioWaveform
-import com.englishlearning.app.ui.effects.BitcoinCoin3D
-import com.englishlearning.app.ui.effects.LottieFxBadge
+import com.englishlearning.app.ui.effects.CoinBitcoinIcon
 import com.englishlearning.app.ui.TappablePassageText
 import com.englishlearning.app.ui.TappedWordLookupState
 import com.englishlearning.app.ui.ToeicViewModel
@@ -187,9 +186,11 @@ fun PracticeRunnerScreen(
                     Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val pct = if (state.questions.isEmpty()) 0 else (state.correctCount * 100) / state.questions.size
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LottieFxBadge(
-                                assetName = if (pct >= 80) "lottie_trophy.json" else "lottie_star.json",
-                                modifier = Modifier.size(28.dp)
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = FluentColors.SuccessGreen,
+                                modifier = Modifier.size(26.dp)
                             )
                             Text(
                                 "Hoàn thành phiên luyện tập!",
@@ -1855,10 +1856,7 @@ fun SectionCheckRunnerScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        LottieFxBadge(
-                            assetName = "lottie_trophy.json",
-                            modifier = Modifier.size(38.dp)
-                        )
+                        CoinBitcoinIcon(size = 34.dp)
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "Cổng Thử thách 4 Kỹ năng",

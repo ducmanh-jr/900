@@ -1,8 +1,8 @@
 {
-    "versionCode":  45,
-    "versionName":  "4.2.0",
+    "versionCode":  46,
+    "versionName":  "4.2.1",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "cb10c0e5d023538e3b644e5cef03cd91bfffca48e10087d88ba97b113286c909",
-    "releaseNotes":  "Sua triet de BackHandler toàn app, nut Thoat ve Cay Tu vung/Ngu phap/Luyen tap, mo rong bai kiem tra len 10 cau hoi da dang ngau nhien va phan biet ket qua Do/Truot",
-    "publishedAt":  "2026-12-14T16:29:24.1962813+07:00"
+    "apkSha256":  "c466a639b903ac436f6a6737c697d4e9bcdcf6639df3b9489d7cb8bef986e584",
+    "releaseNotes":  "Go bo toan bo hieu ung 3D va Lottie phu, chi giu lai duy nhat hieu ung lua streak tinh te cung am thanh va dong Bitcoin phang sac net",
+    "publishedAt":  "2026-12-14T16:37:31.4090871+07:00"
 }

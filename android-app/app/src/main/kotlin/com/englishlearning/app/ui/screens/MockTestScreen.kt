@@ -54,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
-import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
@@ -559,8 +558,11 @@ fun MockTestScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = FluentColors.TextSecondary
                                     )
-                                    Tactile3DButton(
-                                        onClick = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) }
+                                    Button(
+                                        onClick = { viewModel.startMockTest(MockTestMode.DIAGNOSTIC_28) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text("Bắt đầu Đo trình độ (28 câu)", color = Color.White, fontWeight = FontWeight.Bold)
                                     }

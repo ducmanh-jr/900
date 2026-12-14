@@ -64,11 +64,8 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
-import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
 import com.englishlearning.app.ui.effects.CoinBitcoinIcon
-import com.englishlearning.app.ui.effects.LottieFxBadge
-import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.database.RankLadder
 import com.englishlearning.core.database.ShopCatalog
@@ -150,7 +147,7 @@ fun ShopAndWalletDialog(
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    BitcoinCoin3D(size = 76.dp, spinContinuously = true)
+                                    CoinBitcoinIcon(size = 64.dp)
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -247,10 +244,11 @@ fun ShopAndWalletDialog(
                                                         )
                                                     }
                                                 }
-                                                Tactile3DButton(
+                                                Button(
                                                     onClick = { viewModel.startFocusContract(selectedStake) },
-                                                    topColor = FluentColors.AccentViolet,
-                                                    edgeColor = Color(0xFF5B21B6)
+                                                    colors = ButtonDefaults.buttonColors(containerColor = FluentColors.AccentViolet),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier.fillMaxWidth()
                                                 ) {
                                                     CoinAmountRow(text = "Ký Staking $selectedStake Xu (Nhận $potentialReturn", textColor = Color.White, iconSize = 16.dp)
                                                 }
@@ -291,7 +289,7 @@ fun ShopAndWalletDialog(
                                     FluentCard(containerColor = FluentColors.OneDriveBlueTint) {
                                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                LottieFxBadge(assetName = "lottie_crown.json", modifier = Modifier.size(24.dp))
+                                                Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = FluentColors.OneDriveBlueDark, modifier = Modifier.size(20.dp))
                                                 Text("Lộ trình Thăng hạng (50 · 100 · 150 XP+)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = FluentColors.OneDriveBlueDark)
                                             }
                                             Text(
@@ -322,23 +320,11 @@ fun ShopAndWalletDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                                val isCurrentTier = tier.rank == wallet.currentRank.rank
-                                                when {
-                                                    isCurrentTier -> LottieFxBadge(
-                                                        assetName = "lottie_crown.json",
-                                                        modifier = Modifier.size(24.dp)
-                                                    )
-                                                    reached -> Icon(
-                                                        Icons.Outlined.CheckCircle,
-                                                        contentDescription = null,
-                                                        tint = FluentColors.SuccessGreen
-                                                    )
-                                                    else -> Icon(
-                                                        Icons.Outlined.Lock,
-                                                        contentDescription = null,
-                                                        tint = FluentColors.TextSecondary
-                                                    )
-                                                }
+                                                Icon(
+                                                    if (reached) Icons.Outlined.CheckCircle else Icons.Outlined.Lock,
+                                                    contentDescription = null,
+                                                    tint = if (reached) FluentColors.SuccessGreen else FluentColors.TextSecondary
+                                                )
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Text("Rank ${tier.rank} · ${tier.titleVi} (${tier.minXp} XP)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                                     Text(tier.unlockFeatureVi, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)

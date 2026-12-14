@@ -50,9 +50,7 @@ import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.FluentIconBadge
 import com.englishlearning.app.ui.RewardCatalog
 import com.englishlearning.app.ui.TagPill
-import com.englishlearning.app.ui.effects.BitcoinCoin3D
-import com.englishlearning.app.ui.effects.Holographic3DCard
-import com.englishlearning.app.ui.effects.LottieFxBadge
+import com.englishlearning.app.ui.effects.CoinBitcoinIcon
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.theme.FluentColors
@@ -91,10 +89,7 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        BitcoinCoin3D(
-                            size = 52.dp,
-                            spinContinuously = false
-                        )
+                        CoinBitcoinIcon(size = 48.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Hồ sơ Học tập · TOEIC 990",
@@ -375,19 +370,12 @@ fun ProfileScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    if (earned) {
-                                        LottieFxBadge(
-                                            assetName = "lottie_trophy.json",
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    } else {
-                                        Icon(
-                                            Icons.Outlined.EmojiEvents,
-                                            contentDescription = null,
-                                            tint = FluentColors.TextSecondary.copy(alpha = 0.4f),
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
+                                    Icon(
+                                        Icons.Outlined.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = if (earned) Color(0xFFD97706) else FluentColors.TextSecondary.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(badge.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (earned) FluentColors.TextPrimary else FluentColors.TextSecondary)
                                         Text(badge.description, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
@@ -400,13 +388,7 @@ fun ProfileScreen(
                                 }
                             }
                         }
-                        if (earned) {
-                            Holographic3DCard(modifier = Modifier.fillMaxWidth()) {
-                                cardContent()
-                            }
-                        } else {
-                            cardContent()
-                        }
+                        cardContent()
                     }
                 }
             }

@@ -87,8 +87,6 @@ import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.effects.CoinAmountRow
-import com.englishlearning.app.ui.effects.PulseHaloNode
-import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
@@ -292,8 +290,11 @@ private fun GrammarTreeRoadmapSection(
                         color = FluentColors.OneDriveBlue,
                         trackColor = FluentColors.SurfaceCard
                     )
-                    Tactile3DButton(
-                        onClick = { onOpenLesson(nextIdx) }
+                    Button(
+                        onClick = { onOpenLesson(nextIdx) },
+                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -351,13 +352,7 @@ private fun GrammarTreeRoadmapSection(
                             if (isStageLocked) {
                                 Icon(Icons.Outlined.Lock, contentDescription = "Đã khóa", tint = FluentColors.TextSecondary, modifier = Modifier.size(16.dp))
                             } else {
-                                PulseHaloNode(
-                                    isActive = isFrontierStage,
-                                    color = stage.accentColor,
-                                    modifier = Modifier.size(18.dp)
-                                ) {
-                                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(stage.accentColor))
-                                }
+                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(stage.accentColor))
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(stage.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, color = if (isStageLocked) FluentColors.TextSecondary else FluentColors.TextPrimary)

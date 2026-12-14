@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,14 +74,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.TagPill
-import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
-import com.englishlearning.app.ui.effects.Holographic3DCard
+import com.englishlearning.app.ui.effects.CoinBitcoinIcon
 import com.englishlearning.app.ui.effects.LottieFxBadge
-import com.englishlearning.app.ui.effects.Progress3DRing
-import com.englishlearning.app.ui.effects.Spatial3DCard
-import com.englishlearning.app.ui.effects.Tactile3DButton
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.update.AppUpdateInfo
 import com.englishlearning.core.database.DailyActivityEntity
@@ -155,7 +153,7 @@ fun DashboardScreen(
     ) {
         if (availableUpdate != null) {
             item {
-                Spatial3DCard(
+                FluentCard(
                     containerColor = FluentColors.OneDriveBlueTint,
                     borderColor = FluentColors.OneDriveBlue.copy(alpha = 0.35f),
                     onClick = onOpenUpdateDialog
@@ -193,158 +191,159 @@ fun DashboardScreen(
             }
         }
 
-        // TIER 1: Spatial 3D Score Hero Card
+        // TIER 1: Clean Score Hero Card (keeps ONLY Fire Lottie on Streak badge)
         item {
-            Holographic3DCard(modifier = Modifier.fillMaxWidth()) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = FluentColors.SurfaceCard,
-                    shadowElevation = 6.dp,
-                    border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.20f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        FluentColors.SurfaceCard,
-                                        FluentColors.OneDriveBlueTint.copy(alpha = 0.65f),
-                                        FluentColors.AccentVioletTint.copy(alpha = 0.50f)
-                                    )
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = FluentColors.SurfaceCard,
+                shadowElevation = 4.dp,
+                border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.20f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    FluentColors.SurfaceCard,
+                                    FluentColors.OneDriveBlueTint.copy(alpha = 0.65f),
+                                    FluentColors.AccentVioletTint.copy(alpha = 0.50f)
                                 )
                             )
-                            .padding(18.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                        )
+                        .padding(18.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TagPill(
+                                        text = score.stage.scoreRange,
+                                        textColor = FluentColors.OneDriveBlueDark,
+                                        bgColor = FluentColors.SurfaceCard
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = FluentColors.WarningTint
                                     ) {
-                                        TagPill(
-                                            text = score.stage.scoreRange,
-                                            textColor = FluentColors.OneDriveBlueDark,
-                                            bgColor = FluentColors.SurfaceCard
-                                        )
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = FluentColors.WarningTint
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                LottieFxBadge(
-                                                    assetName = "lottie_fire.json",
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    "${dailySummary.streakDays} ngày",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = FluentColors.WarningAmber
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    val totalAttemptCount = score.partPerformances.sumOf { it.totalAttempts }
-                                    Row(verticalAlignment = Alignment.Bottom) {
-                                        Text(
-                                            text = if (score.totalScore == 0) "--" else "$animatedTotalScore",
-                                            style = MaterialTheme.typography.displaySmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = FluentColors.TextPrimary
-                                        )
-                                        Text(
-                                            text = " / ${score.targetScore} TOEIC",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = FluentColors.TextSecondary,
-                                            modifier = Modifier
-                                                .padding(bottom = 6.dp, start = 4.dp)
-                                                .clickable { showTargetPicker = !showTargetPicker }
-                                        )
-                                    }
-
-                                    if (score.totalScore == 0) {
-                                        Text(
-                                            "Chưa đo trình độ · Hãy làm bài kiểm tra 28 câu",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = FluentColors.OneDriveBlue,
-                                            modifier = Modifier.clickable { onStartDiagnostic() }
-                                        )
-                                    } else {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                "Nghe ${score.listeningScore}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = FluentColors.OneDriveBlue
+                                            LottieFxBadge(
+                                                assetName = "lottie_fire.json",
+                                                modifier = Modifier.size(18.dp)
                                             )
-                                            Text("·", color = FluentColors.TextSecondary)
                                             Text(
-                                                "Đọc ${score.readingScore}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = FluentColors.AccentViolet
+                                                "${dailySummary.streakDays} ngày",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = FluentColors.WarningAmber
                                             )
-                                            if (totalAttemptCount < 20) {
-                                                Text(
-                                                    "· Sơ bộ ($totalAttemptCount câu)",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = FluentColors.TextSecondary
-                                                )
-                                            }
                                         }
                                     }
                                 }
 
-                                val progressFraction = (score.totalScore.toFloat() / score.targetScore.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                Progress3DRing(
-                                    progress = progressFraction,
-                                    size = 86.dp,
-                                    strokeWidth = 9.dp
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                val totalAttemptCount = score.partPerformances.sumOf { it.totalAttempts }
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(
+                                        text = if (score.totalScore == 0) "--" else "$animatedTotalScore",
+                                        style = MaterialTheme.typography.displaySmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = FluentColors.TextPrimary
+                                    )
+                                    Text(
+                                        text = " / ${score.targetScore} TOEIC",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = FluentColors.TextSecondary,
+                                        modifier = Modifier
+                                            .padding(bottom = 6.dp, start = 4.dp)
+                                            .clickable { showTargetPicker = !showTargetPicker }
+                                    )
+                                }
+
+                                if (score.totalScore == 0) {
+                                    Text(
+                                        "Chưa đo trình độ · Hãy làm bài kiểm tra 28 câu",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = FluentColors.OneDriveBlue,
+                                        modifier = Modifier.clickable { onStartDiagnostic() }
+                                    )
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            "${(progressFraction * 100).toInt()}%",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = FluentColors.OneDriveBlueDark
+                                            "Nghe ${score.listeningScore}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = FluentColors.OneDriveBlue
                                         )
+                                        Text("·", color = FluentColors.TextSecondary)
                                         Text(
-                                            "Mục tiêu",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = FluentColors.TextSecondary
+                                            "Đọc ${score.readingScore}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = FluentColors.AccentViolet
                                         )
+                                        if (totalAttemptCount < 20) {
+                                            Text(
+                                                "· Sơ bộ ($totalAttemptCount câu)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = FluentColors.TextSecondary
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            AnimatedVisibility(visible = showTargetPicker) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    listOf(550, 650, 750, 850, 900, 990).forEach { target ->
-                                        FilterChip(
-                                            selected = score.targetScore == target,
-                                            onClick = {
-                                                onUpdateTargetScore(target)
-                                                showTargetPicker = false
-                                            },
-                                            label = { Text("$target", style = MaterialTheme.typography.labelSmall) }
-                                        )
-                                    }
+                            val progressFraction = (score.totalScore.toFloat() / score.targetScore.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            Box(modifier = Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(
+                                    progress = { progressFraction },
+                                    modifier = Modifier.size(84.dp),
+                                    color = FluentColors.OneDriveBlue,
+                                    trackColor = FluentColors.OneDriveBlueTint,
+                                    strokeWidth = 7.dp
+                                )
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "${(progressFraction * 100).toInt()}%",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = FluentColors.OneDriveBlueDark
+                                    )
+                                    Text(
+                                        "Mục tiêu",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = FluentColors.TextSecondary
+                                    )
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(visible = showTargetPicker) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(550, 650, 750, 850, 900, 990).forEach { target ->
+                                    FilterChip(
+                                        selected = score.targetScore == target,
+                                        onClick = {
+                                            onUpdateTargetScore(target)
+                                            showTargetPicker = false
+                                        },
+                                        label = { Text("$target", style = MaterialTheme.typography.labelSmall) }
+                                    )
                                 }
                             }
                         }
@@ -353,7 +352,7 @@ fun DashboardScreen(
             }
         }
 
-        // TIER 2A: Primary Tactile 3D CTA Button
+        // TIER 2A: Primary CTA Button
         item {
             val primaryLabel = when {
                 vocabBookmark != null -> "Học tiếp: Unit ${vocabBookmark.unitIndex + 1}" +
@@ -367,10 +366,13 @@ fun DashboardScreen(
                 else -> onStartQuick10
             }
 
-            Tactile3DButton(
+            Button(
                 onClick = primaryAction,
-                topColor = FluentColors.OneDriveBlue,
-                edgeColor = FluentColors.OneDriveBlueDark
+                colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
             ) {
                 Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
@@ -399,7 +401,6 @@ fun DashboardScreen(
                         title = "Mục tiêu ngày",
                         subtitle = "${dailySummary.todayXp}/${studyGoals.dailyTargetXp} XP · ${dailySummary.dueCount} từ ôn",
                         icon = Icons.Outlined.Flag,
-                        lottieAsset = "lottie_star.json",
                         accentColor = FluentColors.SuccessGreen,
                         tintColor = FluentColors.SuccessTint,
                         progress = xpGoalProgress,
@@ -410,7 +411,6 @@ fun DashboardScreen(
                         title = "Cây Lộ trình",
                         subtitle = "4 Giai đoạn · Mở khóa kỹ năng",
                         icon = Icons.Outlined.AccountTree,
-                        lottieAsset = "lottie_rocket.json",
                         accentColor = FluentColors.OneDriveBlue,
                         tintColor = FluentColors.OneDriveBlueTint,
                         onClick = onOpenLearningTree
@@ -445,7 +445,7 @@ fun DashboardScreen(
 
         // TIER 3A: Clean 7-Day Streak Strip
         item {
-            Spatial3DCard {
+            FluentCard {
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -530,7 +530,7 @@ fun DashboardScreen(
 
         // TIER 3B: Collapsible Analytics & Weak Skills
         item {
-            Spatial3DCard(onClick = { expandInsights = !expandInsights }) {
+            FluentCard(onClick = { expandInsights = !expandInsights }) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -624,7 +624,7 @@ fun DashboardScreen(
                 )
             }
             items(dashboard.missions.take(3), key = { it.id }) { mission ->
-                Spatial3DCard(onClick = { onLaunchMission(mission) }) {
+                FluentCard(onClick = { onLaunchMission(mission) }) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -649,7 +649,7 @@ fun DashboardScreen(
 
         // Collapsible System & Backup Footer
         item {
-            Spatial3DCard(
+            FluentCard(
                 containerColor = FluentColors.SubtleSurface,
                 onClick = { expandSystemMenu = !expandSystemMenu }
             ) {
@@ -707,7 +707,7 @@ fun DashboardScreen(
         item {
             val xpTarget = studyGoals.dailyTargetXp.coerceAtLeast(1)
             val goalMet = dailySummary.todayXp >= xpTarget
-            Spatial3DCard(
+            FluentCard(
                 containerColor = FluentColors.SurfaceCard,
                 borderColor = FluentColors.WarningAmber.copy(alpha = 0.42f),
                 onClick = { expandCoinGuide = !expandCoinGuide }
@@ -732,10 +732,7 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            BitcoinCoin3D(
-                                size = 46.dp,
-                                spinContinuously = true
-                            )
+                            CoinBitcoinIcon(size = 42.dp)
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -806,7 +803,6 @@ fun DashboardScreen(
                                 )
                                 CoinEarnGuideRow(
                                     icon = Icons.Outlined.Flag,
-                                    lottieAsset = if (goalMet && !dailyBountyClaimed) "lottie_gift.json" else null,
                                     title = "3. Mục tiêu Ngày & Staking",
                                     detail = if (goalMet && !dailyBountyClaimed) "Đã đủ XP hôm nay — chạm để nhận thưởng ngay!"
                                     else "Đạt $xpTarget XP/ngày (+60 Xu) hoặc Staking lời +45%",
@@ -850,13 +846,12 @@ private fun BentoTileCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
-    lottieAsset: String? = null,
     accentColor: Color,
     tintColor: Color,
     progress: Float? = null,
     onClick: () -> Unit
 ) {
-    Spatial3DCard(
+    FluentCard(
         modifier = modifier,
         onClick = onClick
     ) {
@@ -871,11 +866,7 @@ private fun BentoTileCard(
                     .background(tintColor),
                 contentAlignment = Alignment.Center
             ) {
-                if (lottieAsset != null) {
-                    LottieFxBadge(assetName = lottieAsset, modifier = Modifier.size(24.dp))
-                } else {
-                    Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
-                }
+                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
             }
             Text(
                 text = title,
@@ -933,7 +924,7 @@ private fun ScreenTimeDashboardCard(
         else -> "Mới khởi động"
     }
 
-    Spatial3DCard(onClick = onOpenAllDays) {
+    FluentCard(onClick = onOpenAllDays) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1064,7 +1055,6 @@ private fun ScreenTimeDashboardCard(
 @Composable
 private fun CoinEarnGuideRow(
     icon: ImageVector,
-    lottieAsset: String? = null,
     title: String,
     detail: String,
     rewardLabel: String,
@@ -1075,7 +1065,6 @@ private fun CoinEarnGuideRow(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = if (highlight) FluentColors.WarningTint else FluentColors.SurfaceCard,
-        shadowElevation = 2.dp,
         border = BorderStroke(
             1.dp,
             if (highlight) FluentColors.WarningAmber.copy(alpha = 0.65f) else FluentColors.SubtleBorder
@@ -1096,16 +1085,12 @@ private fun CoinEarnGuideRow(
                     .background(if (highlight) FluentColors.WarningAmber else FluentColors.WarningTint),
                 contentAlignment = Alignment.Center
             ) {
-                if (lottieAsset != null) {
-                    LottieFxBadge(assetName = lottieAsset, modifier = Modifier.size(22.dp))
-                } else {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (highlight) Color.White else FluentColors.WarningAmber,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (highlight) Color.White else FluentColors.WarningAmber,
+                    modifier = Modifier.size(17.dp)
+                )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(

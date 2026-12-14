@@ -103,13 +103,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.englishlearning.app.ai.AiProviderMode
 import com.englishlearning.app.ai.TutorMode
-import com.englishlearning.app.ui.effects.CelebrationConfetti3DOverlay
-import com.englishlearning.app.ui.effects.BitcoinCoin3D
 import com.englishlearning.app.ui.effects.CoinAmountRow
-import com.englishlearning.app.ui.effects.Holographic3DCard
-import com.englishlearning.app.ui.effects.LottieFxBadge
-import com.englishlearning.app.ui.effects.Tactile3DButton
-import com.englishlearning.app.ui.effects.Trophy3DCoin
+import com.englishlearning.app.ui.effects.CoinBitcoinIcon
 import com.englishlearning.app.ui.AiTutorState
 import com.englishlearning.app.ui.FluentCard
 import com.englishlearning.app.ui.HandsFreeAudioState
@@ -1166,116 +1161,93 @@ fun RewardCelebrationDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         androidx.compose.foundation.layout.Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Real Physics 3D Konfetti Cannons & Fireworks
-            CelebrationConfetti3DOverlay(styleId = confettiStyleId)
+            FluentCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CoinBitcoinIcon(size = 76.dp)
 
-            Holographic3DCard(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .fillMaxWidth()
-            ) {
-                FluentCard {
-                    Column(
-                        modifier = Modifier.padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Text(
+                        text = celebration.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = FluentColors.OneDriveBlueDark
+                    )
+                    Text(
+                        text = celebration.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FluentColors.TextSecondary
+                    )
+
+                    if (celebration.unlockedNextLabel.isNotBlank()) {
+                        TagPill(
+                            text = celebration.unlockedNextLabel,
+                            textColor = FluentColors.SuccessGreen,
+                            bgColor = FluentColors.SuccessTint
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = FluentColors.OneDriveBlueTint,
+                        border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.3f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        androidx.compose.foundation.layout.Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(148.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .graphicsLayer {
-                                    scaleX = trophyScale
-                                    scaleY = trophyScale
-                                },
-                            contentAlignment = Alignment.Center
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            BitcoinCoin3D(
-                                size = 104.dp,
-                                spinContinuously = true
-                            )
-                        }
-
-                        Text(
-                            text = celebration.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = FluentColors.OneDriveBlueDark
-                        )
-                        Text(
-                            text = celebration.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FluentColors.TextSecondary
-                        )
-
-                        if (celebration.unlockedNextLabel.isNotBlank()) {
-                            TagPill(
-                                text = celebration.unlockedNextLabel,
-                                textColor = FluentColors.SuccessGreen,
-                                bgColor = FluentColors.SuccessTint
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = FluentColors.OneDriveBlueTint,
-                            border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.3f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    LottieFxBadge(assetName = "lottie_gift.json", modifier = Modifier.size(22.dp))
-                                    if (celebration.tokenBonus > 0) {
-                                        CoinAmountRow(
-                                            text = "+${celebration.tokenBonus}",
-                                            textColor = FluentColors.WarningAmber,
-                                            textStyle = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            iconSize = 20.dp
-                                        )
-                                    }
-                                    if (celebration.xpBonus > 0) {
-                                        Text(
-                                            "+${celebration.xpBonus} XP",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = FluentColors.OneDriveBlue
-                                        )
-                                    }
-                                }
-                                celebration.unlockedBadge?.let { badge ->
-                                    Text(
-                                        "Huy hiệu mới (${badge.tierLabel}): ${badge.title}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = FluentColors.TextPrimary
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (celebration.tokenBonus > 0) {
+                                    CoinAmountRow(
+                                        text = "+${celebration.tokenBonus}",
+                                        textColor = FluentColors.WarningAmber,
+                                        textStyle = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        iconSize = 20.dp
                                     )
+                                }
+                                if (celebration.xpBonus > 0) {
                                     Text(
-                                        badge.description,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = FluentColors.TextSecondary
+                                        "+${celebration.xpBonus} XP",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = FluentColors.OneDriveBlue
                                     )
                                 }
                             }
-                        }
-
-                        Button(
-                            onClick = onDismiss,
-                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Tuyệt vời! Tiếp tục học")
+                            celebration.unlockedBadge?.let { badge ->
+                                Text(
+                                    "Huy hiệu mới (${badge.tierLabel}): ${badge.title}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = FluentColors.TextPrimary
+                                )
+                                Text(
+                                    badge.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.TextSecondary
+                                )
+                            }
                         }
                     }
+
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                            Text("Tuyệt vời! Tiếp tục học")
+                        }
                 }
             }
         }

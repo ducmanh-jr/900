@@ -104,7 +104,6 @@ import com.englishlearning.app.ui.screens.TextVocabExtractorDialog
 import com.englishlearning.app.ui.screens.VisualContextStudioDialog
 import com.englishlearning.app.ui.screens.VocabularyScreen
 import com.englishlearning.app.ui.effects.CoinAmountRow
-import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.app.ui.theme.FluentOneDriveTheme
 import com.englishlearning.core.model.MockTestMode
@@ -614,9 +613,11 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    LottieFxBadge(
-                                        assetName = "lottie_sparkles.json",
-                                        modifier = Modifier.size(20.dp)
+                                    Icon(
+                                        Icons.Outlined.AutoAwesome,
+                                        contentDescription = "Gia sư AI",
+                                        tint = FluentColors.AccentViolet,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
