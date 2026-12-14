@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.TagPill
+import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.effects.Holographic3DCard
 import com.englishlearning.app.ui.effects.LottieFxBadge
 import com.englishlearning.app.ui.effects.Progress3DRing
@@ -128,7 +129,8 @@ fun DashboardScreen(
     onRequestUsagePermission: () -> Unit = {},
     onOpenAllDaysUsage: () -> Unit = {},
     dailyBountyClaimed: Boolean = false,
-    onClaimDailyBounty: () -> Unit = {}
+    onClaimDailyBounty: () -> Unit = {},
+    onOpenShop3D: () -> Unit = {}
 ) {
     val score = dashboard.estimatedScore
     val animatedTotalScore by animateIntAsState(
@@ -321,6 +323,44 @@ fun DashboardScreen(
                                 }
                             }
 
+                            // Interactive 3D Companion Showcase directly on Home
+                            Surface(
+                                onClick = onOpenShop3D,
+                                shape = RoundedCornerShape(16.dp),
+                                color = FluentColors.SurfaceCard.copy(alpha = 0.85f),
+                                border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.22f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FilamentGlbStage(
+                                        assetFileName = "chest_gold.glb",
+                                        modifier = Modifier.size(66.dp),
+                                        interactive = true,
+                                        autoRotateSpeedDegPerSec = 42f
+                                    )
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            "Kho báu & Hiệu ứng 3D · Vuốt để xoay",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = FluentColors.OneDriveBlueDark
+                                        )
+                                        Text(
+                                            "Học xong từng từ & làm bài để tích 🪙 Xu mở khóa ải và đổi quà trong Cửa hàng 3D.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = FluentColors.TextSecondary
+                                        )
+                                    }
+                                    TagPill("Mở 3D", textColor = Color.White, bgColor = FluentColors.OneDriveBlue)
+                                }
+                            }
+
                             AnimatedVisibility(visible = showTargetPicker) {
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -393,9 +433,10 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (goalMet && !dailyBountyClaimed) {
-                        LottieFxBadge(
-                            assetName = "lottie_gift.json",
-                            modifier = Modifier.size(46.dp)
+                        FilamentGlbStage(
+                            assetFileName = "chest_gold.glb",
+                            modifier = Modifier.size(56.dp),
+                            interactive = false
                         )
                     } else {
                         Icon(

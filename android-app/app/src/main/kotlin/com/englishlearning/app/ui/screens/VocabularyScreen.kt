@@ -44,7 +44,9 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -84,6 +86,7 @@ import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
 import com.englishlearning.app.ui.WordIllustration
+import com.englishlearning.app.ui.effects.FilamentGlbStage
 import com.englishlearning.app.ui.theme.FluentColors
 import com.englishlearning.core.model.FsrsRating
 import com.englishlearning.core.model.ToeicTopic
@@ -123,23 +126,66 @@ fun VocabularyScreen(
         uiState.vocabSearchQuery,
         uiState.onlyDueWordsFilter,
         uiState.skipLearnedWords,
+        uiState.strictUnlockEnabled,
+        uiState.unlockedVocabUnitMax,
         dueWordIds,
         learnedWordIds
     ) {
-        val base = viewModel.filterWords(
+        val base = viewModel.accessibleWordsSlice(
             words = uiState.words,
             topic = uiState.selectedTopic,
             cefr = uiState.selectedCefrFilter,
             pos = uiState.selectedPosFilter,
             query = uiState.vocabSearchQuery,
             onlyDue = uiState.onlyDueWordsFilter,
-            dueWordIds = dueWordIds
+            dueWordIds = dueWordIds,
+            strictUnlock = uiState.strictUnlockEnabled,
+            unlockedUnitMax = uiState.unlockedVocabUnitMax
         )
         if (uiState.skipLearnedWords && !uiState.onlyDueWordsFilter && uiState.vocabSearchQuery.isBlank()) {
             base.filter { it.id !in learnedWordIds }.ifEmpty { base }
         } else {
             base
         }
+    }
+
+    uiState.vocabUnitUnlockPromptIndex?.let { promptUnitIdx ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissVocabUnlockPrompt() },
+            title = {
+                Text("Hoàn thành Phần ${promptUnitIdx + 1}!", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilamentGlbStage(
+                        assetFileName = "key.glb",
+                        modifier = Modifier.size(90.dp),
+                        interactive = false
+                    )
+                    Text(
+                        "Bạn đã học xong các từ trong Phần ${promptUnitIdx + 1}. Làm bài kiểm tra nhanh 4 câu để mở Phần ${promptUnitIdx + 2} miễn phí (+40 🪙), hoặc dùng 60 🪙 mở ngay!"
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.startVocabUnitGateExam(promptUnitIdx) }) {
+                    Text("Kiểm tra ngay (4 câu)")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { viewModel.unlockVocabUnitWithTokens(promptUnitIdx) }) {
+                        Text("Mở bằng 60 🪙")
+                    }
+                    TextButton(onClick = { viewModel.dismissVocabUnlockPrompt() }) {
+                        Text("Kiểm tra sau")
+                    }
+                }
+            }
+        )
     }
 
     val activeIdx = remember(filteredWords, uiState.selectedWordId) {
@@ -189,23 +235,45 @@ fun VocabularyScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = FluentColors.SuccessGreen
                                 )
+                                val allBranchTotal = remember(uiState.words, uiState.selectedTopic, uiState.selectedCefrFilter, uiState.selectedPosFilter) {
+                                    viewModel.filterWords(uiState.words, uiState.selectedTopic, uiState.selectedCefrFilter, uiState.selectedPosFilter, "").size
+                                }
+                                val nextUnitLocked = uiState.strictUnlockEnabled && (currentUnitIdx + 1) > uiState.unlockedVocabUnitMax
+                                val hasNextUnitInBranch = unitEnd < allBranchTotal
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (unitEnd < filteredWords.size) {
+                                    if (hasNextUnitInBranch && !nextUnitLocked) {
                                         Button(
                                             onClick = { viewModel.openVocabUnit(unitIndex = currentUnitIdx + 1) },
                                             colors = ButtonDefaults.buttonColors(containerColor = FluentColors.SuccessGreen),
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Text("Sang Unit ${currentUnitIdx + 2} →")
+                                            Text("Sang Phần ${currentUnitIdx + 2} →")
                                         }
-                                    }
-                                    OutlinedButton(
-                                        onClick = { viewModel.startVocabSectionCheck(com.englishlearning.app.ui.VocabCheckMode.MIXED) },
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Kiểm tra Unit")
+                                    } else if (hasNextUnitInBranch && nextUnitLocked) {
+                                        Button(
+                                            onClick = { viewModel.startVocabUnitGateExam(currentUnitIdx) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = FluentColors.OneDriveBlue),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Kiểm tra mở Phần ${currentUnitIdx + 2}")
+                                        }
+                                        OutlinedButton(
+                                            onClick = { viewModel.unlockVocabUnitWithTokens(currentUnitIdx) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Mở nhanh 60 🪙")
+                                        }
+                                    } else {
+                                        OutlinedButton(
+                                            onClick = { viewModel.startVocabSectionCheck(com.englishlearning.app.ui.VocabCheckMode.MIXED) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Kiểm tra ôn tập")
+                                        }
                                     }
                                 }
                             }
@@ -693,7 +761,7 @@ private fun VocabResumeAndUnitsSection(
                                     color = if (isDone) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
                                     trackColor = FluentColors.SurfaceCard
                                 )
-                                if (isFrontier && uiState.strictUnlockEnabled) {
+                                if (isFrontier && uiState.strictUnlockEnabled && doneInUnit >= minOf(10, unitWords.size)) {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         OutlinedButton(
                                             onClick = { viewModel.startVocabUnitGateExam(uIdx) },
@@ -702,7 +770,7 @@ private fun VocabResumeAndUnitsSection(
                                         ) {
                                             Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(15.dp))
                                             Spacer(Modifier.size(4.dp))
-                                            Text("Thi 4 Kỹ năng (Nghe·Nói·Đọc·Viết) để mở Unit ${uIdx + 2}", style = MaterialTheme.typography.labelSmall)
+                                            Text("Kiểm tra nhanh (4 câu) để mở Phần ${uIdx + 2}", style = MaterialTheme.typography.labelSmall)
                                         }
                                         OutlinedButton(
                                             onClick = { viewModel.unlockVocabUnitWithTokens(uIdx) },
@@ -711,12 +779,18 @@ private fun VocabResumeAndUnitsSection(
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
-                                                "🔑 Mở nhanh Unit ${uIdx + 2}: 120 🪙 + 1 💎 Nghe",
+                                                "🔑 Mở nhanh Phần ${uIdx + 2}: 60 🪙",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = FluentColors.WarningAmber
                                             )
                                         }
                                     }
+                                } else if (isFrontier && uiState.strictUnlockEnabled) {
+                                    Text(
+                                        "Hãy lật thẻ học từ trong Phần ${uIdx + 1} ($doneInUnit/${unitWords.size} từ) để mở khóa Phần ${uIdx + 2}.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = FluentColors.TextSecondary
+                                    )
                                 }
                             }
                         }

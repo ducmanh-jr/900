@@ -73,9 +73,6 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.konfetti.compose)
-    implementation(libs.filament.android)
-    implementation(libs.filament.gltfio)
-    implementation(libs.filament.utils)
     implementation(libs.lottie.compose)
 
     testImplementation(libs.junit)

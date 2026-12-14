@@ -747,6 +747,7 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                         onOpenAllDaysUsage = { viewModel.openAllDaysUsageDialog() },
                         dailyBountyClaimed = uiState.wallet.dailyBountyClaimedDate == java.time.LocalDate.now().toString(),
                         onClaimDailyBounty = { viewModel.claimDailyBountyChest() },
+                        onOpenShop3D = { viewModel.openShopDialog(subTab = 0) },
                         onExportBackup = {
                             val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
                             exportBackupLauncher.launch("toeic990-backup-$stamp.json")

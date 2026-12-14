@@ -302,6 +302,7 @@ data class ToeicUiState(
     val strictUnlockEnabled: Boolean = true,
     val unlockedVocabUnitMax: Int = 0,
     val unlockedGrammarStageMax: Int = 0,
+    val vocabUnitUnlockPromptIndex: Int? = null,
     val unlockedRewardBadges: Set<String> = emptySet(),
     val rewardCelebration: RewardCelebrationState? = null,
     val hasUsagePermission: Boolean = false,
@@ -619,7 +620,14 @@ class ToeicViewModel @Inject constructor(
             if (goals.reminderEnabled) {
                 studyReminderScheduler.scheduleDailyReminder(goals.reminderHour, goals.reminderMinute)
             }
-            val bookmark = repository.getVocabBookmark()
+            val strictUnlock = repository.isStrictUnlockEnabled()
+            val unlockedVocabMax = repository.getUnlockedVocabUnitMax()
+            val rawBookmark = repository.getVocabBookmark()
+            val bookmark = if (rawBookmark != null && strictUnlock && rawBookmark.unitIndex > unlockedVocabMax) {
+                null
+            } else {
+                rawBookmark
+            }
             val restoredTopic = if (bookmark != null) {
                 ToeicTopic.entries.firstOrNull { it.tag == bookmark.topicTag } ?: ToeicTopic.ALL
             } else ToeicTopic.ALL
@@ -691,7 +699,7 @@ class ToeicViewModel @Inject constructor(
                 subtitle = "Chúc mừng bạn đã vượt mốc ${tier.minXp} XP! ${tier.unlockFeatureVi}.",
                 xpBonus = 0,
                 unlockedBadge = null,
-                unlockedNextLabel = "Thưởng: +${tier.bonusTokens} 🪙" + (tier.bonusGem?.let { " · +1 💎 ${it.labelVi}" } ?: ""),
+                unlockedNextLabel = "Thưởng: +${tier.bonusTokens} 🪙",
                 tokenBonus = tier.bonusTokens,
                 glbModelName = "coin_stack.glb"
             )
@@ -903,6 +911,29 @@ class ToeicViewModel @Inject constructor(
         refreshSelectedWordPreviews()
     }
 
+    fun accessibleWordsSlice(
+        words: List<WordItem>,
+        topic: ToeicTopic,
+        cefr: String? = null,
+        pos: String? = null,
+        query: String = "",
+        onlyDue: Boolean = false,
+        dueWordIds: Set<String> = emptySet(),
+        strictUnlock: Boolean = _uiState.value.strictUnlockEnabled,
+        unlockedUnitMax: Int = _uiState.value.unlockedVocabUnitMax
+    ): List<WordItem> {
+        if (onlyDue) {
+            return filterWords(words, topic, cefr, pos, query, onlyDue = true, dueWordIds = dueWordIds)
+        }
+        val branchAll = filterWords(words, topic, cefr, pos, query = "")
+        val capped = if (strictUnlock) {
+            branchAll.take(((unlockedUnitMax + 1) * VOCAB_UNIT_SIZE).coerceAtLeast(VOCAB_UNIT_SIZE))
+        } else {
+            branchAll
+        }
+        return if (query.isBlank()) capped else filterWords(capped, ToeicTopic.ALL, null, null, query)
+    }
+
     fun openVocabBranch(
         topic: ToeicTopic = ToeicTopic.ALL,
         cefr: String? = null,
@@ -910,7 +941,7 @@ class ToeicViewModel @Inject constructor(
     ) {
         val learned = learnedWordIds.value
         val state = _uiState.value
-        val filtered = filterWords(state.words, topic, cefr, pos, "")
+        val filtered = accessibleWordsSlice(state.words, topic, cefr, pos)
         val bookmark = state.vocabBookmark
         val bookmarkMatches = bookmark != null &&
             bookmark.topicTag == topic.tag &&
@@ -952,8 +983,12 @@ class ToeicViewModel @Inject constructor(
         pos: String? = _uiState.value.selectedPosFilter,
         unitIndex: Int
     ) {
-        val learned = learnedWordIds.value
         val state = _uiState.value
+        if (state.strictUnlockEnabled && unitIndex > state.unlockedVocabUnitMax) {
+            showToast("Hãy hoàn thành Unit ${state.unlockedVocabUnitMax + 1} rồi Kiểm tra hoặc dùng 60 🪙 để mở Unit ${unitIndex + 1}!")
+            return
+        }
+        val learned = learnedWordIds.value
         val filtered = filterWords(state.words, topic, cefr, pos, "")
         if (filtered.isEmpty()) return
         val safeUnit = unitIndex.coerceIn(0, ((filtered.size - 1) / VOCAB_UNIT_SIZE).coerceAtLeast(0))
@@ -983,16 +1018,21 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun resumeLastVocabSession() {
-        val bookmark = _uiState.value.vocabBookmark ?: repository.getVocabBookmark()
+        val state = _uiState.value
+        val bookmark = state.vocabBookmark ?: repository.getVocabBookmark()
         if (bookmark == null) {
             openVocabUnit(ToeicTopic.ALL, null, null, 0)
             return
         }
         val topic = ToeicTopic.entries.firstOrNull { it.tag == bookmark.topicTag } ?: ToeicTopic.ALL
-        _uiState.update { state ->
-            val exists = state.words.any { it.id == bookmark.wordId }
-            val fallback = state.words.firstOrNull()
-            state.copy(
+        if (state.strictUnlockEnabled && bookmark.unitIndex > state.unlockedVocabUnitMax) {
+            openVocabUnit(topic, bookmark.cefrFilter, bookmark.posFilter, state.unlockedVocabUnitMax)
+            return
+        }
+        _uiState.update { s ->
+            val exists = s.words.any { it.id == bookmark.wordId }
+            val fallback = s.words.firstOrNull()
+            s.copy(
                 selectedTab = 1,
                 vocabSubTab = 1,
                 onlyDueWordsFilter = false,
@@ -1038,14 +1078,16 @@ class ToeicViewModel @Inject constructor(
     fun updateVocabSearch(query: String) {
         val dueIds = dueWordIds.value
         _uiState.update { state ->
-            val filtered = filterWords(
+            val filtered = accessibleWordsSlice(
                 words = state.words,
                 topic = state.selectedTopic,
                 cefr = state.selectedCefrFilter,
                 pos = state.selectedPosFilter,
                 query = query,
                 onlyDue = state.onlyDueWordsFilter,
-                dueWordIds = dueIds
+                dueWordIds = dueIds,
+                strictUnlock = state.strictUnlockEnabled,
+                unlockedUnitMax = state.unlockedVocabUnitMax
             )
             state.copy(
                 vocabSearchQuery = query,
@@ -1058,7 +1100,21 @@ class ToeicViewModel @Inject constructor(
 
     fun selectWord(wordId: String) {
         val state = _uiState.value
-        val filtered = filterWords(
+        val allInBranch = filterWords(
+            words = state.words,
+            topic = state.selectedTopic,
+            cefr = state.selectedCefrFilter,
+            pos = state.selectedPosFilter,
+            query = "",
+            onlyDue = state.onlyDueWordsFilter,
+            dueWordIds = dueWordIds.value
+        )
+        val rawIdx = allInBranch.indexOfFirst { it.id == wordId }
+        if (state.strictUnlockEnabled && !state.onlyDueWordsFilter && rawIdx >= 0 && rawIdx / VOCAB_UNIT_SIZE > state.unlockedVocabUnitMax) {
+            showToast("Phần ${rawIdx / VOCAB_UNIT_SIZE + 1} đang khóa! Hãy học xong Phần ${state.unlockedVocabUnitMax + 1} rồi kiểm tra hoặc mở bằng 60 🪙.")
+            return
+        }
+        val filtered = accessibleWordsSlice(
             words = state.words,
             topic = state.selectedTopic,
             cefr = state.selectedCefrFilter,
@@ -1085,7 +1141,7 @@ class ToeicViewModel @Inject constructor(
 
     fun previousWord() {
         val state = _uiState.value
-        val filtered = filterWords(
+        val filtered = accessibleWordsSlice(
             words = state.words,
             topic = state.selectedTopic,
             cefr = state.selectedCefrFilter,
@@ -1102,25 +1158,62 @@ class ToeicViewModel @Inject constructor(
 
     fun nextWord() {
         val state = _uiState.value
-        val filtered = filterWords(
+        val dueIds = dueWordIds.value
+        val filtered = accessibleWordsSlice(
             words = state.words,
             topic = state.selectedTopic,
             cefr = state.selectedCefrFilter,
             pos = state.selectedPosFilter,
             query = state.vocabSearchQuery,
             onlyDue = state.onlyDueWordsFilter,
-            dueWordIds = dueWordIds.value
+            dueWordIds = dueIds
         )
         if (filtered.isEmpty()) return
         val idx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
         val studiedWord = filtered.getOrNull(idx)
+        val alreadyLearned = learnedWordIds.value
+        var justLearnedCurrent = false
         if (studiedWord != null && state.isCardFlipped) {
             val earnedTok = tokenEconomyManager.earnVocabWord(studiedWord.id, dailySummary.value.streakDays)
             if (earnedTok > 0) gameSoundManager.play(GameSfx.COIN, 0.45f)
             syncWalletAndHandleRankUps(xpDelta = if (earnedTok > 0) 2 else 0)
+            if (studiedWord.id !in alreadyLearned) {
+                justLearnedCurrent = true
+                viewModelScope.launch(Dispatchers.IO) {
+                    repository.recordWordReview(studiedWord.id, FsrsRating.GOOD)
+                }
+            }
         }
+
+        val allBranch = filterWords(state.words, state.selectedTopic, state.selectedCefrFilter, state.selectedPosFilter, "")
+        val isAtFrontierEnd = state.strictUnlockEnabled && !state.onlyDueWordsFilter &&
+            idx >= filtered.lastIndex && filtered.size < allBranch.size
+
+        if (isAtFrontierEnd) {
+            val frontierUnit = state.unlockedVocabUnitMax
+            val unitStart = frontierUnit * VOCAB_UNIT_SIZE
+            val unitSlice = filtered.subList(unitStart.coerceAtMost(filtered.size), filtered.size)
+            val learnedInUnit = unitSlice.count { it.id in alreadyLearned || (justLearnedCurrent && it.id == studiedWord?.id) }
+            val requiredToPass = minOf(10, unitSlice.size)
+            if (learnedInUnit >= requiredToPass) {
+                _uiState.update { it.copy(vocabUnitUnlockPromptIndex = frontierUnit, isCardFlipped = false) }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isCardFlipped = false,
+                        toastMessage = "Đã học $learnedInUnit/${unitSlice.size} từ trong Phần ${frontierUnit + 1}. Hãy lật thẻ học từ mới để mở khóa Phần ${frontierUnit + 2}!"
+                    )
+                }
+            }
+            return
+        }
+
         val nextIdx = (idx + 1) % filtered.size
         selectWord(filtered[nextIdx].id)
+    }
+
+    fun dismissVocabUnlockPrompt() {
+        _uiState.update { it.copy(vocabUnitUnlockPromptIndex = null) }
     }
 
     fun flipCard() {
@@ -1472,8 +1565,6 @@ class ToeicViewModel @Inject constructor(
             var bonusTok = 0
             if (active.questions.size >= 5 && acc >= 80) {
                 bonusTok = tokenEconomyManager.earnTokens(20, "Hoàn thành phiên luyện tập $acc%", dailySummary.value.streakDays)
-                val firstPart = active.questions.first().part
-                tokenEconomyManager.earnSkillGem(if (firstPart.isListening) SkillGemType.LISTENING else SkillGemType.READING, 1)
                 gameSoundManager.play(GameSfx.CHEST)
             }
             syncWalletAndHandleRankUps(xpDelta = if (bonusTok > 0) 20 else 5)
@@ -1695,10 +1786,6 @@ class ToeicViewModel @Inject constructor(
                 reasonVi = "Hoàn thành ${savedRecord.mode.titleVi} ($correctCount/${mock.questions.size})",
                 streakDays = dailySummary.value.streakDays
             )
-            if (passRatio >= 0.50f) {
-                tokenEconomyManager.earnSkillGem(SkillGemType.LISTENING, 1)
-                tokenEconomyManager.earnSkillGem(SkillGemType.READING, 1)
-            }
             repository.awardBonusXp(50, "mock-${savedRecord.mode.code}")
             gameSoundManager.play(GameSfx.CHEST)
             syncWalletAndHandleRankUps(xpDelta = 50)
@@ -2345,9 +2432,7 @@ class ToeicViewModel @Inject constructor(
                     val isPerfect = check.passedCount == check.items.size
                     val bonusXp = if (isPerfect) 150 else 100
                     val gateBaseTokens = if (isPerfect) 150 else 80
-                    val earnedTok = tokenEconomyManager.earnTokens(gateBaseTokens, "Vượt ải 4 Kỹ năng ($gateId)", dailySummary.value.streakDays)
-                    tokenEconomyManager.earnSkillGem(SkillGemType.SPEAKING, 1)
-                    tokenEconomyManager.earnSkillGem(SkillGemType.WRITING, 1)
+                    val earnedTok = tokenEconomyManager.earnTokens(gateBaseTokens, "Vượt ải mở khóa ($gateId)", dailySummary.value.streakDays)
                     repository.awardBonusXp(bonusXp, "gate-unlock-$gateId")
                     gameSoundManager.play(GameSfx.CHEST)
 
@@ -3190,13 +3275,12 @@ class ToeicViewModel @Inject constructor(
         _uiState.update { it.copy(completedGrammarIds = updated) }
         if (!wasCompleted) {
             val earnedTok = tokenEconomyManager.earnTokens(25, "Hoàn thành chuyên đề Ngữ pháp", dailySummary.value.streakDays)
-            tokenEconomyManager.earnSkillGem(SkillGemType.READING, 1)
             gameSoundManager.play(GameSfx.COIN, 0.55f)
             viewModelScope.launch(Dispatchers.IO) {
                 repository.awardBonusXp(20, "grammar-$id")
             }
             syncWalletAndHandleRankUps(xpDelta = 20)
-            _uiState.update { it.copy(toastMessage = "+$earnedTok 🪙 · +1 💎 Đọc · +20 XP!") }
+            _uiState.update { it.copy(toastMessage = "+$earnedTok 🪙 · +20 XP!") }
         }
     }
 
@@ -3266,7 +3350,7 @@ class ToeicViewModel @Inject constructor(
             SectionCheckItem(
                 id = "gate_l_${wListen.id}",
                 type = SectionCheckType.MEANING_MCQ,
-                badge = "Kỹ năng 1/4 · Nghe (Listening)",
+                badge = "Câu 1/4 · Nghe hiểu",
                 promptTitle = "Nghe phát âm và chọn nghĩa đúng:",
                 subtitleHint = "Bấm nút Nghe ở trên để kiểm tra phản xạ nghe",
                 ipaHint = "",
@@ -3276,19 +3360,23 @@ class ToeicViewModel @Inject constructor(
                 expectedText = wListen.viMeaning
             ),
             SectionCheckItem(
-                id = "gate_s_${wSpeak.id}",
-                type = SectionCheckType.PRONUNCIATION,
-                badge = "Kỹ năng 2/4 · Nói (Speaking)",
-                promptTitle = "Đọc to từ: ${wSpeak.lemma}",
-                subtitleHint = wSpeak.viMeaning,
+                id = "gate_r1_${wSpeak.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Câu 2/4 · Nghĩa từ vựng",
+                promptTitle = "Từ \"${wSpeak.lemma}\" (${wSpeak.pos}) có nghĩa là gì?",
+                subtitleHint = wSpeak.exampleEn,
                 ipaHint = wSpeak.ipaUs.ifBlank { wSpeak.ipaUk },
                 audioText = wSpeak.lemma,
-                expectedText = wSpeak.lemma
+                options = (listOf(wSpeak.viMeaning) + distractorPool.filter { it.id != wSpeak.id && it.viMeaning.isNotBlank() }.shuffled().take(3).map { it.viMeaning }).shuffled().let { list ->
+                    list
+                },
+                correctOptionIndex = 0, // recomputed below
+                expectedText = wSpeak.viMeaning
             ),
             SectionCheckItem(
-                id = "gate_r_${wRead.id}",
+                id = "gate_r2_${wRead.id}",
                 type = SectionCheckType.MEANING_MCQ,
-                badge = "Kỹ năng 3/4 · Đọc (Reading)",
+                badge = "Câu 3/4 · Đọc & chọn từ",
                 promptTitle = "Từ nào có nghĩa là: \"${wRead.viMeaning}\"?",
                 subtitleHint = wRead.enMeaning.ifBlank { wRead.exampleEn },
                 ipaHint = "${wRead.pos} · ${wRead.cefrLevel}",
@@ -3298,23 +3386,29 @@ class ToeicViewModel @Inject constructor(
                 expectedText = wRead.lemma
             ),
             SectionCheckItem(
-                id = "gate_w_${wWrite.id}",
-                type = SectionCheckType.WRITING_SPELLING,
-                badge = "Kỹ năng 4/4 · Viết (Writing)",
-                promptTitle = "Gõ đúng từ tiếng Anh cho nghĩa: ${wWrite.viMeaning}",
-                subtitleHint = "Từ loại: ${wWrite.pos} · Gợi ý chữ đầu: ${wWrite.lemma.take(2)}...",
-                ipaHint = wWrite.ipaUs.ifBlank { wWrite.ipaUk },
+                id = "gate_r3_${wWrite.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Câu 4/4 · Ngữ cảnh",
+                promptTitle = "Chọn từ đúng cho nghĩa: \"${wWrite.viMeaning}\"",
+                subtitleHint = "Ví dụ: ${wWrite.exampleVi}",
+                ipaHint = wWrite.pos,
                 audioText = wWrite.lemma,
-                expectedText = wWrite.lemma,
-                acceptedAnswers = listOf(wWrite.lemma)
+                options = (listOf(wWrite.lemma) + distractorPool.filter { it.id != wWrite.id && it.lemma.isNotBlank() }.shuffled().take(3).map { it.lemma }).shuffled(),
+                correctOptionIndex = 0, // recomputed below
+                expectedText = wWrite.lemma
             )
-        )
+        ).map { item ->
+            if (item.id.startsWith("gate_r1_") || item.id.startsWith("gate_r3_")) {
+                item.copy(correctOptionIndex = item.options.indexOf(item.expectedText).coerceAtLeast(0))
+            } else item
+        }
 
         ttsManager.stop()
         _uiState.update {
             it.copy(
+                vocabUnitUnlockPromptIndex = null,
                 activeSectionCheck = SectionCheckState(
-                    title = "Thi 4 Kỹ năng · Mở khóa Unit ${unitIndex + 2}",
+                    title = "Kiểm tra nhanh · Mở Phần ${unitIndex + 2}",
                     items = items,
                     gateTargetId = "vocab_unit_$unitIndex"
                 )
@@ -3729,10 +3823,10 @@ class ToeicViewModel @Inject constructor(
 
     fun unlockVocabUnitWithTokens(unitIndex: Int) {
         val (ok, msg) = tokenEconomyManager.tryUnlockWithTokens(
-            tokenCost = 120,
-            requiredGem = SkillGemType.LISTENING,
-            gemCost = 1,
-            reasonVi = "Mua Chìa khóa mở Unit ${unitIndex + 2} Từ vựng"
+            tokenCost = 60,
+            requiredGem = null,
+            gemCost = 0,
+            reasonVi = "Mở nhanh Phần ${unitIndex + 2} Từ vựng"
         )
         if (ok) {
             val newMax = repository.unlockVocabUnitUpTo(unitIndex + 1)
@@ -3740,13 +3834,14 @@ class ToeicViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     unlockedVocabUnitMax = newMax,
+                    vocabUnitUnlockPromptIndex = null,
                     wallet = tokenEconomyManager.loadWallet(),
                     rewardCelebration = RewardCelebrationState(
-                        title = "Mở khóa bằng Chìa khóa Token!",
-                        subtitle = "Chìa khóa 3D đã mở cổng sang Unit ${unitIndex + 2}.",
+                        title = "Mở khóa bằng Chìa khóa Xu!",
+                        subtitle = "Chìa khóa 3D đã mở cổng sang Phần ${unitIndex + 2}.",
                         xpBonus = 0,
                         unlockedBadge = null,
-                        unlockedNextLabel = "Đã mở khóa Unit ${unitIndex + 2} Từ vựng!",
+                        unlockedNextLabel = "Đã mở khóa Phần ${unitIndex + 2} Từ vựng!",
                         glbModelName = "key.glb"
                     )
                 )
@@ -3759,10 +3854,10 @@ class ToeicViewModel @Inject constructor(
 
     fun unlockGrammarStageWithTokens(stageIndex: Int) {
         val (ok, msg) = tokenEconomyManager.tryUnlockWithTokens(
-            tokenCost = 250,
-            requiredGem = SkillGemType.READING,
-            gemCost = 2,
-            reasonVi = "Mua Mở khóa Giai đoạn ${stageIndex + 2} Ngữ pháp"
+            tokenCost = 120,
+            requiredGem = null,
+            gemCost = 0,
+            reasonVi = "Mở nhanh Giai đoạn ${stageIndex + 2} Ngữ pháp"
         )
         if (ok) {
             val newMax = repository.unlockGrammarStageUpTo(stageIndex + 1)

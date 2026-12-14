@@ -407,7 +407,7 @@ private fun GrammarTreeRoadmapSection(
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
-                                                "🔑 Mở nhanh GĐ ${stageIdx + 2}: 250 🪙 + 2 💎 Đọc",
+                                                "🔑 Mở nhanh GĐ ${stageIdx + 2}: 120 🪙",
                                                 color = FluentColors.WarningAmber
                                             )
                                         }

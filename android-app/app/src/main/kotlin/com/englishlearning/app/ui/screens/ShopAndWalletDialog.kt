@@ -186,9 +186,13 @@ fun ShopAndWalletDialog(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(190.dp)
+                                            .height(200.dp)
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(Color(0xFF101730))
+                                            .background(
+                                                Brush.radialGradient(
+                                                    listOf(Color(0xFF283462), Color(0xFF101730))
+                                                )
+                                            )
                                     ) {
                                         FilamentGlbStage(
                                             assetFileName = previewGlb,
@@ -214,20 +218,13 @@ fun ShopAndWalletDialog(
                             }
                         }
 
-                        // Gems & Inventory strip
+                        // Clean Coin & Inventory strip (easy to understand)
                         item {
                             FluentCard {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Túi Tài nguyên & Ngọc Kỹ năng", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        TagPill("🎧 Nghe: ${wallet.gemsListening} 💎", textColor = FluentColors.AccentTeal, bgColor = FluentColors.AccentTealTint)
-                                        TagPill("🗣️ Nói: ${wallet.gemsSpeaking} 💎", textColor = FluentColors.AccentCoral, bgColor = FluentColors.AccentCoralTint)
-                                    }
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        TagPill("📖 Đọc: ${wallet.gemsReading} 💎", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
-                                        TagPill("✍️ Viết: ${wallet.gemsWriting} 💎", textColor = FluentColors.AccentViolet, bgColor = FluentColors.AccentVioletTint)
-                                    }
+                                    Text("Ví Xu & Vật phẩm hỗ trợ", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TagPill("🪙 ${wallet.tokens} Xu", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
                                         TagPill("🛡️ Khiên: ${wallet.streakFreezes}/3", textColor = FluentColors.SuccessGreen, bgColor = FluentColors.SuccessTint)
                                         TagPill("✂️ 50/50: ${wallet.lifeline5050}", textColor = FluentColors.OneDriveBlueDark, bgColor = FluentColors.OneDriveBlueTint)
                                         if (wallet.isBoosterActive()) {
@@ -235,6 +232,11 @@ fun ShopAndWalletDialog(
                                             TagPill("⚡ x2 (${remMin}p)", textColor = FluentColors.WarningAmber, bgColor = FluentColors.WarningTint)
                                         }
                                     }
+                                    Text(
+                                        "Cách kiếm Xu đơn giản: lật & học xong mỗi từ (+3 🪙), làm đúng câu luyện tập (+5 🪙), mở Rương mỗi ngày (+60 🪙).",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = FluentColors.TextSecondary
+                                    )
                                 }
                             }
                         }
@@ -347,7 +349,6 @@ fun ShopAndWalletDialog(
                                                     Text(tier.unlockFeatureVi, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                                                     Text(
                                                         "Thưởng: +${tier.bonusTokens} 🪙" +
-                                                            (tier.bonusGem?.let { " +1 💎 ${it.labelVi}" } ?: "") +
                                                             (if (tier.bonus5050 > 0) " +${tier.bonus5050} 50/50" else "") +
                                                             (if (tier.bonusFreeze > 0) " +${tier.bonusFreeze} Khiên" else ""),
                                                         style = MaterialTheme.typography.labelSmall,

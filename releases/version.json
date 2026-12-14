@@ -1,8 +1,8 @@
 {
-    "versionCode":  33,
-    "versionName":  "3.1.0",
+    "versionCode":  34,
+    "versionName":  "3.2.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "d2170938be7dbf16d8d291dbc2d8e27bea40d9af34e6ed9d45f75422cd8585e7",
-    "releaseNotes":  "Sửa lỗi hiển thị 3D Filament PBR, thêm Lottie 120fps, sửa tab Cửa hàng/TopBar/Từ vựng và Trung tâm Cập nhật Tài nguyên Pro",
-    "publishedAt":  "2026-12-14T13:06:07.0672479+07:00"
+    "apkSha256":  "358b2ab7c43e9b89e67d595639aa8723ca749a1beb90c7a3ece5b861314fdfe9",
+    "releaseNotes":  "Engine 3D GLB trên Compose GPU (hiển thị 100%), thống nhất 1 tiền tệ Xu, khóa chặt Từ vựng từng Phần \u0026 kiểm tra nhanh 4 câu",
+    "publishedAt":  "2026-12-14T13:44:53.4255330+07:00"
 }
