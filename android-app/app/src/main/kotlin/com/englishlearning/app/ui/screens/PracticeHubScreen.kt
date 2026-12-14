@@ -10,15 +10,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -31,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -83,6 +87,54 @@ fun PracticeHubScreen(
     val unresolvedCount = mistakes.count { !it.resolved }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        if (uiState.practiceHubTab != 0) {
+            Surface(
+                color = FluentColors.SurfaceCard,
+                border = BorderStroke(1.dp, FluentColors.SubtleBorder),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { viewModel.selectPracticeHubTab(0) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Về Cây Luyện tập",
+                            tint = FluentColors.OneDriveBlueDark,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "Thoát · Về Cây Luyện tập",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = FluentColors.OneDriveBlueDark
+                        )
+                    }
+                    Text(
+                        when (uiState.practiceHubTab) {
+                            1 -> "Nghe (Part 1–4)"
+                            2 -> "Đọc (Part 5–7)"
+                            3 -> "Sổ lỗi ($unresolvedCount)"
+                            else -> "Phòng Thi"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FluentColors.TextSecondary,
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                }
+            }
+        }
         androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (uiState.practiceHubTab) {
                 0 -> PracticeTreeSection(

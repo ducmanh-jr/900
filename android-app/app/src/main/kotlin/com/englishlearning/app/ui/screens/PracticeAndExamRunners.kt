@@ -1790,17 +1790,32 @@ fun SectionCheckRunnerScreen(
             ) {
                 FluentCard {
                     Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val passed = state.gatePassed != false
                         Text(
-                            "Hoàn thành Kiểm tra!",
+                            text = when (state.gatePassed) {
+                                true -> "Mở khóa Thành công!"
+                                false -> "Chưa đạt điều kiện mở khóa"
+                                null -> "Hoàn thành Kiểm tra!"
+                            },
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = FluentColors.SuccessGreen
+                            color = if (passed) FluentColors.SuccessGreen else FluentColors.WarningAmber
                         )
                         val pct = if (state.items.isEmpty()) 0 else (state.passedCount * 100) / state.items.size
                         Text(
-                            "Bạn đạt ${state.passedCount}/${state.items.size} mục kiểm tra ($pct% · +5 XP).",
+                            text = "Bạn đạt ${state.passedCount}/${state.items.size} câu ($pct%)." +
+                                if (state.gateResultNote.isNotBlank()) "\n${state.gateResultNote}" else "",
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        if (state.gatePassed == false) {
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.closeSectionCheck()
+                                    viewModel.openMistakeNotebook()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Vào Sổ lỗi ôn & mở khóa ngay") }
+                        }
                         Button(
                             onClick = { viewModel.closeSectionCheck() },
                             modifier = Modifier.fillMaxWidth(),

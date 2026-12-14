@@ -177,13 +177,13 @@ fun VocabularyScreen(
                         spinContinuously = true
                     )
                     Text(
-                        "Bạn đã học xong các từ trong Phần ${promptUnitIdx + 1}. Làm bài kiểm tra nhanh 4 câu để mở Phần ${promptUnitIdx + 2} miễn phí (+40 Xu), hoặc dùng $promptPrice Xu mở ngay!"
+                        "Bạn đã học xong các từ trong Phần ${promptUnitIdx + 1}. Làm bài kiểm tra tổng hợp 10 câu để mở Phần ${promptUnitIdx + 2} miễn phí (+80~150 Xu), hoặc dùng $promptPrice Xu mở ngay!"
                     )
                 }
             },
             confirmButton = {
                 Button(onClick = { viewModel.startVocabUnitGateExam(promptUnitIdx) }) {
-                    Text("Kiểm tra ngay (4 câu)")
+                    Text("Kiểm tra ngay (10 câu)")
                 }
             },
             dismissButton = {
@@ -211,6 +211,51 @@ fun VocabularyScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        if (subTab != 0) {
+            Surface(
+                color = FluentColors.SurfaceCard,
+                border = BorderStroke(1.dp, FluentColors.SubtleBorder),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { viewModel.selectVocabSubTab(0) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Quay lại Cây Từ vựng",
+                            tint = FluentColors.OneDriveBlueDark,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "Thoát · Về Cây Từ vựng",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = FluentColors.OneDriveBlueDark
+                        )
+                    }
+                    if (subTab == 1 && activeWord != null) {
+                        Text(
+                            "Unit ${(activeIdx / 15) + 1} · ${(activeIdx % 15) + 1}/15",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FluentColors.TextSecondary,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 contentPadding = PaddingValues(vertical = 12.dp),

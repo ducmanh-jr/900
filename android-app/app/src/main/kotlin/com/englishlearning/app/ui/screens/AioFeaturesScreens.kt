@@ -3,6 +3,7 @@ package com.englishlearning.app.ui.screens
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -91,6 +92,7 @@ fun SentenceDictationRunnerScreen(
     viewModel: ToeicViewModel
 ) {
     val item = state.items.getOrNull(state.currentIndex)
+    BackHandler { viewModel.closeDictation() }
 
     // Auto-play audio when moving to a new item in Dictation mode
     LaunchedEffect(state.currentIndex, state.finished) {

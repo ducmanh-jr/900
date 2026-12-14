@@ -123,6 +123,8 @@ data class SectionCheckState(
     val onPaceCount: Int = 0,
     val itemStartedAtMs: Long = System.currentTimeMillis(),
     val finished: Boolean = false,
+    val gatePassed: Boolean? = null,
+    val gateResultNote: String = "",
     val gateTargetId: String? = null // e.g. "vocab_unit_0" or "grammar_stage_0"
 )
 
@@ -743,7 +745,17 @@ class ToeicViewModel @Inject constructor(
     fun selectTab(index: Int) {
         markUserActivity()
         ttsManager.stop()
-        _uiState.update { it.copy(selectedTab = index) }
+        val cur = _uiState.value
+        if (cur.selectedTab == index) {
+            when (index) {
+                1 -> _uiState.update { it.copy(vocabSubTab = 0) }
+                2 -> _uiState.update { it.copy(grammarSubTab = 0) }
+                3 -> _uiState.update { it.copy(practiceHubTab = 0) }
+                else -> Unit
+            }
+        } else {
+            _uiState.update { it.copy(selectedTab = index) }
+        }
     }
 
     fun clearToast() {
@@ -2194,7 +2206,7 @@ class ToeicViewModel @Inject constructor(
         }
         val activeIdx = filtered.indexOfFirst { it.id == state.selectedWordId }.coerceAtLeast(0)
         val windowStart = (activeIdx - 5).coerceAtLeast(0)
-        val window = filtered.subList(windowStart, minOf(filtered.size, windowStart + 6)).ifEmpty { filtered.take(6) }
+        val window = filtered.subList(windowStart, minOf(filtered.size, windowStart + 10)).ifEmpty { filtered.take(10) }.shuffled()
         val distractorPool = (filtered + state.words.take(80)).distinctBy { it.id }
 
         val items = mutableListOf<SectionCheckItem>()
@@ -2622,7 +2634,11 @@ class ToeicViewModel @Inject constructor(
 
                     _uiState.update {
                         it.copy(
-                            activeSectionCheck = check.copy(finished = true),
+                            activeSectionCheck = check.copy(
+                                finished = true,
+                                gatePassed = true,
+                                gateResultNote = "Đạt $masteryPct% Điểm Tổng hợp (>= 75%). $nextLabel"
+                            ),
                             unlockedVocabUnitMax = newVocabMax,
                             unlockedGrammarStageMax = newGrammarMax,
                             unlockedRewardBadges = badges
@@ -2637,13 +2653,25 @@ class ToeicViewModel @Inject constructor(
                         val pityNote = if (pityGranted) " Hệ thống Pity tặng bạn 1 lượt 50/50!" else ""
                         _uiState.update {
                             it.copy(
-                                activeSectionCheck = check.copy(finished = true),
+                                activeSectionCheck = check.copy(
+                                    finished = true,
+                                    gatePassed = false,
+                                    gateResultNote = "Điểm tổng hợp $masteryPct% (cần >= 75%). Hãy ôn lại hoặc sửa Sổ lỗi để mở khóa."
+                                ),
                                 wallet = tokenEconomyManager.loadWallet(),
                                 toastMessage = "Điểm tổng hợp $masteryPct% (cần >= 75%). Hồi ${cdMin}p (hoặc dùng $fee Xu thi lại ngay).$pityNote"
                             )
                         }
                     } else {
-                        _uiState.update { it.copy(activeSectionCheck = check.copy(finished = true)) }
+                        _uiState.update {
+                            it.copy(
+                                activeSectionCheck = check.copy(
+                                    finished = true,
+                                    gatePassed = null,
+                                    gateResultNote = ""
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -3476,74 +3504,120 @@ class ToeicViewModel @Inject constructor(
             return
         }
         val unitWords = filtered.subList(fromIdx, toIdx).shuffled()
-        val distractorPool = (unitWords + state.words.take(60)).distinctBy { it.id }
+        val distractorPool = (unitWords + state.words.shuffled().take(80)).distinctBy { it.id }
+        fun wordAt(idx: Int): WordItem = unitWords[idx % unitWords.size]
 
-        val wListen = unitWords[0]
-        val wSpeak = unitWords.getOrElse(1) { wListen }
-        val wRead = unitWords.getOrElse(2) { wListen }
-        val wWrite = unitWords.getOrElse(3) { wListen }
-
-        val listenDistractors = distractorPool.filter { it.id != wListen.id && it.viMeaning.isNotBlank() }.shuffled().take(3).map { it.viMeaning }
-        val listenOpts = (listOf(wListen.viMeaning) + listenDistractors).shuffled()
-
-        val readDistractors = distractorPool.filter { it.id != wRead.id && it.lemma.isNotBlank() }.shuffled().take(3).map { it.lemma }
-        val readOpts = (listOf(wRead.lemma) + readDistractors).shuffled()
-
-        val items = listOf(
-            SectionCheckItem(
-                id = "gate_l_${wListen.id}",
+        val items = mutableListOf<SectionCheckItem>()
+        // 1-2: Nghe phát âm -> chọn nghĩa đúng
+        for (i in 0..1) {
+            val w = wordAt(i)
+            val dist = distractorPool.filter { it.id != w.id && it.viMeaning.isNotBlank() && it.viMeaning != w.viMeaning }.shuffled().take(3).map { it.viMeaning }
+            val opts = (listOf(w.viMeaning) + dist).shuffled()
+            items += SectionCheckItem(
+                id = "gate_l_${i}_${w.id}",
                 type = SectionCheckType.MEANING_MCQ,
-                badge = "Câu 1/4 · Nghe hiểu",
-                promptTitle = "Nghe phát âm và chọn nghĩa đúng:",
+                badge = "Câu ${items.size + 1}/10 · Nghe hiểu",
+                promptTitle = "Nghe phát âm và chọn nghĩa tiếng Việt đúng:",
                 subtitleHint = "Bấm nút Nghe ở trên để kiểm tra phản xạ nghe",
                 ipaHint = "",
-                audioText = wListen.lemma,
-                options = listenOpts,
-                correctOptionIndex = listenOpts.indexOf(wListen.viMeaning).coerceAtLeast(0),
-                expectedText = wListen.viMeaning
-            ),
-            SectionCheckItem(
-                id = "gate_r1_${wSpeak.id}",
-                type = SectionCheckType.MEANING_MCQ,
-                badge = "Câu 2/4 · Nghĩa từ vựng",
-                promptTitle = "Từ \"${wSpeak.lemma}\" (${wSpeak.pos}) có nghĩa là gì?",
-                subtitleHint = wSpeak.exampleEn,
-                ipaHint = wSpeak.ipaUs.ifBlank { wSpeak.ipaUk },
-                audioText = wSpeak.lemma,
-                options = (listOf(wSpeak.viMeaning) + distractorPool.filter { it.id != wSpeak.id && it.viMeaning.isNotBlank() }.shuffled().take(3).map { it.viMeaning }).shuffled().let { list ->
-                    list
-                },
-                correctOptionIndex = 0, // recomputed below
-                expectedText = wSpeak.viMeaning
-            ),
-            SectionCheckItem(
-                id = "gate_r2_${wRead.id}",
-                type = SectionCheckType.MEANING_MCQ,
-                badge = "Câu 3/4 · Đọc & chọn từ",
-                promptTitle = "Từ nào có nghĩa là: \"${wRead.viMeaning}\"?",
-                subtitleHint = wRead.enMeaning.ifBlank { wRead.exampleEn },
-                ipaHint = "${wRead.pos} · ${wRead.cefrLevel}",
-                audioText = wRead.lemma,
-                options = readOpts,
-                correctOptionIndex = readOpts.indexOf(wRead.lemma).coerceAtLeast(0),
-                expectedText = wRead.lemma
-            ),
-            SectionCheckItem(
-                id = "gate_r3_${wWrite.id}",
-                type = SectionCheckType.MEANING_MCQ,
-                badge = "Câu 4/4 · Ngữ cảnh",
-                promptTitle = "Chọn từ đúng cho nghĩa: \"${wWrite.viMeaning}\"",
-                subtitleHint = "Ví dụ: ${wWrite.exampleVi}",
-                ipaHint = wWrite.pos,
-                audioText = wWrite.lemma,
-                options = (listOf(wWrite.lemma) + distractorPool.filter { it.id != wWrite.id && it.lemma.isNotBlank() }.shuffled().take(3).map { it.lemma }).shuffled(),
-                correctOptionIndex = 0, // recomputed below
-                expectedText = wWrite.lemma
+                audioText = w.lemma,
+                options = opts,
+                correctOptionIndex = opts.indexOf(w.viMeaning).coerceAtLeast(0),
+                expectedText = w.viMeaning
             )
-        ).map { item ->
-            if (item.id.startsWith("gate_r1_") || item.id.startsWith("gate_r3_")) {
-                item.copy(correctOptionIndex = item.options.indexOf(item.expectedText).coerceAtLeast(0))
-            } else item
+        }
+        // 3-4: Từ vựng Anh -> chọn nghĩa Việt
+        for (i in 2..3) {
+            val w = wordAt(i)
+            val dist = distractorPool.filter { it.id != w.id && it.viMeaning.isNotBlank() && it.viMeaning != w.viMeaning }.shuffled().take(3).map { it.viMeaning }
+            val opts = (listOf(w.viMeaning) + dist).shuffled()
+            items += SectionCheckItem(
+                id = "gate_en2vi_${i}_${w.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Câu ${items.size + 1}/10 · Nghĩa từ vựng",
+                promptTitle = "Từ \"${w.lemma}\" (${w.pos}) có nghĩa là gì?",
+                subtitleHint = w.exampleEn,
+                ipaHint = w.ipaUs.ifBlank { w.ipaUk },
+                audioText = w.lemma,
+                options = opts,
+                correctOptionIndex = opts.indexOf(w.viMeaning).coerceAtLeast(0),
+                expectedText = w.viMeaning
+            )
+        }
+        // 5-6: Nghĩa Việt -> chọn từ tiếng Anh đúng
+        for (i in 4..5) {
+            val w = wordAt(i)
+            val dist = distractorPool.filter { it.id != w.id && it.lemma.isNotBlank() && it.lemma != w.lemma }.shuffled().take(3).map { it.lemma }
+            val opts = (listOf(w.lemma) + dist).shuffled()
+            items += SectionCheckItem(
+                id = "gate_vi2en_${i}_${w.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Câu ${items.size + 1}/10 · Chọn từ chuẩn",
+                promptTitle = "Từ nào có nghĩa là: \"${w.viMeaning}\"?",
+                subtitleHint = w.enMeaning.ifBlank { w.exampleEn },
+                ipaHint = "${w.pos} · ${w.cefrLevel}",
+                audioText = w.lemma,
+                options = opts,
+                correctOptionIndex = opts.indexOf(w.lemma).coerceAtLeast(0),
+                expectedText = w.lemma
+            )
+        }
+        // 7-8: Điền từ vào câu ngữ cảnh (cloze MCQ)
+        for (i in 6..7) {
+            val w = wordAt(i)
+            val masked = if (w.exampleEn.contains(w.lemma, ignoreCase = true)) {
+                w.exampleEn.replace(Regex("\\b${Regex.escape(w.lemma)}\\w*", RegexOption.IGNORE_CASE), "_____")
+            } else {
+                "Nghĩa: ${w.viMeaning}"
+            }
+            val dist = distractorPool.filter { it.id != w.id && it.lemma.isNotBlank() && it.lemma != w.lemma }.shuffled().take(3).map { it.lemma }
+            val opts = (listOf(w.lemma) + dist).shuffled()
+            items += SectionCheckItem(
+                id = "gate_ctx_${i}_${w.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Câu ${items.size + 1}/10 · Ngữ cảnh câu",
+                promptTitle = masked,
+                subtitleHint = "Gợi ý nghĩa: ${w.exampleVi.ifBlank { w.viMeaning }}",
+                ipaHint = w.pos,
+                audioText = w.lemma,
+                options = opts,
+                correctOptionIndex = opts.indexOf(w.lemma).coerceAtLeast(0),
+                expectedText = w.lemma
+            )
+        }
+        // 9: Viết chính tả từ vựng
+        run {
+            val w = wordAt(8)
+            val cloze = if (w.exampleEn.contains(w.lemma, ignoreCase = true)) {
+                w.exampleEn.replace(Regex("\\b${Regex.escape(w.lemma)}\\w*", RegexOption.IGNORE_CASE), "_____")
+            } else {
+                "Gợi ý chữ cái đầu: '${w.lemma.take(1)}...' (${w.lemma.length} ký tự)"
+            }
+            items += SectionCheckItem(
+                id = "gate_write_${w.id}",
+                type = SectionCheckType.WRITING_SPELLING,
+                badge = "Câu ${items.size + 1}/10 · Viết chính tả",
+                promptTitle = "Viết từ tiếng Anh: \"${w.viMeaning}\"",
+                subtitleHint = cloze,
+                ipaHint = "${w.ipaUs.ifBlank { w.ipaUk }} (${w.pos})",
+                audioText = w.lemma,
+                expectedText = w.lemma,
+                acceptedAnswers = listOf(w.lemma)
+            )
+        }
+        // 10: Phát âm chuẩn
+        run {
+            val w = wordAt(9)
+            items += SectionCheckItem(
+                id = "gate_speak_${w.id}",
+                type = SectionCheckType.PRONUNCIATION,
+                badge = "Câu ${items.size + 1}/10 · Phát âm",
+                promptTitle = w.lemma,
+                subtitleHint = w.viMeaning,
+                ipaHint = w.ipaUs.ifBlank { w.ipaUk },
+                audioText = w.lemma,
+                expectedText = w.lemma
+            )
         }
 
         ttsManager.stop()
@@ -3551,7 +3625,7 @@ class ToeicViewModel @Inject constructor(
             it.copy(
                 vocabUnitUnlockPromptIndex = null,
                 activeSectionCheck = SectionCheckState(
-                    title = "Kiểm tra nhanh · Mở Phần ${unitIndex + 2}",
+                    title = "Kiểm tra Unit ${unitIndex + 1} (10 câu)",
                     items = items,
                     gateTargetId = "vocab_unit_$unitIndex"
                 )
@@ -3567,56 +3641,85 @@ class ToeicViewModel @Inject constructor(
             return
         }
         val state = _uiState.value
-        val g1 = guidesInStage.firstOrNull() ?: state.grammarGuides.firstOrNull() ?: return
-        val g2 = guidesInStage.getOrElse(1) { g1 }
-        val p5 = state.allQuestions.filter { it.part == ToeicPart.PART_5 || it.part == ToeicPart.PART_6 }.shuffled()
-        val qRead = p5.firstOrNull()
-        val wWrite = state.words.filter { it.pos.contains("verb", true) || it.pos.contains("noun", true) }.shuffled().firstOrNull()
+        val shuffledGuides = guidesInStage.ifEmpty { state.grammarGuides }.shuffled()
+        if (shuffledGuides.isEmpty()) return
+        fun guideAt(idx: Int): GrammarGuide = shuffledGuides[idx % shuffledGuides.size]
+
+        val stageKeywords = shuffledGuides.flatMap { it.tags + it.title.split(" ", "(", ")", "/").filter { t -> t.length >= 3 } }.distinct()
+        val p5All = state.allQuestions.filter { it.part == ToeicPart.PART_5 || it.part == ToeicPart.PART_6 }
+        val p5Matched = p5All.filter { q ->
+            stageKeywords.any { kw -> q.skillTag.contains(kw, true) || q.explanationVi.contains(kw, true) }
+        }.shuffled()
+        val p5Pool = (p5Matched + p5All.shuffled()).distinctBy { it.id }
 
         val items = mutableListOf<SectionCheckItem>()
-        // 1. Listening: hear grammar example sentence & pick matching Vietnamese meaning
-        val otherVi = state.grammarGuides.filter { it.id != g1.id }.shuffled().take(3).map { it.exampleVi }
-        val listenOpts = (listOf(g1.exampleVi) + otherVi).shuffled()
-        items += SectionCheckItem(
-            id = "gg_l_${g1.id}",
-            type = SectionCheckType.MEANING_MCQ,
-            badge = "Kỹ năng 1/4 · Nghe câu mẫu",
-            promptTitle = "Nghe câu ví dụ và chọn ý nghĩa đúng:",
-            subtitleHint = "Chủ đề: ${g1.title}",
-            audioText = g1.exampleEn,
-            options = listenOpts,
-            correctOptionIndex = listenOpts.indexOf(g1.exampleVi).coerceAtLeast(0),
-            expectedText = g1.exampleVi
-        )
-        // 2. Speaking: read grammar example sentence aloud
-        items += SectionCheckItem(
-            id = "gg_s_${g2.id}",
-            type = SectionCheckType.PRONUNCIATION,
-            badge = "Kỹ năng 2/4 · Nói chuẩn ngữ pháp",
-            promptTitle = "Đọc to câu: ${g2.exampleEn}",
-            subtitleHint = g2.exampleVi,
-            audioText = g2.exampleEn,
-            expectedText = g2.exampleEn
-        )
-        // 3. Reading: Part 5 grammar question
-        if (qRead != null) {
+        // 1-2: Nghe câu ví dụ Ngữ pháp -> chọn ý nghĩa
+        for (i in 0..1) {
+            val g = guideAt(i)
+            val otherVi = state.grammarGuides.filter { it.id != g.id && it.exampleVi != g.exampleVi }.shuffled().take(3).map { it.exampleVi }
+            val opts = (listOf(g.exampleVi) + otherVi).shuffled()
             items += SectionCheckItem(
-                id = "gg_r_${qRead.id}",
+                id = "gg_l_${i}_${g.id}",
                 type = SectionCheckType.MEANING_MCQ,
-                badge = "Kỹ năng 3/4 · Đọc hiểu Part 5",
-                promptTitle = qRead.prompt,
-                subtitleHint = qRead.skillTag,
-                options = qRead.options,
-                correctOptionIndex = qRead.correctIndex,
-                expectedText = qRead.options.getOrElse(qRead.correctIndex) { "" }
+                badge = "Câu ${items.size + 1}/10 · Nghe câu mẫu",
+                promptTitle = "Nghe câu ví dụ và chọn ý nghĩa đúng:",
+                subtitleHint = "Chuyên đề: ${g.title}",
+                audioText = g.exampleEn,
+                options = opts,
+                correctOptionIndex = opts.indexOf(g.exampleVi).coerceAtLeast(0),
+                expectedText = g.exampleVi
             )
         }
-        // 4. Writing: type keyword or example word
+        // 3-6: 4 câu Trắc nghiệm TOEIC Part 5/6 ngẫu nhiên gắn với Giai đoạn
+        p5Pool.take(4).forEachIndexed { idx, q ->
+            items += SectionCheckItem(
+                id = "gg_p5_${idx}_${q.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Câu ${items.size + 1}/10 · Thực chiến Part ${q.part.code}",
+                promptTitle = q.prompt,
+                subtitleHint = q.skillTag,
+                options = q.options,
+                correctOptionIndex = q.correctIndex,
+                expectedText = q.options.getOrElse(q.correctIndex) { "" }
+            )
+        }
+        // 7-8: Nhận diện Công thức & Bẫy Ngữ pháp
+        for (i in 2..3) {
+            val g = guideAt(i)
+            val distFormulas = state.grammarGuides.filter { it.id != g.id && it.formula != g.formula }.shuffled().take(3).map { it.formula }
+            val opts = (listOf(g.formula) + distFormulas).shuffled()
+            items += SectionCheckItem(
+                id = "gg_f_${i}_${g.id}",
+                type = SectionCheckType.MEANING_MCQ,
+                badge = "Câu ${items.size + 1}/10 · Công thức Ngữ pháp",
+                promptTitle = "Công thức chuẩn cho \"${g.title}\" là gì?",
+                subtitleHint = g.summary,
+                audioText = g.exampleEn,
+                options = opts,
+                correctOptionIndex = opts.indexOf(g.formula).coerceAtLeast(0),
+                expectedText = g.formula
+            )
+        }
+        // 9: Phát âm chuẩn câu Ngữ pháp
+        run {
+            val gSpeak = guideAt(4)
+            items += SectionCheckItem(
+                id = "gg_s_${gSpeak.id}",
+                type = SectionCheckType.PRONUNCIATION,
+                badge = "Câu ${items.size + 1}/10 · Nói chuẩn cấu trúc",
+                promptTitle = "Đọc to câu: ${gSpeak.exampleEn}",
+                subtitleHint = gSpeak.exampleVi,
+                audioText = gSpeak.exampleEn,
+                expectedText = gSpeak.exampleEn
+            )
+        }
+        // 10: Viết từ khóa cấu trúc
+        val wWrite = state.words.filter { it.pos.contains("verb", true) || it.pos.contains("noun", true) || it.pos.contains("adj", true) }.shuffled().firstOrNull()
         if (wWrite != null) {
             items += SectionCheckItem(
                 id = "gg_w_${wWrite.id}",
                 type = SectionCheckType.WRITING_SPELLING,
-                badge = "Kỹ năng 4/4 · Viết chính tả",
+                badge = "Câu ${items.size + 1}/10 · Viết chính tả",
                 promptTitle = "Gõ đúng từ tiếng Anh: ${wWrite.viMeaning}",
                 subtitleHint = "Từ loại: ${wWrite.pos}",
                 ipaHint = wWrite.ipaUs.ifBlank { wWrite.ipaUk },
@@ -3630,7 +3733,7 @@ class ToeicViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 activeSectionCheck = SectionCheckState(
-                    title = "Thi 4 Kỹ năng · $stageTitle",
+                    title = "Kiểm tra · $stageTitle (${items.size} câu)",
                     items = items,
                     gateTargetId = "grammar_stage_$stageIndex"
                 )

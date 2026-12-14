@@ -1,6 +1,7 @@
 package com.englishlearning.app.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -128,6 +130,58 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
     ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val appContext = LocalContext.current
+
+    BackHandler(
+        enabled = uiState.showShopDialog ||
+            uiState.showGlobalSearch ||
+            uiState.showGoalsDialog ||
+            uiState.showLearningTreeDialog ||
+            uiState.showAllDaysUsageDialog ||
+            uiState.showUpdateDialog ||
+            uiState.showRoadmapDialog ||
+            uiState.showLicensesDialog ||
+            uiState.showIpaStudio ||
+            uiState.showVisualContextStudio ||
+            uiState.textVocabExtractor != null ||
+            uiState.activeGrammarLesson != null ||
+            uiState.activeTacticalCategory != null ||
+            uiState.vocabUnitUnlockPromptIndex != null ||
+            uiState.rewardCelebration != null ||
+            uiState.pendingCooldownGateId != null ||
+            uiState.handsFreeState != null ||
+            uiState.aiTutorState != null ||
+            uiState.tappedWordLookup != null ||
+            (uiState.selectedTab == 1 && uiState.vocabSubTab != 0) ||
+            (uiState.selectedTab == 2 && uiState.grammarSubTab != 0) ||
+            (uiState.selectedTab == 3 && uiState.practiceHubTab != 0) ||
+            uiState.selectedTab != 0
+    ) {
+        when {
+            uiState.tappedWordLookup != null -> viewModel.dismissWordLookup()
+            uiState.showShopDialog -> viewModel.closeShopDialog()
+            uiState.showGlobalSearch -> viewModel.closeGlobalSearch()
+            uiState.showGoalsDialog -> viewModel.closeGoalsDialog()
+            uiState.showLearningTreeDialog -> viewModel.closeLearningTreeDialog()
+            uiState.showAllDaysUsageDialog -> viewModel.closeAllDaysUsageDialog()
+            uiState.showUpdateDialog -> viewModel.dismissUpdateDialog()
+            uiState.showRoadmapDialog -> viewModel.setShowRoadmapDialog(false)
+            uiState.showLicensesDialog -> viewModel.setShowLicensesDialog(false)
+            uiState.showIpaStudio -> viewModel.closeIpaStudio()
+            uiState.showVisualContextStudio -> viewModel.closeVisualContextStudio()
+            uiState.textVocabExtractor != null -> viewModel.closeTextVocabExtractor()
+            uiState.activeGrammarLesson != null -> viewModel.closeGrammarLesson()
+            uiState.activeTacticalCategory != null -> viewModel.closeTacticalSheet()
+            uiState.vocabUnitUnlockPromptIndex != null -> viewModel.dismissVocabUnlockPrompt()
+            uiState.rewardCelebration != null -> viewModel.dismissRewardCelebration()
+            uiState.pendingCooldownGateId != null -> viewModel.dismissCooldownDialog()
+            uiState.handsFreeState != null -> viewModel.closeHandsFreeAudio()
+            uiState.aiTutorState != null -> viewModel.closeAiTutor()
+            uiState.selectedTab == 1 && uiState.vocabSubTab != 0 -> viewModel.selectVocabSubTab(0)
+            uiState.selectedTab == 2 && uiState.grammarSubTab != 0 -> viewModel.selectGrammarSubTab(0)
+            uiState.selectedTab == 3 && uiState.practiceHubTab != 0 -> viewModel.selectPracticeHubTab(0)
+            uiState.selectedTab != 0 -> viewModel.selectTab(0)
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -511,6 +565,28 @@ fun MainScreen(viewModel: ToeicViewModel = hiltViewModel()) {
                     containerColor = FluentColors.CanvasBackground,
                     titleContentColor = FluentColors.TextPrimary
                 ),
+                navigationIcon = {
+                    val inSubView = (uiState.selectedTab == 1 && uiState.vocabSubTab != 0) ||
+                        (uiState.selectedTab == 2 && uiState.grammarSubTab != 0) ||
+                        (uiState.selectedTab == 3 && uiState.practiceHubTab != 0)
+                    if (inSubView) {
+                        IconButton(
+                            onClick = {
+                                when (uiState.selectedTab) {
+                                    1 -> viewModel.selectVocabSubTab(0)
+                                    2 -> viewModel.selectGrammarSubTab(0)
+                                    3 -> viewModel.selectPracticeHubTab(0)
+                                }
+                            }
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Quay lại",
+                                tint = FluentColors.OneDriveBlueDark
+                            )
+                        }
+                    }
+                },
                 title = {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

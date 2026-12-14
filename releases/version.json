@@ -1,8 +1,8 @@
 {
-    "versionCode":  44,
-    "versionName":  "4.1.5",
+    "versionCode":  45,
+    "versionName":  "4.2.0",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "d69c2d4684f1d86f83befac792c343176463c354ff95c5524b1417ae518610ac",
-    "releaseNotes":  "Phan biet mau xanh thanh cong cho nut Kiem tra giua cac phan da mo, giu nut kiem tra o dung cac phan da mo",
-    "publishedAt":  "2026-12-14T16:16:24.0675535+07:00"
+    "apkSha256":  "cb10c0e5d023538e3b644e5cef03cd91bfffca48e10087d88ba97b113286c909",
+    "releaseNotes":  "Sua triet de BackHandler toàn app, nut Thoat ve Cay Tu vung/Ngu phap/Luyen tap, mo rong bai kiem tra len 10 cau hoi da dang ngau nhien va phan biet ket qua Do/Truot",
+    "publishedAt":  "2026-12-14T16:29:24.1962813+07:00"
 }
