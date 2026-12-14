@@ -80,6 +80,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import com.englishlearning.app.ui.FluentCard
@@ -333,14 +334,38 @@ fun VocabularyScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val unitNum = (activeIdx / 15) + 1
+                                val posInUnit = (activeIdx % 15) + 1
+                                val curUIdx = activeIdx / 15
+                                val nextLocked = uiState.strictUnlockEnabled && (curUIdx + 1) > uiState.unlockedVocabUnitMax
                                 Column(modifier = Modifier.weight(1f)) {
-                                    val unitNum = (activeIdx / 15) + 1
-                                    val posInUnit = (activeIdx % 15) + 1
                                     Text("Unit $unitNum · $branchTitle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = FluentColors.OneDriveBlueDark)
                                     Text("Từ $posInUnit/15 trong chặng · Tổng ${if (filteredWords.isEmpty()) 0 else activeIdx + 1}/${filteredWords.size}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                                 }
-                                TextButton(onClick = { viewModel.selectVocabSubTab(0) }) {
-                                    Text("Lộ trình")
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (nextLocked) viewModel.startVocabUnitGateExam(curUIdx)
+                                            else viewModel.startVocabSectionCheck(com.englishlearning.app.ui.VocabCheckMode.MIXED)
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(30.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.OneDriveBlueDark)
+                                        Spacer(Modifier.width(3.dp))
+                                        Text(
+                                            if (nextLocked) "Kiểm tra U${curUIdx + 2}" else "Kiểm tra",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = FluentColors.OneDriveBlueDark
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { viewModel.selectVocabSubTab(0) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("Lộ trình", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                         }
@@ -778,46 +803,74 @@ private fun VocabResumeAndUnitsSection(
                                     color = if (isDone) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
                                     trackColor = FluentColors.SurfaceCard
                                 )
-                                if (isFrontier && uiState.strictUnlockEnabled && doneInUnit >= minOf(10, unitWords.size)) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedButton(
-                                            onClick = { viewModel.startVocabUnitGateExam(uIdx) },
-                                            shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(15.dp))
-                                            Spacer(Modifier.size(4.dp))
-                                            Text("Kiểm tra nhanh (4 câu) để mở Phần ${uIdx + 2}", style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        val dynamicUnitPrice = EconomyMath.computeDynamicUnlockPrice(
-                                            basePrice = 60,
-                                            stepIndex = uIdx,
-                                            coverageRatio = doneInUnit.toDouble() / unitWords.size.coerceAtLeast(1),
-                                            rankDiscountPercent = uiState.wallet.currentRank.shopDiscountPercent
-                                        )
-                                        OutlinedButton(
-                                            onClick = { viewModel.unlockVocabUnitWithTokens(uIdx) },
-                                            shape = RoundedCornerShape(8.dp),
-                                            border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.55f)),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(15.dp), tint = FluentColors.WarningAmber)
-                                            Spacer(Modifier.width(4.dp))
-                                            CoinAmountRow(
-                                                text = "Mở nhanh Phần ${uIdx + 2}: $dynamicUnitPrice",
-                                                textColor = FluentColors.WarningAmber,
-                                                textStyle = MaterialTheme.typography.labelSmall,
-                                                iconSize = 14.dp
-                                            )
-                                        }
-                                    }
-                                } else if (isFrontier && uiState.strictUnlockEnabled) {
+                            }
+                        }
+
+                        // Compact Gate Strip directly between Frontier Unit and Locked Next Unit
+                        if (isFrontier && uiState.strictUnlockEnabled) {
+                            val dynamicUnitPrice = EconomyMath.computeDynamicUnlockPrice(
+                                basePrice = 60,
+                                stepIndex = uIdx,
+                                coverageRatio = doneInUnit.toDouble() / unitWords.size.coerceAtLeast(1),
+                                rankDiscountPercent = uiState.wallet.currentRank.shopDiscountPercent
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedButton(
+                                    onClick = { viewModel.startVocabUnitGateExam(uIdx) },
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(34.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(14.dp), tint = FluentColors.OneDriveBlueDark)
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
-                                        "Hãy lật thẻ học từ trong Phần ${uIdx + 1} ($doneInUnit/${unitWords.size} từ) để mở khóa Phần ${uIdx + 2}.",
+                                        "Kiểm tra mở Unit ${uIdx + 2}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = FluentColors.TextSecondary
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = FluentColors.OneDriveBlueDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                OutlinedButton(
+                                    onClick = { viewModel.unlockVocabUnitWithTokens(uIdx) },
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.65f)),
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                ) {
+                                    Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.WarningAmber)
+                                    Spacer(Modifier.width(3.dp))
+                                    CoinAmountRow(
+                                        text = "$dynamicUnitPrice",
+                                        textColor = FluentColors.WarningAmber,
+                                        textStyle = MaterialTheme.typography.labelSmall,
+                                        iconSize = 13.dp
+                                    )
+                                }
+                            }
+                        } else if (!isLocked && !isFrontier) {
+                            OutlinedButton(
+                                onClick = { viewModel.startVocabUnitGateExam(uIdx) },
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(30.dp)
+                            ) {
+                                Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.TextSecondary)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Kiểm tra ôn Unit ${uIdx + 1}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                             }
                         }
                     }

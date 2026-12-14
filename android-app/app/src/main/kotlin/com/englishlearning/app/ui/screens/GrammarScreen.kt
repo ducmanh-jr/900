@@ -340,7 +340,7 @@ private fun GrammarTreeRoadmapSection(
                                 val isDone = guide.id in completedIds
                                 TreeConnectorRow(
                                     lineColor = stage.accentColor.copy(alpha = 0.35f),
-                                    isLast = idx == stage.items.lastIndex && !isFrontierStage,
+                                    isLast = idx == stage.items.lastIndex,
                                     isGroupHeader = false
                                 ) {
                                     Surface(
@@ -388,47 +388,80 @@ private fun GrammarTreeRoadmapSection(
                                     }
                                 }
                             }
-                            if (isFrontierStage) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(top = 4.dp)
+                        }
+                    }
+
+                    // Compact Gate Check & Unlock Strip cleanly placed right BETWEEN current Stage and locked Next Stage
+                    if (isFrontierStage) {
+                        val stagePrice = EconomyMath.computeDynamicUnlockPrice(
+                            basePrice = 120,
+                            stepIndex = stageIdx,
+                            coverageRatio = stageDone.toDouble() / stage.items.size.coerceAtLeast(1),
+                            rankDiscountPercent = rankDiscountPercent
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp, bottom = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    onStartStageGateExam(stageIdx, stage.title, stage.items.map { it.second })
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(34.dp)
+                            ) {
+                                Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(14.dp), tint = FluentColors.OneDriveBlueDark)
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "Kiểm tra mở GĐ ${stageIdx + 2}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = FluentColors.OneDriveBlueDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (strictUnlockEnabled) {
+                                OutlinedButton(
+                                    onClick = { onUnlockStageWithTokens(stageIdx) },
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.65f)),
+                                    modifier = Modifier.height(34.dp)
                                 ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            onStartStageGateExam(stageIdx, stage.title, stage.items.map { it.second })
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Thi 4 Kỹ năng để mở khóa Giai đoạn ${stageIdx + 2}")
-                                    }
-                                    if (strictUnlockEnabled) {
-                                        val stagePrice = EconomyMath.computeDynamicUnlockPrice(
-                                            basePrice = 120,
-                                            stepIndex = stageIdx,
-                                            coverageRatio = stageDone.toDouble() / stage.items.size.coerceAtLeast(1),
-                                            rankDiscountPercent = rankDiscountPercent
-                                        )
-                                        OutlinedButton(
-                                            onClick = { onUnlockStageWithTokens(stageIdx) },
-                                            shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.55f)),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp), tint = FluentColors.WarningAmber)
-                                            Spacer(Modifier.width(6.dp))
-                                            CoinAmountRow(
-                                                text = "Mở nhanh GĐ ${stageIdx + 2}: $stagePrice",
-                                                textColor = FluentColors.WarningAmber,
-                                                textStyle = MaterialTheme.typography.labelLarge,
-                                                iconSize = 16.dp
-                                            )
-                                        }
-                                    }
+                                    Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.WarningAmber)
+                                    Spacer(Modifier.width(3.dp))
+                                    CoinAmountRow(
+                                        text = "$stagePrice",
+                                        textColor = FluentColors.WarningAmber,
+                                        textStyle = MaterialTheme.typography.labelSmall,
+                                        iconSize = 13.dp
+                                    )
                                 }
                             }
+                        }
+                    } else if (!isStageLocked) {
+                        OutlinedButton(
+                            onClick = {
+                                onStartStageGateExam(stageIdx, stage.title, stage.items.map { it.second })
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .height(30.dp)
+                        ) {
+                            Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.TextSecondary)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Kiểm tra nhanh Giai đoạn ${stageIdx + 1}", style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
                         }
                     }
                 }
@@ -522,9 +555,32 @@ private fun GrammarSwipePagerSection(
                         fontWeight = FontWeight.Bold,
                         color = FluentColors.OneDriveBlueDark
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Outlined.Swipe, contentDescription = null, tint = FluentColors.OneDriveBlue, modifier = Modifier.size(15.dp))
-                        Text("Lướt trái / phải để chuyển bài", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlueDark)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Outlined.Swipe, contentDescription = null, tint = FluentColors.OneDriveBlue, modifier = Modifier.size(14.dp))
+                        Text("Lướt chuyển bài", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlueDark)
+                        OutlinedButton(
+                            onClick = {
+                                val frontierStageIdx = uiState.unlockedGrammarStageMax
+                                val s1 = guides.filter { it.level.contains("400") || it.level.contains("Cơ bản", true) }
+                                val s2 = guides.filter { g -> g !in s1 && (g.level.contains("550") || g.level.contains("600")) }
+                                val s3 = guides.filter { g -> g !in s1 && g !in s2 && (g.level.contains("650") || g.level.contains("700")) }
+                                val s4 = guides.filter { g -> g !in s1 && g !in s2 && g !in s3 }
+                                val stageList = listOf(s1, s2, s3, s4).filter { it.isNotEmpty() }
+                                val targetIdx = frontierStageIdx.coerceIn(0, (stageList.size - 1).coerceAtLeast(0))
+                                val targetGuides = stageList.getOrElse(targetIdx) { guides }
+                                viewModel.startGrammarStageGateExam(targetIdx, "Giai đoạn ${targetIdx + 1}", targetGuides)
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp)
+                        ) {
+                            Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(12.dp), tint = FluentColors.OneDriveBlueDark)
+                            Spacer(Modifier.width(3.dp))
+                            Text("Kiểm tra", style = MaterialTheme.typography.labelSmall, color = FluentColors.OneDriveBlueDark)
+                        }
                     }
                 }
                 LinearProgressIndicator(
