@@ -145,6 +145,7 @@ fun DashboardScreen(
         label = "heroScoreAnim"
     )
     var expandInsights by remember { mutableStateOf(false) }
+    var expandCoinGuide by remember { mutableStateOf(false) }
     var expandSystemMenu by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
 
@@ -241,11 +242,9 @@ fun DashboardScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(
-                                                    Icons.Outlined.LocalFireDepartment,
-                                                    contentDescription = null,
-                                                    tint = FluentColors.WarningAmber,
-                                                    modifier = Modifier.size(15.dp)
+                                                LottieFxBadge(
+                                                    assetName = "lottie_fire.json",
+                                                    modifier = Modifier.size(18.dp)
                                                 )
                                                 Text(
                                                     "${dailySummary.streakDays} ngày",
@@ -348,147 +347,6 @@ fun DashboardScreen(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        // TIER 1B: Prominent Bitcoin Coin Hub & Step-by-Step Earning Guide
-        item {
-            val xpTarget = studyGoals.dailyTargetXp.coerceAtLeast(1)
-            val goalMet = dailySummary.todayXp >= xpTarget
-            Spatial3DCard(
-                containerColor = FluentColors.SurfaceCard,
-                borderColor = FluentColors.WarningAmber.copy(alpha = 0.45f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    FluentColors.WarningTint.copy(alpha = 0.68f),
-                                    FluentColors.SurfaceCard,
-                                    FluentColors.OneDriveBlueTint.copy(alpha = 0.35f)
-                                )
-                            )
-                        )
-                        .padding(16.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Top Balance + 3D Spinning Coin + Open Wallet CTA
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenShop3D() },
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            BitcoinCoin3D(
-                                size = 54.dp,
-                                spinContinuously = goalMet && !dailyBountyClaimed
-                            )
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        "Ví Bitcoin TOEIC",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = FluentColors.TextPrimary
-                                    )
-                                    TagPill(
-                                        "Hệ số ${wallet.currentMultiplierDisplay}x",
-                                        textColor = FluentColors.OneDriveBlueDark,
-                                        bgColor = FluentColors.OneDriveBlueTint
-                                    )
-                                }
-                                CoinAmountRow(
-                                    text = "${wallet.tokens} Xu khả dụng",
-                                    textStyle = MaterialTheme.typography.titleMedium,
-                                    textColor = FluentColors.WarningAmber,
-                                    iconSize = 19.dp
-                                )
-                                Text(
-                                    "Rank ${wallet.currentRank.rank}: ${wallet.currentRank.titleVi} · ${wallet.totalXp} XP · ${dailySummary.todayXp}/$xpTarget XP hôm nay",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = FluentColors.TextSecondary
-                                )
-                            }
-                            Surface(
-                                onClick = onOpenShop3D,
-                                shape = RoundedCornerShape(12.dp),
-                                color = FluentColors.WarningAmber
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                                    Text("Mở Ví", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = FluentColors.WarningAmber.copy(alpha = 0.22f))
-
-                        Text(
-                            "Hướng dẫn kiếm Xu Bitcoin (chạm từng mục để thực hiện ngay):",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = FluentColors.OneDriveBlueDark
-                        )
-
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            CoinEarnGuideRow(
-                                icon = Icons.Outlined.Style,
-                                title = "1. Học & lật thẻ Từ vựng",
-                                detail = "Lật mặt sau + đánh dấu đã nhớ (lượt đầu trong ngày)",
-                                rewardLabel = "+3 Xu/từ",
-                                onClick = onOpenDueVocab
-                            )
-                            CoinEarnGuideRow(
-                                icon = Icons.Outlined.Quiz,
-                                title = "2. Luyện câu hỏi TOEIC Part 1–7",
-                                detail = "Chọn đúng (>1.5s) để giữ chuỗi Combo chuẩn xác",
-                                rewardLabel = "+5~12 Xu/câu",
-                                onClick = onStartQuick10
-                            )
-                            CoinEarnGuideRow(
-                                icon = Icons.Outlined.Flag,
-                                title = "3. Hoàn thành Mục tiêu & Staking",
-                                detail = if (goalMet && !dailyBountyClaimed) "Đã đủ XP hôm nay — chạm để nhận thưởng ngay!"
-                                else "Đạt $xpTarget XP/ngày (+60 Xu) hoặc cọc Staking lời +45%",
-                                rewardLabel = "+60 Xu",
-                                highlight = goalMet && !dailyBountyClaimed,
-                                onClick = {
-                                    if (goalMet && !dailyBountyClaimed) onClaimDailyBounty() else onOpenShop3D()
-                                }
-                            )
-                            CoinEarnGuideRow(
-                                icon = Icons.Outlined.AccountTree,
-                                title = "4. Thi vượt ải Lộ trình 4 Kỹ năng",
-                                detail = "Đạt Điểm Tổng hợp >= 75% mở ải mới không tốn Xu",
-                                rewardLabel = "+80~150 Xu",
-                                onClick = onOpenLearningTree
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = FluentColors.SurfaceCard.copy(alpha = 0.88f),
-                            border = BorderStroke(1.dp, FluentColors.SubtleBorder)
-                        ) {
-                            Text(
-                                "Quy tắc: Trả lời quá nhanh (<1.5s) sẽ không tính Xu chống spam; học từ vựng/ngữ pháp >=85% trước khi mở ải được giảm tới 45% phí Xu.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = FluentColors.TextSecondary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                            )
                         }
                     }
                 }
@@ -836,6 +694,143 @@ fun DashboardScreen(
                                     OutlinedButton(onClick = onOpenLicenses, modifier = Modifier.weight(1f)) {
                                         Text("Bản quyền", style = MaterialTheme.typography.labelSmall)
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Bottom: Compact Bitcoin Coin Hub & Collapsible 4-Step Earning Guide
+        item {
+            val xpTarget = studyGoals.dailyTargetXp.coerceAtLeast(1)
+            val goalMet = dailySummary.todayXp >= xpTarget
+            Spatial3DCard(
+                containerColor = FluentColors.SurfaceCard,
+                borderColor = FluentColors.WarningAmber.copy(alpha = 0.42f),
+                onClick = { expandCoinGuide = !expandCoinGuide }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    FluentColors.WarningTint.copy(alpha = 0.62f),
+                                    FluentColors.SurfaceCard,
+                                    FluentColors.OneDriveBlueTint.copy(alpha = 0.30f)
+                                )
+                            )
+                        )
+                        .padding(14.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            BitcoinCoin3D(
+                                size = 46.dp,
+                                spinContinuously = true
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        "Ví Bitcoin TOEIC",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = FluentColors.TextPrimary
+                                    )
+                                    TagPill(
+                                        "Hệ số ${wallet.currentMultiplierDisplay}x",
+                                        textColor = FluentColors.OneDriveBlueDark,
+                                        bgColor = FluentColors.OneDriveBlueTint
+                                    )
+                                }
+                                CoinAmountRow(
+                                    text = "${wallet.tokens} Xu · Rank ${wallet.currentRank.rank}",
+                                    textStyle = MaterialTheme.typography.labelLarge,
+                                    textColor = FluentColors.WarningAmber,
+                                    iconSize = 16.dp
+                                )
+                                Text(
+                                    if (expandCoinGuide) "Chạm vào từng mục dưới để thực hiện kiếm Xu ngay"
+                                    else "Chạm để mở Hướng dẫn 4 cách kiếm Xu (${dailySummary.todayXp}/$xpTarget XP)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FluentColors.TextSecondary
+                                )
+                            }
+                            Surface(
+                                onClick = onOpenShop3D,
+                                shape = RoundedCornerShape(10.dp),
+                                color = FluentColors.WarningAmber
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Text("Mở Ví", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                            }
+                            Icon(
+                                if (expandCoinGuide) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = FluentColors.WarningAmber
+                            )
+                        }
+
+                        AnimatedVisibility(visible = expandCoinGuide) {
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                HorizontalDivider(color = FluentColors.WarningAmber.copy(alpha = 0.22f))
+                                CoinEarnGuideRow(
+                                    icon = Icons.Outlined.Style,
+                                    title = "1. Học & lật thẻ Từ vựng",
+                                    detail = "Lật mặt sau hoặc chấm FSRS (lượt đầu trong ngày)",
+                                    rewardLabel = "+3 Xu/từ",
+                                    onClick = onOpenDueVocab
+                                )
+                                CoinEarnGuideRow(
+                                    icon = Icons.Outlined.Quiz,
+                                    title = "2. Luyện câu hỏi TOEIC Part 1–7",
+                                    detail = "Đọc kỹ trả lời đúng để giữ chuỗi Combo chuẩn xác",
+                                    rewardLabel = "+5~12 Xu/câu",
+                                    onClick = onStartQuick10
+                                )
+                                CoinEarnGuideRow(
+                                    icon = Icons.Outlined.Flag,
+                                    title = "3. Mục tiêu Ngày & Staking",
+                                    detail = if (goalMet && !dailyBountyClaimed) "Đã đủ XP hôm nay — chạm để nhận thưởng ngay!"
+                                    else "Đạt $xpTarget XP/ngày (+60 Xu) hoặc Staking lời +45%",
+                                    rewardLabel = "+60 Xu",
+                                    highlight = goalMet && !dailyBountyClaimed,
+                                    onClick = {
+                                        if (goalMet && !dailyBountyClaimed) onClaimDailyBounty() else onOpenShop3D()
+                                    }
+                                )
+                                CoinEarnGuideRow(
+                                    icon = Icons.Outlined.AccountTree,
+                                    title = "4. Thi vượt ải Lộ trình 4 Kỹ năng",
+                                    detail = "Đạt Điểm Tổng hợp >= 75% mở ải mới không tốn Xu",
+                                    rewardLabel = "+80~150 Xu",
+                                    onClick = onOpenLearningTree
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = FluentColors.SurfaceCard.copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, FluentColors.SubtleBorder)
+                                ) {
+                                    Text(
+                                        "Mẹo: Học >=85% từ vựng/ngữ pháp trước khi mở khóa nhanh được giảm tới 45% phí Xu; sửa 1 câu trong Sổ lỗi để xóa thời gian chờ thi lại.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = FluentColors.TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
                                 }
                             }
                         }

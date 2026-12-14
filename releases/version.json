@@ -1,8 +1,8 @@
 {
-    "versionCode":  39,
-    "versionName":  "4.1.0",
+    "versionCode":  40,
+    "versionName":  "4.1.1",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "3ec725b4c3e342259d3a391c4a730b809dcc5d42559354a9ee0a66b5f6b36258",
-    "releaseNotes":  "Toi uu toan dien 20 diem toan hoc, tham my 5 tab va tam ly hanh vi giu nhip",
-    "publishedAt":  "2026-12-14T14:38:07.5769332+07:00"
+    "apkSha256":  "ce0ca176f1c177d297af7091905aba331157f8994d4730bed09da39b06e605bc",
+    "releaseNotes":  "Khoi phuc hieu ung lua 3D Lottie o Hero Card va thu gon Vi Bitcoin xuong cuoi Trang chu",
+    "publishedAt":  "2026-12-14T14:47:53.7131970+07:00"
 }
