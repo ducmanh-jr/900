@@ -88,6 +88,7 @@ import com.englishlearning.app.ui.TagPill
 import com.englishlearning.app.ui.ToeicUiState
 import com.englishlearning.app.ui.ToeicViewModel
 import com.englishlearning.app.ui.TreeConnectorRow
+import com.englishlearning.app.ui.VocabUnlockRules
 import com.englishlearning.app.ui.WordIllustration
 import com.englishlearning.app.ui.effects.CoinAmountRow
 import com.englishlearning.app.ui.effects.CoinBitcoinIcon
@@ -97,12 +98,19 @@ import com.englishlearning.core.model.FsrsRating
 import com.englishlearning.core.model.ToeicTopic
 import com.englishlearning.core.model.WordItem
 
+private data class VocabSubAction(
+    val label: String,
+    val requiredUnitMax: Int = 0,
+    val onClick: () -> Unit
+)
+
 private data class VocabLeaf(
     val id: String,
     val title: String,
     val subtitle: String,
     val countLabel: String,
-    val subActions: List<Pair<String, () -> Unit>> = emptyList(),
+    val requiredUnitMax: Int = 0,
+    val subActions: List<VocabSubAction> = emptyList(),
     val onOpen: () -> Unit
 )
 
@@ -111,7 +119,9 @@ private data class VocabTreeBranch(
     val title: String,
     val subtitle: String,
     val accentColor: Color,
-    val leaves: List<VocabLeaf>
+    val requiredUnitMax: Int = 0,
+    val isUnitsBranch: Boolean = false,
+    val leaves: List<VocabLeaf> = emptyList()
 )
 
 @Composable
@@ -261,14 +271,11 @@ fun VocabularyScreen(
                 when (subTab) {
             0 -> {
                 item {
-                    VocabResumeAndUnitsSection(
+                    VocabUnifiedTreeSection(
                         uiState = uiState,
                         learnedWordIds = learnedWordIds,
                         viewModel = viewModel
                     )
-                }
-                item {
-                    VocabularyTreeSection(uiState = uiState, viewModel = viewModel)
                 }
             }
             1 -> {
@@ -627,15 +634,34 @@ fun VocabularyScreen(
                 onClick = { viewModel.selectVocabSubTab(1) },
                 label = { Text("Thẻ học (${filteredWords.size})") }
             )
+            val paraUnlocked = VocabUnlockRules.isUnlocked(
+                uiState.strictUnlockEnabled,
+                uiState.unlockedVocabUnitMax,
+                VocabUnlockRules.REQ_PARAPHRASE
+            )
+            val collocUnlocked = VocabUnlockRules.isUnlocked(
+                uiState.strictUnlockEnabled,
+                uiState.unlockedVocabUnitMax,
+                VocabUnlockRules.REQ_COLLOCATIONS
+            )
             FilterChip(
                 selected = subTab == 2,
                 onClick = { viewModel.selectVocabSubTab(2) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                leadingIcon = {
+                    Icon(
+                        if (paraUnlocked) Icons.AutoMirrored.Outlined.CompareArrows else Icons.Outlined.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
                 label = { Text("Paraphrasing (${uiState.paraphrases.size})") }
             )
             FilterChip(
                 selected = subTab == 3,
                 onClick = { viewModel.selectVocabSubTab(3) },
+                leadingIcon = if (collocUnlocked) null else {
+                    { Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(15.dp)) }
+                },
                 label = { Text("Collocations (${uiState.collocations.size})") }
             )
         }
@@ -643,7 +669,7 @@ fun VocabularyScreen(
 }
 
 @Composable
-private fun VocabResumeAndUnitsSection(
+private fun VocabUnifiedTreeSection(
     uiState: ToeicUiState,
     learnedWordIds: Set<String>,
     viewModel: ToeicViewModel
@@ -669,11 +695,236 @@ private fun VocabResumeAndUnitsSection(
             query = ""
         )
     }
-    val units = remember(activeBranchWords) {
-        activeBranchWords.chunked(15)
-    }
+    val units = remember(activeBranchWords) { activeBranchWords.chunked(15) }
     var showAllUnits by remember { mutableStateOf(false) }
     val currentUnitIdx = (uiState.selectedVocabUnitIndex ?: 0).coerceIn(0, (units.size - 1).coerceAtLeast(0))
+    val hasBranchFilter = uiState.selectedTopic != ToeicTopic.ALL ||
+        uiState.selectedCefrFilter != null ||
+        uiState.selectedPosFilter != null
+
+    val branchHeader = buildString {
+        append(if (uiState.selectedTopic == ToeicTopic.ALL) "Toàn bộ lộ trình" else uiState.selectedTopic.labelVi)
+        uiState.selectedCefrFilter?.let { append(" · $it") }
+        uiState.selectedPosFilter?.let { append(" · $it") }
+    }
+
+    var treeQuery by remember { mutableStateOf("") }
+    // Unified tree: only Branch 1 (Units roadmap) is expanded initially
+    val expanded = remember {
+        mutableStateMapOf(
+            "v_units" to true,
+            "v_topics" to false,
+            "v_cefr" to false,
+            "v_pos" to false,
+            "v_phrases" to false
+        )
+    }
+    val expandedLeaves = remember { mutableStateMapOf<String, Boolean>() }
+
+    val branches = remember(
+        uiState.words,
+        uiState.paraphrases.size,
+        uiState.collocations.size,
+        units.size,
+        branchHeader
+    ) {
+        val topicLeaves = VocabUnlockRules.orderedTopics.mapIndexed { idx, topic ->
+            val topicWords = uiState.words.filter { topic.tag in it.topicTags }
+            val a1a2Count = topicWords.count { it.cefrLevel in setOf("A1", "A2") }
+            val b1b2Count = topicWords.count { it.cefrLevel in setOf("B1", "B2") }
+            val reqTopic = VocabUnlockRules.requiredUnitMaxForTopic(idx)
+            VocabLeaf(
+                id = "vt_${topic.tag}",
+                title = topic.labelVi,
+                subtitle = topic.description,
+                countLabel = "${topicWords.size} từ",
+                requiredUnitMax = reqTopic,
+                subActions = listOf(
+                    VocabSubAction("Tất cả (${topicWords.size})", reqTopic) { viewModel.openVocabBranch(topic = topic) },
+                    VocabSubAction("A1–A2 ($a1a2Count)", maxOf(reqTopic, VocabUnlockRules.REQ_CEFR_A1)) {
+                        viewModel.openVocabBranch(topic = topic, cefr = "A1-A2")
+                    },
+                    VocabSubAction("B1–B2 ($b1b2Count)", maxOf(reqTopic, VocabUnlockRules.REQ_CEFR_B1)) {
+                        viewModel.openVocabBranch(topic = topic, cefr = "B1-B2")
+                    }
+                ),
+                onOpen = { viewModel.openVocabBranch(topic = topic) }
+            )
+        }
+
+        val cefrLeaves = listOf(
+            "A1" to "Nền tảng thiết yếu (0–400 TOEIC)",
+            "A2" to "Giao tiếp công việc cơ bản (400–550)",
+            "B1" to "Trung cấp văn phòng (550–700)",
+            "B2" to "Trung cao cấp báo cáo & hợp đồng (700–850)",
+            "C1" to "Từ vựng học thuật & chiến lược (850–990)"
+        ).map { (lvl, desc) ->
+            val cnt = uiState.words.count { it.cefrLevel.equals(lvl, ignoreCase = true) }
+            VocabLeaf(
+                id = "vc_$lvl",
+                title = "Cấp độ $lvl",
+                subtitle = desc,
+                countLabel = "$cnt từ",
+                requiredUnitMax = VocabUnlockRules.requiredUnitMaxForCefr(lvl),
+                onOpen = { viewModel.openVocabBranch(cefr = lvl) }
+            )
+        }
+
+        val posLeaves = listOf(
+            "noun" to "Danh từ (Nouns)",
+            "verb" to "Động từ (Verbs)",
+            "adjective" to "Tính từ (Adjectives)",
+            "adverb" to "Trạng từ (Adverbs)"
+        ).map { (posKey, label) ->
+            val cnt = uiState.words.count { it.pos.contains(posKey, ignoreCase = true) }
+            VocabLeaf(
+                id = "vp_$posKey",
+                title = label,
+                subtitle = "Nhóm từ loại trọng tâm cho Part 5 Word Form",
+                countLabel = "$cnt từ",
+                requiredUnitMax = VocabUnlockRules.requiredUnitMaxForPos(posKey),
+                onOpen = { viewModel.openVocabBranch(pos = posKey) }
+            )
+        }
+
+        val phraseLeaves = listOf(
+            VocabLeaf(
+                id = "vph_ipa",
+                title = "IPA Studio · 44 Âm & Minimal Pairs",
+                subtitle = "Bảng âm chuẩn quốc tế, luyện nói & nghe phân biệt cặp âm dễ nhầm",
+                countLabel = "44 âm",
+                requiredUnitMax = VocabUnlockRules.REQ_STUDIO_BASIC,
+                onOpen = { viewModel.openIpaStudio() }
+            ),
+            VocabLeaf(
+                id = "vph_visual",
+                title = "Học qua Hình ảnh Ngữ cảnh",
+                subtitle = "25 ảnh công sở Part 1 & 2.373+ từ vựng có minh họa + Visual Quiz",
+                countLabel = "${uiState.words.count { it.imagePath.isNotBlank() }} ảnh",
+                requiredUnitMax = VocabUnlockRules.REQ_STUDIO_BASIC,
+                onOpen = { viewModel.openVisualContextStudio() }
+            ),
+            VocabLeaf(
+                id = "vph_handsfree",
+                title = "Nghe Rảnh Tay (Podcast Mode)",
+                subtitle = "Tự động đọc Anh → Việt → Ví dụ liên tục khi đi đường hoặc trước khi ngủ",
+                countLabel = "Audio",
+                requiredUnitMax = VocabUnlockRules.REQ_STUDIO_BASIC,
+                onOpen = { viewModel.startHandsFreeAudio(onlyDue = false) }
+            ),
+            VocabLeaf(
+                id = "vph_col",
+                title = "48 Cụm từ cố định (Collocations)",
+                subtitle = "Họp, Tài chính, Nhân sự, Vận hành, Du lịch",
+                countLabel = "${uiState.collocations.size} cụm",
+                requiredUnitMax = VocabUnlockRules.REQ_COLLOCATIONS,
+                onOpen = { viewModel.openCollocationsStudio() }
+            ),
+            VocabLeaf(
+                id = "vph_typing",
+                title = "Luyện gõ câu mẫu (Sentence Typing)",
+                subtitle = "Gõ lại câu ví dụ theo từ vựng & Collocations, chấm lỗi từng từ",
+                countLabel = "AIO Mode",
+                requiredUnitMax = VocabUnlockRules.REQ_COLLOCATIONS,
+                onOpen = { viewModel.startVocabSentenceTyping(topic = uiState.selectedTopic, count = 8) }
+            ),
+            VocabLeaf(
+                id = "vph_para",
+                title = "Paraphrasing Studio",
+                subtitle = "24 cặp diễn đạt tương đương Part 3, 4 & 7",
+                countLabel = "${uiState.paraphrases.size} cặp",
+                requiredUnitMax = VocabUnlockRules.REQ_PARAPHRASE,
+                onOpen = { viewModel.openParaphraseStudio() }
+            ),
+            VocabLeaf(
+                id = "vph_extract",
+                title = "Trích xuất Từ vựng từ Văn bản",
+                subtitle = "Dán email/bài đọc bất kỳ để lọc từ TOEIC, lưu FSRS & luyện gõ câu",
+                countLabel = "Offline",
+                requiredUnitMax = VocabUnlockRules.REQ_PARAPHRASE,
+                onOpen = { viewModel.openTextVocabExtractor() }
+            ),
+            VocabLeaf(
+                id = "vph_tatoeba",
+                title = "Kho 5.684 câu song ngữ Tatoeba",
+                subtitle = "Luyện nghe chép chính tả & gõ câu Anh–Việt ngẫu nhiên không trùng lặp",
+                countLabel = "5.684 câu",
+                requiredUnitMax = VocabUnlockRules.REQ_PARAPHRASE,
+                onOpen = { viewModel.startTatoebaDictation(null, 10) }
+            )
+        )
+
+        listOf(
+            VocabTreeBranch(
+                id = "v_units",
+                title = "Nhánh 1 · Lộ trình chính theo Unit ($branchHeader)",
+                subtitle = "${units.size} Unit · Mỗi Unit 15 từ trọng tâm theo tần suất",
+                accentColor = FluentColors.OneDriveBlue,
+                requiredUnitMax = 0,
+                isUnitsBranch = true
+            ),
+            VocabTreeBranch(
+                id = "v_topics",
+                title = "Nhánh 2 · 8 Chủ đề Công sở TOEIC",
+                subtitle = "Mở khóa sau Unit 1 · Chạm chủ đề để chọn cấp độ",
+                accentColor = Color(0xFF0078D4),
+                requiredUnitMax = VocabUnlockRules.REQ_TOPIC_MIN,
+                leaves = topicLeaves
+            ),
+            VocabTreeBranch(
+                id = "v_cefr",
+                title = "Nhánh 3 · Lộ trình Cấp độ CEFR (A1 → C1)",
+                subtitle = "Mở dần từ nền tảng A1 tới 900+ (C1) theo tiến độ Unit",
+                accentColor = Color(0xFF0F766E),
+                requiredUnitMax = VocabUnlockRules.REQ_CEFR_A1,
+                leaves = cefrLeaves
+            ),
+            VocabTreeBranch(
+                id = "v_pos",
+                title = "Nhánh 4 · Phân loại theo Từ loại (Word Form)",
+                subtitle = "Danh từ, Động từ, Tính từ, Trạng từ cho Part 5",
+                accentColor = Color(0xFF6D28D9),
+                requiredUnitMax = VocabUnlockRules.REQ_POS_NOUN,
+                leaves = posLeaves
+            ),
+            VocabTreeBranch(
+                id = "v_phrases",
+                title = "Nhánh 5 · Paraphrasing, Collocations & Studio",
+                subtitle = "Kỹ năng nâng cao & luyện nghe/gõ mở theo tiến độ Unit",
+                accentColor = Color(0xFF107C10),
+                requiredUnitMax = VocabUnlockRules.REQ_STUDIO_BASIC,
+                leaves = phraseLeaves
+            )
+        )
+    }
+
+    val q = treeQuery.trim()
+    val filteredBranches = remember(branches, q, units) {
+        if (q.isBlank()) {
+            branches
+        } else {
+            branches.mapNotNull { b ->
+                if (b.isUnitsBranch) {
+                    val matchesBranchOrUnit = b.title.contains(q, ignoreCase = true) ||
+                        b.subtitle.contains(q, ignoreCase = true) ||
+                        units.indices.any { idx ->
+                            "Unit ${idx + 1}".contains(q, ignoreCase = true) ||
+                                units[idx].any { w -> w.lemma.contains(q, ignoreCase = true) }
+                        }
+                    if (matchesBranchOrUnit) b else null
+                } else {
+                    val hits = b.leaves.filter {
+                        it.title.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true)
+                    }
+                    when {
+                        hits.isNotEmpty() -> b.copy(leaves = hits)
+                        b.title.contains(q, ignoreCase = true) -> b
+                        else -> null
+                    }
+                }
+            }
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // 1. Resume Banner Card
@@ -731,206 +982,256 @@ private fun VocabResumeAndUnitsSection(
             }
         }
 
-        // 2. Structured Units (15 words per Unit) for current branch
-        if (units.isNotEmpty()) {
-            val branchHeader = if (uiState.selectedTopic == ToeicTopic.ALL) "Toàn bộ lộ trình" else uiState.selectedTopic.labelVi
-            val displayUnits = if (showAllUnits) {
-                units.mapIndexed { i, list -> i to list }
-            } else {
-                val start = (currentUnitIdx - 1).coerceAtLeast(0)
-                val end = minOf(units.size, start + 4)
-                (start until end).map { i -> i to units[i] }
-            }
+        // 2. Unified Search Bar
+        OutlinedTextField(
+            value = treeQuery,
+            onValueChange = { treeQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = FluentColors.TextSecondary) },
+            placeholder = { Text("Lọc lộ trình & nhánh (vd: Unit, Finance, B2, Động từ)...") },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = FluentColors.SurfaceCard,
+                unfocusedContainerColor = FluentColors.SurfaceCard,
+                focusedBorderColor = FluentColors.OneDriveBlue,
+                unfocusedBorderColor = FluentColors.SubtleBorder
+            )
+        )
 
-            FluentCard {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 3. Single Unified 5-Branch Tree
+        filteredBranches.forEach { branch ->
+            val branchLocked = !VocabUnlockRules.isUnlocked(
+                uiState.strictUnlockEnabled,
+                uiState.unlockedVocabUnitMax,
+                branch.requiredUnitMax
+            )
+            val isExpanded = !branchLocked && (q.isNotBlank() || (expanded[branch.id] == true))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (branchLocked) {
+                                viewModel.showToast(
+                                    VocabUnlockRules.lockToastMessage(branch.requiredUnitMax, branch.title)
+                                )
+                            } else {
+                                expanded[branch.id] = !(expanded[branch.id] ?: false)
+                            }
+                        },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (branchLocked) FluentColors.SubtleSurface.copy(alpha = 0.72f) else FluentColors.SurfaceCard,
+                    border = BorderStroke(
+                        1.dp,
+                        if (branchLocked) FluentColors.SubtleBorder else branch.accentColor.copy(alpha = 0.4f)
+                    )
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column {
-                            Text(
-                                "Các chặng học · $branchHeader (${units.size} Unit)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                        if (branchLocked) {
+                            Icon(
+                                Icons.Outlined.Lock,
+                                contentDescription = "Đã khóa",
+                                modifier = Modifier.size(16.dp),
+                                tint = FluentColors.TextSecondary
                             )
-                            Text(
-                                "Mỗi Unit gồm 15 từ vựng trọng tâm theo thứ tự tần suất",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = FluentColors.TextSecondary
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(branch.accentColor)
                             )
                         }
-                        if (units.size > 4) {
-                            TextButton(onClick = { showAllUnits = !showAllUnits }) {
-                                Text(if (showAllUnits) "Thu gọn" else "Xem tất cả")
-                            }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                branch.title,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (branchLocked) FluentColors.TextSecondary else FluentColors.TextPrimary
+                            )
+                            Text(branch.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                        }
+                        if (branchLocked) {
+                            TagPill(
+                                text = VocabUnlockRules.lockHint(branch.requiredUnitMax),
+                                textColor = FluentColors.TextSecondary,
+                                bgColor = FluentColors.SurfaceCard
+                            )
+                        } else {
+                            Icon(
+                                if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = FluentColors.TextSecondary
+                            )
                         }
                     }
+                }
 
-                    displayUnits.forEach { (uIdx, unitWords) ->
-                        val doneInUnit = unitWords.count { it.id in learnedWordIds }
-                        val isDone = doneInUnit >= unitWords.size
-                        val isLocked = uiState.strictUnlockEnabled && uIdx > uiState.unlockedVocabUnitMax
-                        val isFrontier = uIdx == uiState.unlockedVocabUnitMax && uIdx + 1 < units.size
-                        val isCurrent = uIdx == currentUnitIdx && !isLocked
-                        val previewWords = unitWords.take(3).joinToString(", ") { it.lemma }
-
-                        Surface(
-                            onClick = {
-                                if (isLocked) {
-                                    viewModel.showToast("Hãy vượt qua bài Thi 4 Kỹ năng ở Unit ${uiState.unlockedVocabUnitMax + 1} để mở khóa Unit ${uIdx + 1}!")
-                                } else {
-                                    viewModel.openVocabUnit(
-                                        topic = uiState.selectedTopic,
-                                        cefr = uiState.selectedCefrFilter,
-                                        pos = uiState.selectedPosFilter,
-                                        unitIndex = uIdx
-                                    )
-                                }
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            color = when {
-                                isLocked -> FluentColors.SubtleSurface.copy(alpha = 0.65f)
-                                isCurrent -> FluentColors.OneDriveBlueTint
-                                else -> FluentColors.SubtleSurface
-                            },
-                            border = BorderStroke(
-                                1.dp,
-                                if (isCurrent) FluentColors.OneDriveBlue else FluentColors.SubtleBorder
-                            )
+                AnimatedVisibility(visible = isExpanded) {
+                    if (branch.isUnitsBranch) {
+                        VocabUnitsBranchContent(
+                            units = units,
+                            currentUnitIdx = currentUnitIdx,
+                            showAllUnits = showAllUnits,
+                            onToggleShowAll = { showAllUnits = !showAllUnits },
+                            hasBranchFilter = hasBranchFilter,
+                            searchQuery = q,
+                            uiState = uiState,
+                            learnedWordIds = learnedWordIds,
+                            viewModel = viewModel
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, top = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                            branch.leaves.forEachIndexed { idx, leaf ->
+                                val leafLocked = !VocabUnlockRules.isUnlocked(
+                                    uiState.strictUnlockEnabled,
+                                    uiState.unlockedVocabUnitMax,
+                                    leaf.requiredUnitMax
+                                )
+                                val hasSub = !leafLocked && leaf.subActions.isNotEmpty()
+                                val leafOpen = !leafLocked && (q.isNotBlank() || (expandedLeaves[leaf.id] == true))
+                                TreeConnectorRow(
+                                    lineColor = branch.accentColor.copy(alpha = 0.35f),
+                                    isLast = idx == branch.leaves.lastIndex,
+                                    isGroupHeader = false
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.weight(1f)
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 6.dp)
+                                            .clickable {
+                                                when {
+                                                    leafLocked -> viewModel.showToast(
+                                                        VocabUnlockRules.lockToastMessage(leaf.requiredUnitMax, leaf.title)
+                                                    )
+                                                    hasSub -> expandedLeaves[leaf.id] = !leafOpen
+                                                    else -> leaf.onOpen()
+                                                }
+                                            },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (leafLocked) FluentColors.SubtleSurface.copy(alpha = 0.68f) else FluentColors.SurfaceCard,
+                                        border = BorderStroke(1.dp, FluentColors.SubtleBorder)
                                     ) {
-                                        if (isLocked) {
-                                            Icon(Icons.Outlined.Lock, contentDescription = "Đã khóa", modifier = Modifier.size(15.dp), tint = FluentColors.TextSecondary)
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                if (leafLocked) {
+                                                    Icon(
+                                                        Icons.Outlined.Lock,
+                                                        contentDescription = "Đã khóa",
+                                                        modifier = Modifier.size(14.dp),
+                                                        tint = FluentColors.TextSecondary
+                                                    )
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(7.dp)
+                                                            .clip(CircleShape)
+                                                            .background(branch.accentColor.copy(alpha = 0.7f))
+                                                    )
+                                                }
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        leaf.title,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (leafLocked) FluentColors.TextSecondary else FluentColors.TextPrimary
+                                                    )
+                                                    Text(leaf.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
+                                                }
+                                                if (leafLocked) {
+                                                    TagPill(
+                                                        text = VocabUnlockRules.lockHint(leaf.requiredUnitMax),
+                                                        textColor = FluentColors.TextSecondary,
+                                                        bgColor = FluentColors.SurfaceCard
+                                                    )
+                                                } else {
+                                                    TagPill(leaf.countLabel)
+                                                    Icon(
+                                                        if (hasSub) {
+                                                            if (leafOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore
+                                                        } else {
+                                                            Icons.AutoMirrored.Outlined.KeyboardArrowRight
+                                                        },
+                                                        contentDescription = null,
+                                                        tint = FluentColors.TextSecondary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            AnimatedVisibility(visible = hasSub && leafOpen) {
+                                                Row(
+                                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    leaf.subActions.forEach { sub ->
+                                                        val subLocked = !VocabUnlockRules.isUnlocked(
+                                                            uiState.strictUnlockEnabled,
+                                                            uiState.unlockedVocabUnitMax,
+                                                            sub.requiredUnitMax
+                                                        )
+                                                        Surface(
+                                                            modifier = Modifier.clickable {
+                                                                if (subLocked) {
+                                                                    viewModel.showToast(
+                                                                        VocabUnlockRules.lockToastMessage(
+                                                                            sub.requiredUnitMax,
+                                                                            "${leaf.title} (${sub.label})"
+                                                                        )
+                                                                    )
+                                                                } else {
+                                                                    sub.onClick()
+                                                                }
+                                                            },
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = if (subLocked) FluentColors.SubtleSurface else FluentColors.OneDriveBlueTint,
+                                                            border = BorderStroke(
+                                                                1.dp,
+                                                                if (subLocked) FluentColors.SubtleBorder else FluentColors.OneDriveBlue.copy(alpha = 0.25f)
+                                                            )
+                                                        ) {
+                                                            Row(
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                            ) {
+                                                                if (subLocked) {
+                                                                    Icon(
+                                                                        Icons.Outlined.Lock,
+                                                                        contentDescription = null,
+                                                                        modifier = Modifier.size(12.dp),
+                                                                        tint = FluentColors.TextSecondary
+                                                                    )
+                                                                }
+                                                                Text(
+                                                                    text = sub.label,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = if (subLocked) FluentColors.TextSecondary else FluentColors.OneDriveBlueDark,
+                                                                    fontWeight = FontWeight.SemiBold
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
-                                        Text(
-                                            "Unit ${uIdx + 1} · $previewWords...",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isLocked) FluentColors.TextSecondary else if (isCurrent) FluentColors.OneDriveBlueDark else FluentColors.TextPrimary
-                                        )
                                     }
-                                    TagPill(
-                                        text = when {
-                                            isLocked -> "Khóa"
-                                            isDone -> "Hoàn thành"
-                                            else -> "$doneInUnit/${unitWords.size} từ"
-                                        },
-                                        textColor = when {
-                                            isLocked -> FluentColors.TextSecondary
-                                            isDone -> FluentColors.SuccessGreen
-                                            else -> FluentColors.OneDriveBlueDark
-                                        },
-                                        bgColor = when {
-                                            isLocked -> FluentColors.SubtleSurface
-                                            isDone -> FluentColors.SuccessTint
-                                            else -> FluentColors.SurfaceCard
-                                        }
-                                    )
                                 }
-                                LinearProgressIndicator(
-                                    progress = { (doneInUnit.toFloat() / unitWords.size.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = if (isDone) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
-                                    trackColor = FluentColors.SurfaceCard
-                                )
-                            }
-                        }
-
-                        // Compact Gate Strip directly between Frontier Unit and Locked Next Unit
-                        if (isFrontier && uiState.strictUnlockEnabled) {
-                            val dynamicUnitPrice = EconomyMath.computeDynamicUnlockPrice(
-                                basePrice = 60,
-                                stepIndex = uIdx,
-                                coverageRatio = doneInUnit.toDouble() / unitWords.size.coerceAtLeast(1),
-                                rankDiscountPercent = uiState.wallet.currentRank.shopDiscountPercent
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedButton(
-                                    onClick = { viewModel.startVocabUnitGateExam(uIdx) },
-                                    shape = RoundedCornerShape(999.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.55f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(34.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(14.dp), tint = FluentColors.OneDriveBlueDark)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        "Kiểm tra mở Unit ${uIdx + 2}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = FluentColors.OneDriveBlueDark,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                OutlinedButton(
-                                    onClick = { viewModel.unlockVocabUnitWithTokens(uIdx) },
-                                    shape = RoundedCornerShape(999.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.65f)),
-                                    modifier = Modifier
-                                        .height(34.dp)
-                                ) {
-                                    Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.WarningAmber)
-                                    Spacer(Modifier.width(3.dp))
-                                    CoinAmountRow(
-                                        text = "$dynamicUnitPrice",
-                                        textColor = FluentColors.WarningAmber,
-                                        textStyle = MaterialTheme.typography.labelSmall,
-                                        iconSize = 13.dp
-                                    )
-                                }
-                            }
-                        } else if (!isLocked && !isFrontier) {
-                            val nextAlreadyUnlocked = uiState.strictUnlockEnabled && (uIdx + 1) <= uiState.unlockedVocabUnitMax && (uIdx + 1) < units.size
-                            OutlinedButton(
-                                onClick = { viewModel.startVocabUnitGateExam(uIdx) },
-                                shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = if (nextAlreadyUnlocked) FluentColors.SuccessTint else Color.Transparent
-                                ),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (nextAlreadyUnlocked) FluentColors.SuccessGreen.copy(alpha = 0.45f) else FluentColors.SubtleBorder
-                                ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(32.dp)
-                            ) {
-                                Icon(
-                                    if (nextAlreadyUnlocked) Icons.Outlined.CheckCircle else Icons.Outlined.Quiz,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = if (nextAlreadyUnlocked) FluentColors.SuccessGreen else FluentColors.TextSecondary
-                                )
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    if (nextAlreadyUnlocked) "Đã mở Unit ${uIdx + 2} · Kiểm tra lại" else "Kiểm tra Unit ${uIdx + 1}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (nextAlreadyUnlocked) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (nextAlreadyUnlocked) FluentColors.SuccessGreen else FluentColors.TextSecondary
-                                )
                             }
                         }
                     }
@@ -941,312 +1242,234 @@ private fun VocabResumeAndUnitsSection(
 }
 
 @Composable
-private fun VocabularyTreeSection(
+private fun VocabUnitsBranchContent(
+    units: List<List<WordItem>>,
+    currentUnitIdx: Int,
+    showAllUnits: Boolean,
+    onToggleShowAll: () -> Unit,
+    hasBranchFilter: Boolean,
+    searchQuery: String,
     uiState: ToeicUiState,
+    learnedWordIds: Set<String>,
     viewModel: ToeicViewModel
 ) {
-    var treeQuery by remember { mutableStateOf("") }
-    // Only Branch 1 expanded initially; leaves stay compact until tapped
-    val expanded = remember {
-        mutableStateMapOf(
-            "v_topics" to true,
-            "v_cefr" to false,
-            "v_pos" to false,
-            "v_phrases" to false
-        )
-    }
-    val expandedLeaves = remember { mutableStateMapOf<String, Boolean>() }
+    if (units.isEmpty()) return
 
-    val branches = remember(uiState.words, uiState.paraphrases.size, uiState.collocations.size) {
-        val topicLeaves = ToeicTopic.entries.filter { it != ToeicTopic.ALL }.map { topic ->
-            val topicWords = uiState.words.filter { topic.tag in it.topicTags }
-            val a1a2Count = topicWords.count { it.cefrLevel in setOf("A1", "A2") }
-            val b1b2Count = topicWords.count { it.cefrLevel in setOf("B1", "B2") }
-            VocabLeaf(
-                id = "vt_${topic.tag}",
-                title = topic.labelVi,
-                subtitle = topic.description,
-                countLabel = "${topicWords.size} từ",
-                subActions = listOf(
-                    "Tất cả (${topicWords.size})" to { viewModel.openVocabBranch(topic = topic) },
-                    "A1–A2 ($a1a2Count)" to { viewModel.openVocabBranch(topic = topic, cefr = "A1-A2") },
-                    "B1–B2 ($b1b2Count)" to { viewModel.openVocabBranch(topic = topic, cefr = "B1-B2") }
-                ),
-                onOpen = { viewModel.openVocabBranch(topic = topic) }
-            )
-        }
-
-        val cefrLeaves = listOf(
-            "A1" to "Nền tảng thiết yếu (0–400 TOEIC)",
-            "A2" to "Giao tiếp công việc cơ bản (400–550)",
-            "B1" to "Trung cấp văn phòng (550–700)",
-            "B2" to "Trung cao cấp báo cáo & hợp đồng (700–850)",
-            "C1" to "Từ vựng học thuật & chiến lược (850–990)"
-        ).map { (lvl, desc) ->
-            val cnt = uiState.words.count { it.cefrLevel.equals(lvl, ignoreCase = true) }
-            VocabLeaf(
-                id = "vc_$lvl",
-                title = "Cấp độ $lvl",
-                subtitle = desc,
-                countLabel = "$cnt từ",
-                onOpen = { viewModel.openVocabBranch(cefr = lvl) }
-            )
-        }
-
-        val posLeaves = listOf(
-            "noun" to "Danh từ (Nouns)",
-            "verb" to "Động từ (Verbs)",
-            "adjective" to "Tính từ (Adjectives)",
-            "adverb" to "Trạng từ (Adverbs)"
-        ).map { (posKey, label) ->
-            val cnt = uiState.words.count { it.pos.contains(posKey, ignoreCase = true) }
-            VocabLeaf(
-                id = "vp_$posKey",
-                title = label,
-                subtitle = "Nhóm từ loại trọng tâm cho Part 5 Word Form",
-                countLabel = "$cnt từ",
-                onOpen = { viewModel.openVocabBranch(pos = posKey) }
-            )
-        }
-
-        val phraseLeaves = listOf(
-            VocabLeaf(
-                id = "vph_para",
-                title = "Paraphrasing Studio",
-                subtitle = "24 cặp diễn đạt tương đương Part 3, 4 & 7",
-                countLabel = "${uiState.paraphrases.size} cặp",
-                onOpen = { viewModel.openParaphraseStudio() }
-            ),
-            VocabLeaf(
-                id = "vph_col",
-                title = "48 Cụm từ cố định (Collocations)",
-                subtitle = "Họp, Tài chính, Nhân sự, Vận hành, Du lịch",
-                countLabel = "${uiState.collocations.size} cụm",
-                onOpen = { viewModel.openCollocationsStudio() }
-            ),
-            VocabLeaf(
-                id = "vph_typing",
-                title = "Luyện gõ câu mẫu (Sentence Typing)",
-                subtitle = "Gõ lại câu ví dụ theo từ vựng & Collocations, chấm lỗi từng từ",
-                countLabel = "AIO Mode",
-                onOpen = { viewModel.startVocabSentenceTyping(topic = uiState.selectedTopic, count = 8) }
-            ),
-            VocabLeaf(
-                id = "vph_ipa",
-                title = "IPA Studio · 44 Âm & Minimal Pairs",
-                subtitle = "Bảng âm chuẩn quốc tế, luyện nói & nghe phân biệt cặp âm dễ nhầm",
-                countLabel = "44 âm",
-                onOpen = { viewModel.openIpaStudio() }
-            ),
-            VocabLeaf(
-                id = "vph_extract",
-                title = "Trích xuất Từ vựng từ Văn bản",
-                subtitle = "Dán email/bài đọc bất kỳ để lọc từ TOEIC, lưu FSRS & luyện gõ câu",
-                countLabel = "Offline",
-                onOpen = { viewModel.openTextVocabExtractor() }
-            ),
-            VocabLeaf(
-                id = "vph_visual",
-                title = "Học qua Hình ảnh Ngữ cảnh",
-                subtitle = "25 ảnh công sở Part 1 & 2.373+ từ vựng có minh họa + Visual Quiz",
-                countLabel = "${uiState.words.count { it.imagePath.isNotBlank() }} ảnh",
-                onOpen = { viewModel.openVisualContextStudio() }
-            ),
-            VocabLeaf(
-                id = "vph_tatoeba",
-                title = "Kho 5.684 câu song ngữ Tatoeba",
-                subtitle = "Luyện nghe chép chính tả & gõ câu Anh–Việt ngẫu nhiên không trùng lặp",
-                countLabel = "5.684 câu",
-                onOpen = { viewModel.startTatoebaDictation(null, 10) }
-            ),
-            VocabLeaf(
-                id = "vph_handsfree",
-                title = "Nghe Rảnh Tay (Podcast Mode)",
-                subtitle = "Tự động đọc Anh → Việt → Ví dụ liên tục khi đi đường hoặc trước khi ngủ",
-                countLabel = "Audio",
-                onOpen = { viewModel.startHandsFreeAudio(onlyDue = false) }
-            )
-        )
-
-        listOf(
-            VocabTreeBranch(
-                id = "v_topics",
-                title = "Nhánh 1 · 8 Chủ đề Công sở TOEIC",
-                subtitle = "Chạm một chủ đề để chọn cấp độ học",
-                accentColor = Color(0xFF0078D4),
-                leaves = topicLeaves
-            ),
-            VocabTreeBranch(
-                id = "v_cefr",
-                title = "Nhánh 2 · Lộ trình Cấp độ CEFR (A1 → C1)",
-                subtitle = "Học tăng dần từ nền tảng A1 tới 900+ (C1)",
-                accentColor = Color(0xFF0F766E),
-                leaves = cefrLeaves
-            ),
-            VocabTreeBranch(
-                id = "v_pos",
-                title = "Nhánh 3 · Phân loại theo Từ loại (Word Form)",
-                subtitle = "Danh từ, Động từ, Tính từ, Trạng từ cho Part 5",
-                accentColor = Color(0xFF6D28D9),
-                leaves = posLeaves
-            ),
-            VocabTreeBranch(
-                id = "v_phrases",
-                title = "Nhánh 4 · Paraphrasing & Collocations",
-                subtitle = "Cụm từ ăn điểm trực tiếp trong đề thi thật",
-                accentColor = Color(0xFF107C10),
-                leaves = phraseLeaves
-            )
-        )
-    }
-
-    val q = treeQuery.trim()
-    val filteredBranches = remember(branches, q) {
-        if (q.isBlank()) branches
-        else branches.mapNotNull { b ->
-            val hits = b.leaves.filter {
-                it.title.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true)
+    val displayUnits = remember(units, currentUnitIdx, showAllUnits, searchQuery) {
+        if (searchQuery.isNotBlank()) {
+            val matched = units.mapIndexedNotNull { i, list ->
+                val hit = "Unit ${i + 1}".contains(searchQuery, ignoreCase = true) ||
+                    list.any { it.lemma.contains(searchQuery, ignoreCase = true) }
+                if (hit) i to list else null
             }
-            if (hits.isEmpty()) null else b.copy(leaves = hits)
+            matched.ifEmpty {
+                val start = (currentUnitIdx - 1).coerceAtLeast(0)
+                val end = minOf(units.size, start + 4)
+                (start until end).map { i -> i to units[i] }
+            }
+        } else if (showAllUnits) {
+            units.mapIndexed { i, list -> i to list }
+        } else {
+            val start = (currentUnitIdx - 1).coerceAtLeast(0)
+            val end = minOf(units.size, start + 4)
+            (start until end).map { i -> i to units[i] }
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(
-            value = treeQuery,
-            onValueChange = { treeQuery = it },
-            modifier = Modifier.fillMaxWidth(),
-            shape = CircleShape,
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = FluentColors.TextSecondary) },
-            placeholder = { Text("Lọc nhánh từ vựng (vd: Finance, B2, Động từ)...") },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = FluentColors.SurfaceCard,
-                unfocusedContainerColor = FluentColors.SurfaceCard,
-                focusedBorderColor = FluentColors.OneDriveBlue,
-                unfocusedBorderColor = FluentColors.SubtleBorder
-            )
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, top = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (hasBranchFilter || (units.size > 4 && searchQuery.isBlank())) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (hasBranchFilter) {
+                    TextButton(
+                        onClick = { viewModel.openVocabBranch() },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text("← Về toàn bộ lộ trình")
+                    }
+                } else {
+                    Spacer(Modifier.width(1.dp))
+                }
+                if (units.size > 4 && searchQuery.isBlank()) {
+                    TextButton(
+                        onClick = onToggleShowAll,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(if (showAllUnits) "Thu gọn" else "Xem tất cả (${units.size})")
+                    }
+                }
+            }
+        }
 
-        filteredBranches.forEach { branch ->
-            val isExpanded = q.isNotBlank() || (expanded[branch.id] == true)
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Surface(
+        displayUnits.forEach { (uIdx, unitWords) ->
+            val doneInUnit = unitWords.count { it.id in learnedWordIds }
+            val isDone = doneInUnit >= unitWords.size
+            val isLocked = uiState.strictUnlockEnabled && uIdx > uiState.unlockedVocabUnitMax
+            val isFrontier = uIdx == uiState.unlockedVocabUnitMax && uIdx + 1 < units.size
+            val isCurrent = uIdx == currentUnitIdx && !isLocked
+            val previewWords = unitWords.take(3).joinToString(", ") { it.lemma }
+
+            Surface(
+                onClick = {
+                    if (isLocked) {
+                        viewModel.showToast("Hãy vượt qua bài Thi 4 Kỹ năng ở Unit ${uiState.unlockedVocabUnitMax + 1} để mở khóa Unit ${uIdx + 1}!")
+                    } else {
+                        viewModel.openVocabUnit(
+                            topic = uiState.selectedTopic,
+                            cefr = uiState.selectedCefrFilter,
+                            pos = uiState.selectedPosFilter,
+                            unitIndex = uIdx
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(10.dp),
+                color = when {
+                    isLocked -> FluentColors.SubtleSurface.copy(alpha = 0.65f)
+                    isCurrent -> FluentColors.OneDriveBlueTint
+                    else -> FluentColors.SubtleSurface
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (isCurrent) FluentColors.OneDriveBlue else FluentColors.SubtleBorder
+                )
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (isLocked) {
+                                Icon(Icons.Outlined.Lock, contentDescription = "Đã khóa", modifier = Modifier.size(15.dp), tint = FluentColors.TextSecondary)
+                            }
+                            Text(
+                                "Unit ${uIdx + 1} · $previewWords...",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isLocked) FluentColors.TextSecondary else if (isCurrent) FluentColors.OneDriveBlueDark else FluentColors.TextPrimary
+                            )
+                        }
+                        TagPill(
+                            text = when {
+                                isLocked -> "Khóa"
+                                isDone -> "Hoàn thành"
+                                else -> "$doneInUnit/${unitWords.size} từ"
+                            },
+                            textColor = when {
+                                isLocked -> FluentColors.TextSecondary
+                                isDone -> FluentColors.SuccessGreen
+                                else -> FluentColors.OneDriveBlueDark
+                            },
+                            bgColor = when {
+                                isLocked -> FluentColors.SubtleSurface
+                                isDone -> FluentColors.SuccessTint
+                                else -> FluentColors.SurfaceCard
+                            }
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (doneInUnit.toFloat() / unitWords.size.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (isDone) FluentColors.SuccessGreen else FluentColors.OneDriveBlue,
+                        trackColor = FluentColors.SurfaceCard
+                    )
+                }
+            }
+
+            if (isFrontier && uiState.strictUnlockEnabled) {
+                val dynamicUnitPrice = EconomyMath.computeDynamicUnlockPrice(
+                    basePrice = 60,
+                    stepIndex = uIdx,
+                    coverageRatio = doneInUnit.toDouble() / unitWords.size.coerceAtLeast(1),
+                    rankDiscountPercent = uiState.wallet.currentRank.shopDiscountPercent
+                )
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { expanded[branch.id] = !(expanded[branch.id] ?: false) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = FluentColors.SurfaceCard,
-                    border = BorderStroke(1.dp, branch.accentColor.copy(alpha = 0.4f))
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    OutlinedButton(
+                        onClick = { viewModel.startVocabUnitGateExam(uIdx) },
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(branch.accentColor)
+                        Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(14.dp), tint = FluentColors.OneDriveBlueDark)
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "Kiểm tra mở Unit ${uIdx + 2}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = FluentColors.OneDriveBlueDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(branch.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, color = FluentColors.TextPrimary)
-                            Text(branch.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                        }
-                        Icon(
-                            if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = null,
-                            tint = FluentColors.TextSecondary
+                    }
+                    OutlinedButton(
+                        onClick = { viewModel.unlockVocabUnitWithTokens(uIdx) },
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        border = BorderStroke(1.dp, FluentColors.WarningAmber.copy(alpha = 0.65f)),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(13.dp), tint = FluentColors.WarningAmber)
+                        Spacer(Modifier.width(3.dp))
+                        CoinAmountRow(
+                            text = "$dynamicUnitPrice",
+                            textColor = FluentColors.WarningAmber,
+                            textStyle = MaterialTheme.typography.labelSmall,
+                            iconSize = 13.dp
                         )
                     }
                 }
-
-                AnimatedVisibility(visible = isExpanded) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, top = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        branch.leaves.forEachIndexed { idx, leaf ->
-                            val hasSub = leaf.subActions.isNotEmpty()
-                            val leafOpen = q.isNotBlank() || (expandedLeaves[leaf.id] == true)
-                            TreeConnectorRow(
-                                lineColor = branch.accentColor.copy(alpha = 0.35f),
-                                isLast = idx == branch.leaves.lastIndex,
-                                isGroupHeader = false
-                            ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 6.dp)
-                                        .clickable {
-                                            if (hasSub) expandedLeaves[leaf.id] = !leafOpen
-                                            else leaf.onOpen()
-                                        },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = FluentColors.SurfaceCard,
-                                    border = BorderStroke(1.dp, FluentColors.SubtleBorder)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(7.dp)
-                                                    .clip(CircleShape)
-                                                    .background(branch.accentColor.copy(alpha = 0.7f))
-                                            )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(leaf.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                                Text(leaf.subtitle, style = MaterialTheme.typography.labelSmall, color = FluentColors.TextSecondary)
-                                            }
-                                            TagPill(leaf.countLabel)
-                                            Icon(
-                                                if (hasSub) {
-                                                    if (leafOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore
-                                                } else {
-                                                    Icons.AutoMirrored.Outlined.KeyboardArrowRight
-                                                },
-                                                contentDescription = null,
-                                                tint = FluentColors.TextSecondary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        AnimatedVisibility(visible = hasSub && leafOpen) {
-                                            Row(
-                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                leaf.subActions.forEach { (chipText, action) ->
-                                                    Surface(
-                                                        modifier = Modifier.clickable(onClick = action),
-                                                        shape = RoundedCornerShape(8.dp),
-                                                        color = FluentColors.OneDriveBlueTint,
-                                                        border = BorderStroke(1.dp, FluentColors.OneDriveBlue.copy(alpha = 0.25f))
-                                                    ) {
-                                                        Text(
-                                                            text = chipText,
-                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = FluentColors.OneDriveBlueDark,
-                                                            fontWeight = FontWeight.SemiBold
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+            } else if (!isLocked && !isFrontier) {
+                val nextAlreadyUnlocked = uiState.strictUnlockEnabled && (uIdx + 1) <= uiState.unlockedVocabUnitMax && (uIdx + 1) < units.size
+                OutlinedButton(
+                    onClick = { viewModel.startVocabUnitGateExam(uIdx) },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (nextAlreadyUnlocked) FluentColors.SuccessTint else Color.Transparent
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (nextAlreadyUnlocked) FluentColors.SuccessGreen.copy(alpha = 0.45f) else FluentColors.SubtleBorder
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                ) {
+                    Icon(
+                        if (nextAlreadyUnlocked) Icons.Outlined.CheckCircle else Icons.Outlined.Quiz,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = if (nextAlreadyUnlocked) FluentColors.SuccessGreen else FluentColors.TextSecondary
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        if (nextAlreadyUnlocked) "Đã mở Unit ${uIdx + 2} · Kiểm tra lại" else "Kiểm tra Unit ${uIdx + 1}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (nextAlreadyUnlocked) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (nextAlreadyUnlocked) FluentColors.SuccessGreen else FluentColors.TextSecondary
+                    )
                 }
             }
         }

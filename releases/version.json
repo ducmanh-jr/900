@@ -1,8 +1,8 @@
 {
-    "versionCode":  47,
-    "versionName":  "4.2.2",
+    "versionCode":  48,
+    "versionName":  "4.2.3",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "d2c5e95e5589a528df20c9addf165ba7c3a04276281edb98ddf0065d0d38cb6d",
-    "releaseNotes":  "Cap nhat logo ung dung Android Adaptive Icon may bay xanh phong cach Telegram",
-    "publishedAt":  "2026-12-15T11:02:08.4367847+07:00"
+    "apkSha256":  "f94049a87711a8968314b9b6e01804140eb1c1582fcee11492dd95a222f8c405",
+    "releaseNotes":  "Gop cay Tu vung va dong bo khoa cac nhanh phu theo tien do Unit",
+    "publishedAt":  "2026-12-15T11:24:32.1491786+07:00"
 }

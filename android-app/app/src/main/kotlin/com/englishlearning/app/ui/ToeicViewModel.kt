@@ -980,8 +980,18 @@ class ToeicViewModel @Inject constructor(
         cefr: String? = null,
         pos: String? = null
     ) {
-        val learned = learnedWordIds.value
         val state = _uiState.value
+        val reqMax = VocabUnlockRules.requiredUnitMaxForBranch(topic, cefr, pos)
+        if (!VocabUnlockRules.isUnlocked(state.strictUnlockEnabled, state.unlockedVocabUnitMax, reqMax)) {
+            val branchLabel = buildString {
+                append(if (topic == ToeicTopic.ALL) "nhánh này" else topic.labelVi)
+                cefr?.let { append(" ($it)") }
+                pos?.let { append(" ($it)") }
+            }
+            showToast(VocabUnlockRules.lockToastMessage(reqMax, branchLabel))
+            return
+        }
+        val learned = learnedWordIds.value
         val filtered = accessibleWordsSlice(state.words, topic, cefr, pos)
         val bookmark = state.vocabBookmark
         val bookmarkMatches = bookmark != null &&
@@ -1969,7 +1979,22 @@ class ToeicViewModel @Inject constructor(
     // ==========================
     // LEARNING TREE DEEP-LINKS
     // ==========================
+    private fun isVocabSubTabUnlocked(subTab: Int): Boolean {
+        val state = _uiState.value
+        val (reqMax, label) = when (subTab) {
+            2 -> VocabUnlockRules.REQ_PARAPHRASE to "Paraphrasing Studio"
+            3 -> VocabUnlockRules.REQ_COLLOCATIONS to "48 Collocations"
+            else -> return true
+        }
+        if (!VocabUnlockRules.isUnlocked(state.strictUnlockEnabled, state.unlockedVocabUnitMax, reqMax)) {
+            showToast(VocabUnlockRules.lockToastMessage(reqMax, label))
+            return false
+        }
+        return true
+    }
+
     fun selectVocabSubTab(subTab: Int) {
+        if (!isVocabSubTabUnlocked(subTab)) return
         _uiState.update { it.copy(vocabSubTab = subTab) }
     }
 
@@ -2002,10 +2027,12 @@ class ToeicViewModel @Inject constructor(
     }
 
     fun openParaphraseStudio() {
+        if (!isVocabSubTabUnlocked(2)) return
         _uiState.update { it.copy(selectedTab = 1, vocabSubTab = 2) }
     }
 
     fun openCollocationsStudio() {
+        if (!isVocabSubTabUnlocked(3)) return
         _uiState.update { it.copy(selectedTab = 1, vocabSubTab = 3) }
     }
 
