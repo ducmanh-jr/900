@@ -1,8 +1,8 @@
 {
-    "versionCode":  46,
-    "versionName":  "4.2.1",
+    "versionCode":  47,
+    "versionName":  "4.2.2",
     "apkUrl":  "https://raw.githubusercontent.com/ducmanh-jr/900/main/releases/toeic990-latest.apk",
-    "apkSha256":  "c466a639b903ac436f6a6737c697d4e9bcdcf6639df3b9489d7cb8bef986e584",
-    "releaseNotes":  "Go bo toan bo hieu ung 3D va Lottie phu, chi giu lai duy nhat hieu ung lua streak tinh te cung am thanh va dong Bitcoin phang sac net",
-    "publishedAt":  "2026-12-14T16:37:31.4090871+07:00"
+    "apkSha256":  "d2c5e95e5589a528df20c9addf165ba7c3a04276281edb98ddf0065d0d38cb6d",
+    "releaseNotes":  "Cap nhat logo ung dung Android Adaptive Icon may bay xanh phong cach Telegram",
+    "publishedAt":  "2026-12-15T11:02:08.4367847+07:00"
 }
